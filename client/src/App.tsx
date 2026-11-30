@@ -205,6 +205,7 @@ export const App: React.FC = () => {
           activeEmotes={activeEmotes}
           feltTheme={feltTheme}
           cardBackTheme={cardBackTheme}
+          onFeltThemeChange={handleFeltChange}
           muted={muted}
           onToggleMute={handleToggleMute}
           onTakeSeat={handleTakeSeat}

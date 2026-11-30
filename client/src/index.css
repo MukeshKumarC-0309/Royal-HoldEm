@@ -3452,3 +3452,221 @@ input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   FULL-SCALE WIDESCREEN TABLE, LOBBY, CARD PEEK & TABLE INTEL HUD
+   ========================================================================== */
+
+.table-stage {
+  padding: 28px 36px 22px;
+}
+
+.poker-table-container {
+  width: min(1420px, 88vw);
+  height: min(620px, 66vh);
+  min-width: 720px;
+  min-height: 390px;
+}
+
+.lobby-container {
+  width: min(1360px, 96vw);
+}
+
+.action-console {
+  width: min(1020px, 96vw);
+}
+
+/* Larger crisp cards on widescreen displays */
+@media (min-width: 1280px) {
+  .playing-card--lg,
+  .board-slot {
+    width: 84px;
+    height: 118px;
+  }
+  .board-slot-placeholder {
+    width: 82px;
+    height: 114px;
+  }
+  .playing-card--md {
+    width: 74px;
+    height: 104px;
+  }
+  .community-board {
+    gap: 12px;
+    min-height: 124px;
+  }
+}
+
+/* Interactive Hero Card Peek on Hover */
+.seat-cards--hero .seat-card-wrapper {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.seat-cards--hero:hover .seat-card-wrapper--0 {
+  transform: rotate(-2deg) translate(-4px, -12px) scale(1.06);
+}
+
+.seat-cards--hero:hover .seat-card-wrapper--1 {
+  transform: rotate(2deg) translate(4px, -12px) scale(1.06);
+}
+
+/* Top-Right Live Table Intel & Pot Odds HUD */
+.insights-hud {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 28;
+  width: 224px;
+  border-radius: 13px;
+  background: rgba(12, 15, 21, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+
+.insights-hud__body {
+  padding: 9px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.odds-callout {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(242, 208, 121, 0.34);
+}
+
+.odds-callout--idle {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.odds-callout__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.odds-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(242, 208, 121, 0.78);
+}
+
+.odds-pct {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.odds-detail {
+  font-size: 11px;
+  color: #f3ead7;
+  margin-top: 3px;
+}
+
+.odds-street {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.live-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.live-theme-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(235, 224, 200, 0.65);
+}
+
+.live-theme-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.live-theme-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.live-theme-dot:hover {
+  transform: scale(1.15);
+}
+
+.live-theme-dot.is-active {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(242, 208, 121, 0.35);
+  transform: scale(1.12);
+}
+
+/* Royal Flush 5-Card Loading Screen Upgrades */
+.loading-rays {
+  position: absolute;
+  inset: -20%;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 42%,
+    rgba(242, 208, 121, 0.03) 0deg 10deg,
+    transparent 10deg 24deg
+  );
+  animation: slowSpinRays 36s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes slowSpinRays {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.loading-cards-fan--royal {
+  width: 240px;
+  height: 120px;
+}
+
+.loading-royal--1 { animation: royalFan1 1.7s ease-in-out infinite alternate; }
+.loading-royal--2 { animation: royalFan2 1.7s ease-in-out infinite alternate; }
+.loading-royal--3 { animation: royalFan3 1.7s ease-in-out infinite alternate; }
+.loading-royal--4 { animation: royalFan4 1.7s ease-in-out infinite alternate; }
+.loading-royal--5 { animation: royalFan5 1.7s ease-in-out infinite alternate; }
+
+@keyframes royalFan1 {
+  from { transform: translateX(-56px) rotate(-26deg) translateY(8px); }
+  to { transform: translateX(-44px) rotate(-18deg) translateY(0); }
+}
+@keyframes royalFan2 {
+  from { transform: translateX(-28px) rotate(-13deg) translateY(2px); }
+  to { transform: translateX(-22px) rotate(-9deg) translateY(-6px); }
+}
+@keyframes royalFan3 {
+  from { transform: translateX(0) rotate(0deg) translateY(0); }
+  to { transform: translateX(0) rotate(0deg) translateY(-10px); }
+}
+@keyframes royalFan4 {
+  from { transform: translateX(28px) rotate(13deg) translateY(2px); }
+  to { transform: translateX(22px) rotate(9deg) translateY(-6px); }
+}
+@keyframes royalFan5 {
+  from { transform: translateX(56px) rotate(26deg) translateY(8px); }
+  to { transform: translateX(44px) rotate(18deg) translateY(0); }
+}

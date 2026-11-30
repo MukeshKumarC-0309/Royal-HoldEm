@@ -9,15 +9,23 @@ interface LoadingScreenProps {
 
 const LOADING_STEPS = [
   'Inspecting 52-card linen deck...',
-  'Preparing emerald baize & mahogany rail...',
-  'Calibrating live chip ledger & blinds...',
+  'Preparing full-scale emerald baize & mahogany rail...',
+  'Calibrating live chip ledger & elimination engine...',
   'Connecting to Royal Club live dealer...',
+];
+
+const ROYAL_FLUSH = [
+  { rank: '10', suit: '♠' },
+  { rank: 'J', suit: '♠' },
+  { rank: 'Q', suit: '♠' },
+  { rank: 'K', suit: '♠' },
+  { rank: 'A', suit: '♠' },
 ];
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   message,
   onComplete,
-  durationMs = 1900,
+  durationMs = 2100,
 }) => {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
@@ -29,8 +37,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     const tick = (now: number) => {
       const elapsed = now - start;
       const ratio = Math.min(1, elapsed / durationMs);
-      // Smooth ease-out curve
-      const eased = 1 - Math.pow(1 - ratio, 2.4);
+      const eased = 1 - Math.pow(1 - ratio, 2.3);
       setProgress(Math.round(eased * 100));
 
       if (ratio < 1) {
@@ -55,43 +62,31 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   return (
     <div className={`loading-screen ${fading ? 'is-fading' : ''}`}>
       <div className="loading-spotlight" />
+      <div className="loading-rays" />
       <div className="loading-vignette" />
 
       <div className="loading-stage">
-        {/* Animated 3D Shuffling Card Fan */}
-        <div className="loading-cards-fan">
-          <div className="loading-card loading-card--1">
-            <span className="lc-rank">A</span>
-            <span className="lc-suit suit-black">♠</span>
-          </div>
-          <div className="loading-card loading-card--2">
-            <span className="lc-rank">K</span>
-            <span className="lc-suit suit-red">♥</span>
-          </div>
-          <div className="loading-card loading-card--3">
-            <span className="lc-rank">Q</span>
-            <span className="lc-suit suit-black">♣</span>
-          </div>
-          <div className="loading-card loading-card--4">
-            <span className="lc-rank">J</span>
-            <span className="lc-suit suit-red">♦</span>
-          </div>
+        {/* Full 5-Card Royal Flush Animated Fan */}
+        <div className="loading-cards-fan loading-cards-fan--royal">
+          {ROYAL_FLUSH.map((c, idx) => (
+            <div key={c.rank} className={`loading-card loading-royal--${idx + 1}`}>
+              <span className="lc-rank">{c.rank}</span>
+              <span className="lc-suit suit-black">{c.suit}</span>
+            </div>
+          ))}
         </div>
 
         <div className="loading-brand">
           <div className="loading-crest">
-            <Crown size={22} />
+            <Crown size={24} />
           </div>
           <h1 className="loading-title">ROYAL CLUB</h1>
-          <p className="loading-subtitle">MONTE CARLO • PRIVATE HOLD&apos;EM SALON</p>
+          <p className="loading-subtitle">MONTE CARLO • NO-LIMIT TEXAS HOLD&apos;EM</p>
         </div>
 
         <div className="loading-progress-wrap">
           <div className="loading-bar-track">
-            <div
-              className="loading-bar-fill"
-              style={{ width: `${progress}%` }}
-            />
+            <div className="loading-bar-fill" style={{ width: `${progress}%` }} />
           </div>
           <div className="loading-meta">
             <span className="loading-status">

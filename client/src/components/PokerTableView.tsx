@@ -4,7 +4,9 @@ import {
   Check,
   Copy,
   LogOut,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   ReceiptText,
   UserMinus,
   Volume2,
@@ -25,6 +27,7 @@ import type { CardBackTheme, FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
 import { TableDrawer, type DrawerTab } from './TableDrawer';
+import { TableInsightsHUD } from './TableInsightsHUD';
 
 interface PokerTableViewProps {
   state: TableState;
@@ -32,6 +35,7 @@ interface PokerTableViewProps {
   activeEmotes: Record<number, TableEmoteEvent>;
   feltTheme: FeltTheme;
   cardBackTheme: CardBackTheme;
+  onFeltThemeChange: (t: FeltTheme) => void;
   muted: boolean;
   onToggleMute: () => void;
   onTakeSeat: (seatIndex: number) => void;
@@ -52,6 +56,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   activeEmotes,
   feltTheme,
   cardBackTheme,
+  onFeltThemeChange,
   muted,
   onToggleMute,
   onTakeSeat,
@@ -68,6 +73,15 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('ledger');
   const [copied, setCopied] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().then(() => setIsFullscreen(true)).catch(() => {});
+    } else {
+      document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
+    }
+  };
 
   const openDrawer = (tab: DrawerTab) => {
     if (drawerOpen && drawerTab === tab) {
@@ -240,6 +254,14 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           <button
             className="topbar-btn topbar-btn--icon"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          >
+            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+
+          <button
+            className="topbar-btn topbar-btn--icon"
             onClick={onToggleMute}
             title={muted ? 'Unmute casino sounds' : 'Mute casino sounds'}
           >
@@ -257,8 +279,15 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
       </header>
 
-      {/* Live Bankroll & Chip Counter HUD */}
+      {/* Live Bankroll & Chip Counter HUD (Top-Left) */}
       <BankrollHUD state={state} />
+
+      {/* Live Table Intel, Pot Odds & Felt Switcher HUD (Top-Right) */}
+      <TableInsightsHUD
+        state={state}
+        feltTheme={feltTheme}
+        onFeltThemeChange={onFeltThemeChange}
+      />
 
       {/* Main Table Stage */}
       <main className="table-stage">
