@@ -4,8 +4,12 @@ import {
   CheckCircle2,
   Crown,
   KeyRound,
+  Keyboard,
+  Play,
   PlusCircle,
+  ShieldCheck,
   Sparkles,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { CreateRoomPayload, RoomSummary } from '@shared/types';
@@ -143,6 +147,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     onJoinRoom(fullCode, resolvedName, avatar);
   };
 
+  const handleQuickJoinHouse = () => {
+    saveProfile();
+    onJoinRoom('ROYALE', resolvedName, avatar);
+  };
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     saveProfile();
@@ -159,206 +168,276 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   };
 
   return (
-    <div className="lobby-shell">
+    <div className="lobby-shell lobby-shell--full">
       <div className="room-spotlight" />
       <div className="room-vignette" />
 
-      <div className="lobby-container">
-        {/* Compact Header */}
-        <header className="lobby-header">
-          <div className="lobby-brand">
-            <div className="lobby-logo-badge">
-              <Crown size={22} />
-            </div>
-            <div>
-              <h1 className="lobby-title">ROYAL CLUB</h1>
-              <p className="lobby-tagline">
-                Private 6-Handed Texas Hold&apos;em • Strict $0 Elimination
-              </p>
-            </div>
+      {/* Top Full-Width Navigation & Inline Access Code Bar */}
+      <header className="lobby-topbar">
+        <div className="lobby-brand">
+          <div className="lobby-logo-badge lobby-logo-badge--sm">
+            <Crown size={20} />
           </div>
-
-          <div className={`connection-pill ${connected ? 'is-online' : ''}`}>
-            <span className="status-dot" />
-            <span>{connected ? 'Live Dealer Online' : 'Connecting...'}</span>
+          <div>
+            <h1 className="lobby-title lobby-title--sm">ROYAL CLUB</h1>
+            <p className="lobby-tagline">Monte Carlo • 6-Handed No-Limit Hold&apos;em</p>
           </div>
-        </header>
+        </div>
 
-        {/* Compact Top Bar: Profile + Sleek Inline Access Code + Host Button */}
-        <section className="lobby-card lobby-access-strip">
-          <div className="access-strip-row">
-            {/* Compact Name & Crest */}
-            <div className="strip-identity">
-              <div className="strip-avatar-wrap" title="Click a crest below to customize">
-                <span className="strip-avatar-current">{avatar}</span>
-              </div>
-              <input
-                type="text"
-                className="casino-input strip-name-input"
-                placeholder="Your Display Name"
-                value={playerName}
-                maxLength={20}
-                onChange={(e) => setPlayerName(e.target.value)}
-              />
-            </div>
-
-            {/* Compact 6-Char Access Code Bar */}
-            <form className="strip-code-form" onSubmit={handleJoinSubmit}>
-              <KeyRound size={15} className="gold-icon" />
-              <div className="otp-code-grid otp-code-grid--compact">
-                {codeChars.map((ch, idx) => (
-                  <input
-                    key={idx}
-                    ref={(el) => {
-                      inputRefs.current[idx] = el;
-                    }}
-                    type="text"
-                    inputMode="text"
-                    maxLength={6}
-                    className={`otp-box otp-box--compact ${validatedRoom ? 'is-valid' : ''} ${
-                      codeError ? 'is-invalid' : ''
-                    }`}
-                    value={ch}
-                    onChange={(e) => handleCodeChange(idx, e.target.value)}
-                    onKeyDown={(e) => handleCodeKeyDown(idx, e)}
-                    aria-label={`Code character ${idx + 1}`}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                className="btn-casino btn-casino--gold btn-sm"
-                disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
-              >
-                <span>Join</span>
-                <ArrowRight size={14} />
-              </button>
-
-              <button
-                type="button"
-                className="house-code-btn"
-                onClick={fillHouseCode}
-                title="Autofill built-in VIP table code ROYALE"
-              >
-                ROYALE
-              </button>
-            </form>
-
-            {/* Host Toggle */}
-            <button
-              type="button"
-              className={`topbar-btn ${showHostModal ? 'is-active' : ''}`}
-              onClick={() => setShowHostModal((v) => !v)}
-            >
-              <PlusCircle size={15} />
-              <span>{showHostModal ? 'Close Host' : 'Host Table'}</span>
-            </button>
-          </div>
-
-          {/* Compact Secondary Row: Crest Picker + Live Code Validation Status */}
-          <div className="access-strip-subrow">
-            <div className="inline-crest-bar">
-              <Sparkles size={12} className="gold-icon" />
-              <span className="inline-crest-label">Crest:</span>
-              {AVATARS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  className={`mini-avatar-btn ${avatar === em ? 'is-selected' : ''}`}
-                  onClick={() => setAvatar(em)}
-                >
-                  {em}
-                </button>
+        {/* Ultra-Compact Inline Access Code Terminal */}
+        <div className="lobby-topbar-code-wrap">
+          <form className="strip-code-form" onSubmit={handleJoinSubmit}>
+            <KeyRound size={15} className="gold-icon" />
+            <div className="otp-code-grid otp-code-grid--compact">
+              {codeChars.map((ch, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => {
+                    inputRefs.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="text"
+                  maxLength={6}
+                  className={`otp-box otp-box--compact ${validatedRoom ? 'is-valid' : ''} ${
+                    codeError ? 'is-invalid' : ''
+                  }`}
+                  value={ch}
+                  onChange={(e) => handleCodeChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleCodeKeyDown(idx, e)}
+                  aria-label={`Code character ${idx + 1}`}
+                />
               ))}
             </div>
 
-            <div className="inline-code-feedback">
+            <button
+              type="submit"
+              className="btn-casino btn-casino--gold btn-sm"
+              disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+            >
+              <span>Enter</span>
+              <ArrowRight size={14} />
+            </button>
+
+            <button
+              type="button"
+              className="house-code-btn"
+              onClick={fillHouseCode}
+              title="Autofill built-in VIP table code ROYALE"
+            >
+              ROYALE
+            </button>
+          </form>
+
+          {(validating || codeError || validatedRoom) && (
+            <div className="topbar-code-status">
               {validating && <span className="feedback-muted">Checking code...</span>}
               {codeError && (
                 <span className="feedback-error">
-                  <XCircle size={13} /> {codeError}
+                  <XCircle size={12} /> {codeError}
                 </span>
               )}
               {validatedRoom && (
                 <span className="feedback-valid">
-                  <CheckCircle2 size={13} /> {validatedRoom.name} • $
+                  <CheckCircle2 size={12} /> {validatedRoom.name} • $
                   {validatedRoom.smallBlind}/${validatedRoom.bigBlind} ({validatedRoom.playerCount}/
                   {validatedRoom.maxPlayers})
                 </span>
               )}
             </div>
+          )}
+        </div>
+
+        <div className="lobby-topbar-actions">
+          <div className={`connection-pill ${connected ? 'is-online' : ''}`}>
+            <span className="status-dot" />
+            <span>{connected ? 'Live' : 'Offline'}</span>
           </div>
 
-          {/* Collapsible Host Private Table Form */}
-          {showHostModal && (
-            <form className="host-drawer-form" onSubmit={handleCreate}>
-              <div className="host-drawer-grid">
-                <div className="form-group">
-                  <label htmlFor="table-name-input">Private Table Name</label>
-                  <input
-                    id="table-name-input"
-                    type="text"
-                    className="casino-input"
-                    value={roomName}
-                    maxLength={32}
-                    onChange={(e) => setRoomName(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Shot Clock ({turnTimeoutSec}s)</label>
-                  <input
-                    type="range"
-                    className="bet-slider"
-                    style={{ width: '100%', marginTop: 8 }}
-                    min={15}
-                    max={45}
-                    step={5}
-                    value={turnTimeoutSec}
-                    onChange={(e) => setTurnTimeoutSec(Number(e.target.value))}
-                  />
+          <button
+            type="button"
+            className="btn-casino btn-casino--gold btn-sm"
+            onClick={() => setShowHostModal(true)}
+            disabled={!connected}
+          >
+            <PlusCircle size={15} />
+            <span>Host Table</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Full-Viewport Bento Dashboard */}
+      <main className="lobby-dashboard">
+        {/* Left Sidebar: Player Profile + Quick Play + Rules & Shortcuts */}
+        <aside className="lobby-sidebar">
+          <section className="lobby-card sidebar-profile-card">
+            <div className="lobby-card-header">
+              <Sparkles size={15} className="gold-icon" />
+              <h2>VIP Player Card</h2>
+            </div>
+
+            <div className="vip-badge-preview">
+              <div className="vip-avatar-hero">{avatar}</div>
+              <div className="vip-identity-fields">
+                <label htmlFor="player-name-input" className="vip-field-label">
+                  DISPLAY NAME
+                </label>
+                <input
+                  id="player-name-input"
+                  type="text"
+                  className="casino-input"
+                  placeholder="High Roller"
+                  value={playerName}
+                  maxLength={20}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label>Table Crest</label>
+              <div className="avatar-picker">
+                {AVATARS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    className={`avatar-option ${avatar === em ? 'is-selected' : ''}`}
+                    onClick={() => setAvatar(em)}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn-casino btn-casino--gold create-submit-btn"
+              onClick={handleQuickJoinHouse}
+              disabled={!connected}
+            >
+              <Play size={15} />
+              <span>Quick Enter Monte Carlo (ROYALE)</span>
+            </button>
+          </section>
+
+          <section className="lobby-card sidebar-rules-card">
+            <div className="vip-rules-title">
+              <ShieldCheck size={14} className="gold-icon" />
+              <span>Salon Rules</span>
+            </div>
+            <ul className="vip-rules-list">
+              <li>Up to 6 real-time players + smart AI bots</li>
+              <li>6-character access code required per salon</li>
+              <li>Strict $0 elimination — last stack wins</li>
+              <li>Audit-grade chip transaction ledger</li>
+            </ul>
+
+            <div className="lobby-divider" style={{ margin: '12px 0' }} />
+
+            <div className="vip-rules-title">
+              <Keyboard size={14} className="gold-icon" />
+              <span>Table Hotkeys</span>
+            </div>
+            <div className="hotkey-grid">
+              <span><kbd className="btn-hotkey">F</kbd> Fold</span>
+              <span><kbd className="btn-hotkey">C</kbd> Check/Call</span>
+              <span><kbd className="btn-hotkey">R</kbd> Bet/Raise</span>
+              <span><kbd className="btn-hotkey">A</kbd> All-In</span>
+            </div>
+          </section>
+        </aside>
+
+        {/* Right Main Stage: Full-Height Interactive Casino Lounge Explorer */}
+        <div className="lobby-stage">
+          <LoungeExplorer
+            feltTheme={feltTheme}
+            cardBackTheme={cardBackTheme}
+            onFeltThemeChange={onFeltThemeChange}
+            onCardBackThemeChange={onCardBackThemeChange}
+          />
+        </div>
+      </main>
+
+      {/* Glassmorphic Host Private Table Modal */}
+      {showHostModal && (
+        <div className="modal-backdrop" onClick={() => setShowHostModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="lobby-card-header" style={{ marginBottom: 0 }}>
+                <Crown size={18} className="gold-icon" />
+                <h2>Host Private Table</h2>
+              </div>
+              <button
+                type="button"
+                className="drawer-close"
+                onClick={() => setShowHostModal(false)}
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="create-form" onSubmit={handleCreate}>
+              <div className="form-group">
+                <label htmlFor="table-name-input">Private Table Name</label>
+                <input
+                  id="table-name-input"
+                  type="text"
+                  className="casino-input"
+                  value={roomName}
+                  maxLength={32}
+                  onChange={(e) => setRoomName(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Stakes &amp; Starting Bankroll</label>
+                <div className="stakes-grid">
+                  {STAKE_PRESETS.map((p, idx) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className={`stake-card ${presetIdx === idx ? 'is-selected' : ''}`}
+                      onClick={() => setPresetIdx(idx)}
+                    >
+                      <span className="stake-card-name">{p.label}</span>
+                      <span className="stake-card-blinds">
+                        ${p.sb} / ${p.bb}
+                      </span>
+                      <span className="stake-card-stack">
+                        Bankroll ${p.stack.toLocaleString()}
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div className="stakes-grid stakes-grid--4">
-                {STAKE_PRESETS.map((p, idx) => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    className={`stake-card ${presetIdx === idx ? 'is-selected' : ''}`}
-                    onClick={() => setPresetIdx(idx)}
-                  >
-                    <span className="stake-card-name">{p.label}</span>
-                    <span className="stake-card-blinds">
-                      ${p.sb}/${p.bb}
-                    </span>
-                    <span className="stake-card-stack">
-                      ${p.stack.toLocaleString()}
-                    </span>
-                  </button>
-                ))}
+              <div className="form-group">
+                <label>Action Shot Clock ({turnTimeoutSec}s)</label>
+                <input
+                  type="range"
+                  className="bet-slider"
+                  style={{ width: '100%' }}
+                  min={15}
+                  max={45}
+                  step={5}
+                  value={turnTimeoutSec}
+                  onChange={(e) => setTurnTimeoutSec(Number(e.target.value))}
+                />
               </div>
 
               <button
                 type="submit"
-                className="btn-casino btn-casino--gold btn-sm"
+                className="btn-casino btn-casino--gold create-submit-btn"
                 disabled={!connected}
               >
-                <Crown size={15} />
-                <span>Generate Private Access Code &amp; Open Table</span>
+                <Crown size={16} />
+                <span>Generate Access Code &amp; Open Table</span>
               </button>
             </form>
-          )}
-        </section>
-
-        {/* Interactive Lounge Explorer (Hand Rankings, Practice Flop, Table & Deck Studio) */}
-        <LoungeExplorer
-          feltTheme={feltTheme}
-          cardBackTheme={cardBackTheme}
-          onFeltThemeChange={onFeltThemeChange}
-          onCardBackThemeChange={onCardBackThemeChange}
-        />
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
