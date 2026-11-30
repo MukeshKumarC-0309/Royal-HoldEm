@@ -27,11 +27,56 @@ const RANK_LABELS: Record<Rank, string> = {
   14: 'A',
 };
 
-const SUIT_SYMBOLS: Record<Suit, string> = {
-  spades: '♠',
-  hearts: '♥',
-  diamonds: '♦',
-  clubs: '♣',
+/**
+ * Custom high-contrast SVG suit icons so Spades (sharp pointed spearhead)
+ * and Clubs (3 distinct separated clover lobes) are instantly distinguishable at any size.
+ */
+export const SuitIcon: React.FC<{ suit: Suit; className?: string }> = ({
+  suit,
+  className = '',
+}) => {
+  switch (suit) {
+    case 'spades':
+      return (
+        <svg viewBox="0 0 24 24" className={`suit-svg suit-svg--spades ${className}`} aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12 1.5C12 1.5 3.5 9.6 3.5 14.3C3.5 17.4 5.9 19.3 8.4 19.3C9.9 19.3 11.1 18.6 11.7 17.6C11.5 19.5 10.6 21.1 8.8 22.3H15.2C13.4 21.1 12.5 19.5 12.3 17.6C12.9 18.6 14.1 19.3 15.6 19.3C18.1 19.3 20.5 17.4 20.5 14.3C20.5 9.6 12 1.5 12 1.5Z"
+          />
+        </svg>
+      );
+    case 'clubs':
+      return (
+        <svg viewBox="0 0 24 24" className={`suit-svg suit-svg--clubs ${className}`} aria-hidden="true">
+          {/* 3 clearly separated rounded clover circles + crisp stem */}
+          <circle cx="12" cy="6.6" r="4.3" fill="currentColor" />
+          <circle cx="6.7" cy="13.6" r="4.2" fill="currentColor" />
+          <circle cx="17.3" cy="13.6" r="4.2" fill="currentColor" />
+          <path
+            fill="currentColor"
+            d="M12 11.2L10.4 16.5C10.1 18.6 9.3 20.7 8.1 22.3H15.9C14.7 20.7 13.9 18.6 13.6 16.5L12 11.2Z"
+          />
+        </svg>
+      );
+    case 'hearts':
+      return (
+        <svg viewBox="0 0 24 24" className={`suit-svg suit-svg--hearts ${className}`} aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12 21.6C12 21.6 2.8 14.9 2.8 8.7C2.8 5.4 5.3 3 8.3 3C10.1 3 11.4 3.9 12 5.3C12.6 3.9 13.9 3 15.7 3C18.7 3 21.2 5.4 21.2 8.7C21.2 14.9 12 21.6 12 21.6Z"
+          />
+        </svg>
+      );
+    case 'diamonds':
+      return (
+        <svg viewBox="0 0 24 24" className={`suit-svg suit-svg--diamonds ${className}`} aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12 1.6C14.1 6.1 17.5 9.8 21.2 12C17.5 14.2 14.1 17.9 12 22.4C9.9 17.9 6.5 14.2 2.8 12C6.5 9.8 9.9 6.1 12 1.6Z"
+          />
+        </svg>
+      );
+  }
 };
 
 // Classic playing card pip coordinates [x%, y%, inverted?]
@@ -128,7 +173,6 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const isFaceUp = card !== null;
   const isRed = card ? card.suit === 'hearts' || card.suit === 'diamonds' : false;
   const rankLabel = card ? RANK_LABELS[card.rank] : '';
-  const suitSymbol = card ? SUIT_SYMBOLS[card.suit] : '';
   const isCourt = card ? card.rank >= 11 && card.rank <= 13 : false;
   const isAce = card ? card.rank === 14 : false;
   const showFullPips = size === 'lg' || size === 'md';
@@ -142,17 +186,17 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       style={{ animationDelay: `${dealDelayMs}ms` }}
     >
       <div className="playing-card__inner">
-        {/* Card Back: Ornate Royal Crimson & Antique Gold Guilloche */}
+        {/* Card Back */}
         <div className="playing-card__face playing-card__back">
           <div className="card-back-frame">
             <div className="card-back-pattern" />
             <div className="card-back-emblem">
-              <span>♠</span>
+              <SuitIcon suit="spades" className="back-emblem-svg" />
             </div>
           </div>
         </div>
 
-        {/* Card Front: Authentic Linen-Stock Casino Playing Card */}
+        {/* Card Front */}
         <div
           className={`playing-card__face playing-card__front ${
             isRed ? 'suit-red' : 'suit-black'
@@ -163,7 +207,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
             <>
               <div className="card-corner card-corner--tl">
                 <span className="card-rank">{rankLabel}</span>
-                <span className="card-suit-mini">{suitSymbol}</span>
+                <SuitIcon suit={card.suit} className="card-suit-mini-svg" />
               </div>
 
               {isAce ? (
@@ -173,14 +217,14 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
                       card.suit === 'spades' ? 'ace-emblem--spades' : ''
                     }`}
                   >
-                    <span className="ace-suit-symbol">{suitSymbol}</span>
+                    <SuitIcon suit={card.suit} className="ace-suit-svg" />
                   </div>
                 </div>
               ) : isCourt ? (
                 <div className="card-center">
                   <div className="court-frame">
                     <span className="court-crest">{COURT_TITLES[card.rank]?.crest}</span>
-                    <span className="court-suit">{suitSymbol}</span>
+                    <SuitIcon suit={card.suit} className="court-suit-svg" />
                     {size === 'lg' && (
                       <span className="court-label">{COURT_TITLES[card.rank]?.label}</span>
                     )}
@@ -194,19 +238,19 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
                       className={`card-pip ${inv ? 'is-inverted' : ''}`}
                       style={{ left: `${x}%`, top: `${y}%` }}
                     >
-                      {suitSymbol}
+                      <SuitIcon suit={card.suit} className="pip-svg" />
                     </span>
                   ))}
                 </div>
               ) : (
                 <div className="card-center">
-                  <span className="card-suit-hero">{suitSymbol}</span>
+                  <SuitIcon suit={card.suit} className="card-suit-hero-svg" />
                 </div>
               )}
 
               <div className="card-corner card-corner--br">
                 <span className="card-rank">{rankLabel}</span>
-                <span className="card-suit-mini">{suitSymbol}</span>
+                <SuitIcon suit={card.suit} className="card-suit-mini-svg" />
               </div>
             </>
           )}

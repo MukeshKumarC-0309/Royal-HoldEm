@@ -104,10 +104,12 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <strong>${state.champion.chips.toLocaleString()}</strong>!
           </span>
         </div>
-        <button className="btn-casino btn-casino--gold" onClick={onResetTournament}>
-          <RotateCcw size={15} />
-          <span>New Tournament (Reset Stacks)</span>
-        </button>
+        {state.isHost && (
+          <button className="btn-casino btn-casino--gold" onClick={onResetTournament}>
+            <RotateCcw size={15} />
+            <span>New Tournament (Reset Stacks)</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -146,11 +148,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         <div className="console-status-msg">
           <span>
             {state.canStart
-              ? 'Table ready — add more players/bots or click Deal Hand to start immediately.'
-              : 'Waiting for at least 2 players — share your 6-character Table Code or add a Bot.'}
+              ? state.isHost
+                ? 'Table ready — add more players/bots or click Deal Hand to start immediately.'
+                : 'Table ready — dealing shortly...'
+              : state.isHost
+              ? 'Waiting for at least 2 players — share your 6-character Table Code or add a Bot.'
+              : 'Waiting for more players to join the table...'}
           </span>
         </div>
-        {state.canStart && (
+        {state.canStart && state.isHost && (
           <button className="btn-casino btn-casino--gold" onClick={onStartHand}>
             <Play size={16} />
             <span>Deal Hand</span>

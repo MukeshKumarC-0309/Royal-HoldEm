@@ -25,6 +25,8 @@ interface PlayerSeatProps {
   winnerInfo?: ShowdownWinner;
   activeEmote?: TableEmoteEvent;
   canSitHere: boolean;
+  canManageBots: boolean;
+  isTableHost: boolean;
   onTakeSeat: (seatIndex: number) => void;
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
@@ -47,6 +49,8 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   winnerInfo,
   activeEmote,
   canSitHere,
+  canManageBots,
+  isTableHost,
   onTakeSeat,
   onAddBot,
   onRemoveBot,
@@ -84,14 +88,19 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                 <span>Sit</span>
               </button>
             )}
-            <button
-              className="empty-seat-btn empty-seat-btn--bot"
-              onClick={() => onAddBot(seatIndex)}
-              title="Add AI opponent"
-            >
-              <Plus size={13} />
-              <span>Bot</span>
-            </button>
+            {canManageBots && (
+              <button
+                className="empty-seat-btn empty-seat-btn--bot"
+                onClick={() => onAddBot(seatIndex)}
+                title="Add AI opponent (Host only)"
+              >
+                <Plus size={13} />
+                <span>Bot</span>
+              </button>
+            )}
+            {!canSitHere && !canManageBots && (
+              <span className="empty-seat-open">OPEN</span>
+            )}
           </div>
         </div>
       </div>
@@ -202,11 +211,11 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
 
       {/* Main Player Pod */}
       <div className="player-pod">
-        {player.isBot && (
+        {player.isBot && canManageBots && (
           <button
             className="bot-remove-btn"
             onClick={() => onRemoveBot(seatIndex)}
-            title="Remove bot from table"
+            title="Remove bot from table (Host only)"
           >
             <X size={11} />
           </button>
@@ -253,6 +262,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         <div className="player-info">
           <div className="player-name-row">
             <span className="player-name">{player.name}</span>
+            {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
           </div>
           <div className={`player-stack ${player.chips === 0 ? 'is-zero' : ''}`}>

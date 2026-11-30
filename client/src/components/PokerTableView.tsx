@@ -209,11 +209,11 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
 
         <div className="topbar-right">
-          {seatedCount < 6 && (
+          {state.isHost && seatedCount < 6 && (
             <button
               className="topbar-btn"
               onClick={() => onAddBot()}
-              title="Add an AI player to an empty seat"
+              title="Add an AI player to an empty seat (Host only)"
             >
               <Bot size={15} />
               <span>Add Bot</span>
@@ -471,6 +471,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               winnerInfo={player ? winnerByPlayerId.get(player.id) : undefined}
               activeEmote={activeEmotes[serverSeatIndex]}
               canSitHere={!isSeated}
+              canManageBots={state.isHost}
+              isTableHost={Boolean(player && player.id === state.hostPlayerId)}
               onTakeSeat={onTakeSeat}
               onAddBot={onAddBot}
               onRemoveBot={onRemoveBot}

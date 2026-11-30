@@ -10,6 +10,7 @@ import { PokerTable } from './engine/pokerTable.js';
 
 interface RoomEntry {
   table: PokerTable;
+  hostPlayerId: string | null;
   chat: ChatMessage[];
   spectators: Map<string, { playerId: string; name: string; avatar: string }>; // socketId -> info
   botTimer: ReturnType<typeof setTimeout> | null;
@@ -77,6 +78,7 @@ export class RoomManager {
           this.io.to(roomId).emit('table:sound', { sound });
         },
       }),
+      hostPlayerId: null,
       chat: [],
       spectators: new Map(),
       botTimer: null,
@@ -111,12 +113,17 @@ export class RoomManager {
     entry.spectators.set(socketId, { playerId, name: playerName, avatar });
     this.socketToRoom.set(socketId, { roomId: normalizedId, playerId });
 
+    // First human in the room becomes the Host/Admin
+    if (!entry.hostPlayerId) {
+      entry.hostPlayerId = playerId;
+    }
+
     const socket = this.io.sockets.sockets.get(socketId);
     socket?.join(normalizedId);
 
     // Send chat history & initial state
     socket?.emit('chat:history', entry.chat);
-    socket?.emit('table:state', entry.table.getStateForPlayer(playerId));
+    this.broadcastRoomState(normalizedId);
 
     return { ok: true, playerId, roomId: normalizedId };
   }
@@ -131,6 +138,15 @@ export class RoomManager {
       const seated = entry.table.getPlayerById(membership.playerId);
       if (seated) {
         entry.table.standPlayer(membership.playerId);
+      }
+
+      // Transfer host privileges if the host left
+      if (entry.hostPlayerId === membership.playerId) {
+        const nextHuman = entry.spectators.values().next().value;
+        entry.hostPlayerId = nextHuman ? nextHuman.playerId : null;
+        if (entry.hostPlayerId) {
+          this.broadcastRoomState(membership.roomId);
+        }
       }
       const socket = this.io.sockets.sockets.get(socketId);
       socket?.leave(membership.roomId);
@@ -194,6 +210,9 @@ export class RoomManager {
     if (!membership) return { ok: false, error: 'Not in a room.' };
     const entry = this.rooms.get(membership.roomId);
     if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can add bots.' };
+    }
 
     const usedNames = new Set(entry.table.getSeatedPlayers().map((p) => p.name));
     const persona =
@@ -219,6 +238,9 @@ export class RoomManager {
     if (!membership) return { ok: false, error: 'Not in a room.' };
     const entry = this.rooms.get(membership.roomId);
     if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can remove bots.' };
+    }
 
     const target = entry.table.seats[seatIndex];
     if (!target || !target.isBot) {
@@ -275,6 +297,9 @@ export class RoomManager {
     if (!membership) return { ok: false, error: 'Not in a room.' };
     const entry = this.rooms.get(membership.roomId);
     if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can reset the tournament.' };
+    }
 
     return entry.table.resetTournament();
   }
@@ -284,6 +309,9 @@ export class RoomManager {
     if (!membership) return { ok: false, error: 'Not in a room.' };
     const entry = this.rooms.get(membership.roomId);
     if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can manually deal.' };
+    }
 
     return entry.table.startNewHand();
   }
@@ -405,7 +433,10 @@ export class RoomManager {
     for (const [socketId, info] of entry.spectators.entries()) {
       const socket = this.io.sockets.sockets.get(socketId);
       if (socket) {
-        socket.emit('table:state', entry.table.getStateForPlayer(info.playerId));
+        socket.emit(
+          'table:state',
+          entry.table.getStateForPlayer(info.playerId, entry.hostPlayerId)
+        );
       }
     }
   }

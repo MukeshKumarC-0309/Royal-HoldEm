@@ -183,6 +183,8 @@ export interface TableState {
   transactions: TransactionRecord[];
   yourPlayerId: string | null;
   yourSeatIndex: number; // -1 if spectator
+  hostPlayerId: string | null;
+  isHost: boolean;
   yourBestHand?: EvaluatedHand | null;
   canStart: boolean;
 }

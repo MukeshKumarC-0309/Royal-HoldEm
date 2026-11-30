@@ -1197,7 +1197,10 @@ export class PokerTable {
     return -1;
   }
 
-  public getStateForPlayer(viewerPlayerId: string | null): TableState {
+  public getStateForPlayer(
+    viewerPlayerId: string | null,
+    hostPlayerId: string | null = null
+  ): TableState {
     const isShowdownReveal =
       this.phase === 'SHOWDOWN' && this.getContendingPlayers().length > 1;
 
@@ -1266,6 +1269,8 @@ export class PokerTable {
       transactions: this.transactions,
       yourPlayerId: viewerPlayerId,
       yourSeatIndex: viewer ? viewer.seatIndex : -1,
+      hostPlayerId,
+      isHost: Boolean(viewerPlayerId && hostPlayerId && viewerPlayerId === hostPlayerId),
       yourBestHand,
       canStart:
         this.phase === 'WAITING' &&

@@ -4977,3 +4977,141 @@ input {
 .pref-hide-hotkeys .btn-hotkey {
   display: none;
 }
+
+/* ==========================================================================
+   BIGGER CARDS, DISTINCT CUSTOM SVG SUITS (SPADE VS CLUB) & HOST BADGE
+   ========================================================================== */
+
+/* Larger crisp cards across all breakpoints */
+.playing-card--xs {
+  width: 52px;
+  height: 74px;
+}
+.playing-card--sm {
+  width: 64px;
+  height: 90px;
+}
+.playing-card--md {
+  width: 82px;
+  height: 116px;
+}
+.playing-card--lg,
+.board-slot {
+  width: 94px;
+  height: 132px;
+}
+.board-slot-placeholder {
+  width: 92px;
+  height: 128px;
+}
+
+@media (min-width: 1280px) {
+  .playing-card--md {
+    width: 92px;
+    height: 130px;
+  }
+  .playing-card--lg,
+  .board-slot {
+    width: 104px;
+    height: 146px;
+  }
+  .board-slot-placeholder {
+    width: 102px;
+    height: 142px;
+  }
+  .community-board {
+    gap: 14px;
+    min-height: 152px;
+  }
+}
+
+.playing-card--lg .card-rank { font-size: 20px; }
+.playing-card--md .card-rank { font-size: 17px; }
+.playing-card--sm .card-rank { font-size: 14px; }
+.playing-card--xs .card-rank { font-size: 12px; }
+
+/* Custom SVG Suit Sizing */
+.suit-svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.back-emblem-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.card-suit-mini-svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+}
+
+.playing-card--md .card-suit-mini-svg { width: 11.5px; height: 11.5px; }
+.playing-card--sm .card-suit-mini-svg { width: 10px; height: 10px; }
+.playing-card--xs .card-suit-mini-svg { width: 9px; height: 9px; }
+
+.pip-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.playing-card--md .pip-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ace-suit-svg {
+  width: 42px;
+  height: 42px;
+}
+
+.playing-card--md .ace-suit-svg { width: 34px; height: 34px; }
+.playing-card--sm .ace-suit-svg { width: 28px; height: 28px; }
+.playing-card--xs .ace-suit-svg { width: 22px; height: 22px; }
+
+.court-suit-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.playing-card--md .court-suit-svg { width: 23px; height: 23px; }
+.playing-card--sm .court-suit-svg { width: 18px; height: 18px; }
+.playing-card--xs .court-suit-svg { width: 15px; height: 15px; }
+
+.card-suit-hero-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.playing-card--xs .card-suit-hero-svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Subtle Spade vs Club tone separation even in 2-color classic deck */
+.playing-card__front.suit-spades {
+  color: #0b0e14;
+}
+
+.playing-card__front.suit-clubs {
+  color: #1c3a32;
+}
+
+/* Host Badge & Open Seat Label */
+.host-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #f2d079, #b58420);
+  color: #161108;
+}
+
+.empty-seat-open {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(235, 224, 200, 0.42);
+}
