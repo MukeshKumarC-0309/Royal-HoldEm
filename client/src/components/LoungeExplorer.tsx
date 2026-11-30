@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Calculator,
@@ -149,6 +149,10 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
   onCardBackThemeChange,
 }) => {
   const [subTab, setSubTab] = useState<LoungeTab>(initialTab);
+
+  useEffect(() => {
+    setSubTab(initialTab);
+  }, [initialTab]);
   const [selectedHandIdx, setSelectedHandIdx] = useState(0);
   const [practice, setPractice] = useState(() => dealPracticeCards());
   const [revealedBoard, setRevealedBoard] = useState(3);
