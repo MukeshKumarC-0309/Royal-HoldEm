@@ -1,0 +1,187 @@
+import cors from 'cors';
+import express from 'express';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import type {
+  CreateRoomPayload,
+  JoinRoomPayload,
+  PlayerActionPayload,
+} from '../../shared/types.js';
+import { RoomManager } from './roomManager.js';
+
+const PORT = Number(process.env.PORT || 3001);
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
+const app = express();
+app.use(cors({ origin: CORS_ORIGIN }));
+app.use(express.json());
+
+const httpServer = http.createServer(app);
+const io = new Server(httpServer, {
+  cors: {
+    origin: CORS_ORIGIN,
+    methods: ['GET', 'POST'],
+  },
+});
+
+const roomManager = new RoomManager(io);
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: roomManager.listRooms().length });
+});
+
+app.get('/api/rooms', (_req, res) => {
+  res.json(roomManager.listRooms());
+});
+
+// Serve built client in production if present
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDistCandidates = [
+  path.resolve(__dirname, '../../../../client/dist'),
+  path.resolve(__dirname, '../../../client/dist'),
+  path.resolve(process.cwd(), 'client/dist'),
+  path.resolve(process.cwd(), '../client/dist'),
+];
+const clientDist = clientDistCandidates.find((p) => fs.existsSync(p));
+if (clientDist) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+      return next();
+    }
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
+io.on('connection', (socket) => {
+  socket.emit('rooms:list', roomManager.listRooms());
+
+  socket.on('rooms:fetch', () => {
+    socket.emit('rooms:list', roomManager.listRooms());
+  });
+
+  socket.on(
+    'room:create',
+    (payload: CreateRoomPayload, cb?: (res: { ok: boolean; roomId?: string; error?: string }) => void) => {
+      try {
+        const playerName = (payload.playerName || 'Player').trim().slice(0, 20) || 'Player';
+        const roomName = (payload.roomName || `${playerName}'s Table`).trim().slice(0, 32);
+        const smallBlind = Math.max(5, Math.min(5000, Math.floor(payload.smallBlind || 25)));
+        const bigBlind = Math.max(smallBlind * 2, Math.min(10000, Math.floor(payload.bigBlind || smallBlind * 2)));
+        const startingChips = Math.max(bigBlind * 20, Math.min(500000, Math.floor(payload.startingChips || 2500)));
+        const turnTimeoutSec = Math.max(10, Math.min(60, Math.floor(payload.turnTimeoutSec || 25)));
+
+        const roomId = roomManager.createRoom({
+          name: roomName,
+          smallBlind,
+          bigBlind,
+          startingChips,
+          turnTimeoutSec,
+          maxPlayers: 6,
+        });
+
+        const joinRes = roomManager.joinRoom(socket.id, roomId, playerName, payload.avatar || '🎩');
+        if (joinRes.ok) {
+          roomManager.takeSeat(socket.id, 0);
+        }
+        cb?.({ ok: true, roomId });
+      } catch (err) {
+        cb?.({ ok: false, error: err instanceof Error ? err.message : 'Failed to create room.' });
+      }
+    }
+  );
+
+  socket.on(
+    'room:validateCode',
+    (
+      payload: { roomId: string },
+      cb?: (res: { ok: boolean; room?: unknown; error?: string }) => void
+    ) => {
+      const res = roomManager.validateRoomCode(payload?.roomId || '');
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'room:join',
+    (payload: JoinRoomPayload, cb?: (res: { ok: boolean; roomId?: string; error?: string }) => void) => {
+      const code = (payload.roomId || '').trim().toUpperCase();
+      if (!code) {
+        cb?.({ ok: false, error: 'An access code is required to join a table.' });
+        return;
+      }
+      const playerName = (payload.playerName || 'Player').trim().slice(0, 20) || 'Player';
+      const res = roomManager.joinRoom(socket.id, code, playerName, payload.avatar || '♠️');
+      cb?.(res);
+    }
+  );
+
+  socket.on('room:leave', () => {
+    roomManager.leaveRoom(socket.id);
+  });
+
+  socket.on(
+    'seat:take',
+    (payload: { seatIndex?: number }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.takeSeat(socket.id, payload?.seatIndex);
+      cb?.(res);
+    }
+  );
+
+  socket.on('seat:stand', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.standUp(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
+    'seat:addBot',
+    (payload: { seatIndex?: number }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.addBot(socket.id, payload?.seatIndex);
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'seat:removeBot',
+    (payload: { seatIndex: number }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.removeBot(socket.id, payload.seatIndex);
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'player:action',
+    (payload: PlayerActionPayload, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.handlePlayerAction(socket.id, payload.action, payload.amount);
+      cb?.(res);
+    }
+  );
+
+  socket.on('game:resetTournament', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.resetTournament(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('game:start', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.startGame(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('chat:send', (payload: { text: string; isEmote?: boolean }) => {
+    roomManager.sendChat(socket.id, payload.text, Boolean(payload.isEmote));
+  });
+
+  socket.on('table:emote', (payload: { emoji: string; label?: string }) => {
+    roomManager.sendEmote(socket.id, payload?.emoji || '😎', payload?.label || '');
+  });
+
+  socket.on('disconnect', () => {
+    roomManager.handleDisconnect(socket.id);
+  });
+});
+
+httpServer.listen(PORT, () => {
+  console.log(`Royal Hold'em server listening on http://localhost:${PORT}`);
+});

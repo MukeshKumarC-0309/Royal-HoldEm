@@ -1,0 +1,324 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Flame,
+  Minus,
+  Play,
+  Plus,
+  RotateCcw,
+  Skull,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
+import type { PlayerActionType, TableState } from '@shared/types';
+
+interface ActionBarProps {
+  state: TableState;
+  onAction: (action: PlayerActionType, amount?: number) => void;
+  onStartHand: () => void;
+  onResetTournament: () => void;
+}
+
+export const ActionBar: React.FC<ActionBarProps> = ({
+  state,
+  onAction,
+  onStartHand,
+  onResetTournament,
+}) => {
+  const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
+  const isMyTurn =
+    Boolean(hero) &&
+    !hero?.eliminated &&
+    state.activeSeatIndex === state.yourSeatIndex &&
+    state.phase !== 'WAITING' &&
+    state.phase !== 'SHOWDOWN';
+
+  const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
+  const maxTotalBet = hero ? hero.currentBet + hero.chips : 0;
+  const minBetTarget = useMemo(() => {
+    if (!hero) return 0;
+    const raw =
+      state.currentBet === 0
+        ? state.settings.bigBlind
+        : state.currentBet + state.minRaise;
+    return Math.min(raw, maxTotalBet);
+  }, [hero, state.currentBet, state.minRaise, state.settings.bigBlind, maxTotalBet]);
+
+  const canRaise = Boolean(hero && maxTotalBet > state.currentBet && hero.chips > toCall);
+  const stepSize = Math.max(5, state.settings.smallBlind);
+  const [betAmount, setBetAmount] = useState<number>(minBetTarget);
+
+  useEffect(() => {
+    setBetAmount(minBetTarget);
+  }, [minBetTarget, state.handNumber, state.phase, state.activeSeatIndex]);
+
+  // Keyboard shortcuts when it's Hero's turn
+  useEffect(() => {
+    if (!isMyTurn) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'f') {
+        onAction('fold');
+      } else if (key === 'c') {
+        onAction(toCall === 0 ? 'check' : 'call');
+      } else if (key === 'r' && canRaise) {
+        const isAllIn = betAmount >= maxTotalBet;
+        onAction(
+          isAllIn ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
+          betAmount
+        );
+      } else if (key === 'a' && hero && hero.chips > 0) {
+        onAction('all-in');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMyTurn, toCall, canRaise, betAmount, maxTotalBet, state.currentBet, hero, onAction]);
+
+  const potAfterCall = Math.max(state.settings.bigBlind * 2, state.totalPot + toCall);
+  const clampBet = (v: number) =>
+    Math.max(minBetTarget, Math.min(maxTotalBet, Math.round(v)));
+
+  const quickPresets = [
+    { label: 'MIN', value: minBetTarget },
+    { label: '⅓ POT', value: clampBet(state.currentBet + potAfterCall * 0.33) },
+    { label: '½ POT', value: clampBet(state.currentBet + potAfterCall * 0.5) },
+    { label: '¾ POT', value: clampBet(state.currentBet + potAfterCall * 0.75) },
+    { label: 'POT', value: clampBet(state.currentBet + potAfterCall) },
+    { label: '2× POT', value: clampBet(state.currentBet + potAfterCall * 2) },
+  ];
+
+  // Champion crowned — tournament finished!
+  if (state.champion) {
+    return (
+      <div className="action-console action-console--champion">
+        <div className="console-status-msg">
+          <Trophy size={18} className="gold-icon" />
+          <span>
+            <strong>{state.champion.playerName}</strong> is the Table Champion with{' '}
+            <strong>${state.champion.chips.toLocaleString()}</strong>!
+          </span>
+        </div>
+        <button className="btn-casino btn-casino--gold" onClick={onResetTournament}>
+          <RotateCcw size={15} />
+          <span>New Tournament (Reset Stacks)</span>
+        </button>
+      </div>
+    );
+  }
+
+  // Spectator bar
+  if (!hero) {
+    return (
+      <div className="action-console action-console--idle">
+        <div className="console-status-msg">
+          <Sparkles size={16} className="gold-icon" />
+          <span>Spectating table — click any open seat on the rail to join the game.</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Strictly Eliminated at $0
+  if (hero.eliminated) {
+    return (
+      <div className="action-console action-console--eliminated">
+        <div className="console-status-msg">
+          <Skull size={17} className="eliminated-skull" />
+          <span>
+            You have been <strong>ELIMINATED</strong> ($0 remaining). Watch the remaining
+            players battle for the table!
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Waiting to start hand
+  if (state.phase === 'WAITING') {
+    return (
+      <div className="action-console action-console--idle">
+        <div className="console-status-msg">
+          <span>
+            {state.canStart
+              ? 'Table is ready to deal.'
+              : 'Waiting for at least 2 players — share your 6-character Table Code or add a Bot.'}
+          </span>
+        </div>
+        {state.canStart && (
+          <button className="btn-casino btn-casino--gold" onClick={onStartHand}>
+            <Play size={16} />
+            <span>Deal Hand</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Not Hero's turn
+  if (!isMyTurn) {
+    const activePlayer = state.activeSeatIndex >= 0 ? state.seats[state.activeSeatIndex] : null;
+    return (
+      <div className="action-console action-console--idle">
+        {state.yourBestHand && !hero.folded && (
+          <div className="hand-strength-pill">
+            <span className="hand-strength-label">YOUR HAND</span>
+            <span className="hand-strength-value">{state.yourBestHand.description}</span>
+          </div>
+        )}
+        <div className="console-status-msg">
+          {state.phase === 'SHOWDOWN' ? (
+            <span>Showdown — evaluating hands &amp; awarding pot...</span>
+          ) : hero.folded ? (
+            <span>You folded this hand.</span>
+          ) : hero.allIn ? (
+            <span>You are ALL-IN! Sweating the runout...</span>
+          ) : activePlayer ? (
+            <span>
+              Waiting for <strong>{activePlayer.name}</strong> to act...
+            </span>
+          ) : (
+            <span>Dealing cards from the shoe...</span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Active Turn Controls
+  const isAllInSelection = betAmount >= maxTotalBet;
+  const raiseVerb = isAllInSelection
+    ? 'ALL-IN'
+    : state.currentBet === 0
+    ? 'BET'
+    : 'RAISE TO';
+
+  return (
+    <div className="action-console action-console--active">
+      {/* Top Row: Hand Strength + Interactive Bet Sizer */}
+      <div className="console-top-row">
+        {state.yourBestHand && (
+          <div className="hand-strength-pill">
+            <span className="hand-strength-label">HAND</span>
+            <span className="hand-strength-value">{state.yourBestHand.description}</span>
+          </div>
+        )}
+
+        {canRaise && (
+          <div className="bet-sizing-bar">
+            <div className="quick-bets">
+              {quickPresets.map((p) => (
+                <button
+                  key={p.label}
+                  className={`quick-bet-btn ${betAmount === p.value ? 'is-selected' : ''}`}
+                  onClick={() => setBetAmount(p.value)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="bet-slider-wrap">
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => setBetAmount((v) => clampBet(v - stepSize))}
+                aria-label="Decrease bet"
+              >
+                <Minus size={12} />
+              </button>
+              <input
+                type="range"
+                className="bet-slider"
+                min={minBetTarget}
+                max={maxTotalBet}
+                step={stepSize}
+                value={betAmount}
+                onChange={(e) => setBetAmount(Number(e.target.value))}
+              />
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => setBetAmount((v) => clampBet(v + stepSize))}
+                aria-label="Increase bet"
+              >
+                <Plus size={12} />
+              </button>
+              <span className="bet-slider-readout">${betAmount.toLocaleString()}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Row: Primary Physical Casino Action Buttons */}
+      <div className="console-buttons console-buttons--quad">
+        <button
+          className="btn-casino btn-casino--fold"
+          onClick={() => onAction('fold')}
+        >
+          <span className="btn-label">FOLD</span>
+          <kbd className="btn-hotkey">F</kbd>
+        </button>
+
+        {toCall === 0 ? (
+          <button
+            className="btn-casino btn-casino--check"
+            onClick={() => onAction('check')}
+          >
+            <span className="btn-label">CHECK</span>
+            <kbd className="btn-hotkey">C</kbd>
+          </button>
+        ) : (
+          <button
+            className="btn-casino btn-casino--call"
+            onClick={() => onAction('call')}
+          >
+            <span className="btn-label">
+              {toCall >= hero.chips
+                ? `CALL $${hero.chips.toLocaleString()}`
+                : `CALL $${toCall.toLocaleString()}`}
+            </span>
+            <kbd className="btn-hotkey">C</kbd>
+          </button>
+        )}
+
+        {canRaise ? (
+          <button
+            className={`btn-casino ${
+              isAllInSelection ? 'btn-casino--allin' : 'btn-casino--raise'
+            }`}
+            onClick={() =>
+              onAction(
+                isAllInSelection ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
+                betAmount
+              )
+            }
+          >
+            <span className="btn-label">
+              {raiseVerb} ${betAmount.toLocaleString()}
+            </span>
+            <kbd className="btn-hotkey">R</kbd>
+          </button>
+        ) : (
+          <button className="btn-casino btn-casino--raise" disabled>
+            <span className="btn-label">RAISE</span>
+          </button>
+        )}
+
+        <button
+          className="btn-casino btn-casino--allin"
+          onClick={() => onAction('all-in')}
+          disabled={hero.chips <= 0}
+        >
+          <Flame size={14} />
+          <span className="btn-label">ALL-IN ${maxTotalBet.toLocaleString()}</span>
+          <kbd className="btn-hotkey">A</kbd>
+        </button>
+      </div>
+    </div>
+  );
+};

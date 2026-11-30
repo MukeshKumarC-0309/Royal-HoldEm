@@ -1,0 +1,1273 @@
+import crypto from 'node:crypto';
+import type {
+  ActionLogEntry,
+  Card,
+  EvaluatedHand,
+  GamePhase,
+  PlayerActionType,
+  PlayerPublicState,
+  Pot,
+  RoomSettings,
+  ShowdownWinner,
+  TableState,
+  TransactionRecord,
+  TransactionType,
+} from '../../../shared/types.js';
+import { createDeck, shuffleDeck } from './deck.js';
+import { compareScores, evaluateHand } from './handEvaluator.js';
+
+export interface InternalPlayer {
+  id: string;
+  socketId: string | null;
+  name: string;
+  avatar: string;
+  seatIndex: number;
+  chips: number;
+  startingChips: number;
+  currentBet: number;
+  totalContribution: number;
+  folded: boolean;
+  allIn: boolean;
+  eliminated: boolean;
+  eliminatedAtHand?: number;
+  isBot: boolean;
+  connected: boolean;
+  sittingOut: boolean;
+  hasActed: boolean;
+  lastAction?: {
+    type: PlayerActionType | 'blind' | 'ante';
+    amount?: number;
+    timestamp: number;
+  };
+  holeCards: Card[];
+  revealedHand?: EvaluatedHand;
+}
+
+export interface PokerTableCallbacks {
+  onStateChange: () => void;
+  onSoundEvent?: (
+    sound: 'deal' | 'chip' | 'check' | 'fold' | 'turn' | 'win' | 'allin' | 'eliminate'
+  ) => void;
+}
+
+const MAX_SEATS = 6;
+const SHOWDOWN_DELAY_MS = 5600;
+const RUNOUT_STEP_MS = 1150;
+
+export class PokerTable {
+  public readonly roomId: string;
+  public readonly settings: RoomSettings;
+  public phase: GamePhase = 'WAITING';
+  public handNumber = 0;
+  public seats: (InternalPlayer | null)[] = Array(MAX_SEATS).fill(null);
+  public communityCards: Card[] = [];
+  public pots: Pot[] = [];
+  public dealerSeatIndex = -1;
+  public smallBlindSeatIndex = -1;
+  public bigBlindSeatIndex = -1;
+  public activeSeatIndex = -1;
+  public currentBet = 0;
+  public minRaise = 0;
+  public turnDeadline: number | null = null;
+  public winners: ShowdownWinner[] = [];
+  public winningCardIds: string[] = [];
+  public champion: TableState['champion'] = null;
+  public actionLog: ActionLogEntry[] = [];
+  public transactions: TransactionRecord[] = [];
+
+  private deck: Card[] = [];
+  private txSeq = 0;
+  private callbacks: PokerTableCallbacks;
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private nextHandTimer: ReturnType<typeof setTimeout> | null = null;
+  private runoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private manualTiming: boolean;
+
+  constructor(
+    roomId: string,
+    settings: RoomSettings,
+    callbacks: PokerTableCallbacks,
+    options?: { manualTiming?: boolean }
+  ) {
+    this.roomId = roomId;
+    this.settings = { ...settings, maxPlayers: 6 };
+    this.callbacks = callbacks;
+    this.manualTiming = options?.manualTiming ?? false;
+  }
+
+  public destroy(): void {
+    this.clearAllTimers();
+  }
+
+  private clearAllTimers(): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    if (this.nextHandTimer) {
+      clearTimeout(this.nextHandTimer);
+      this.nextHandTimer = null;
+    }
+    if (this.runoutTimer) {
+      clearTimeout(this.runoutTimer);
+      this.runoutTimer = null;
+    }
+  }
+
+  private addLog(text: string, type: ActionLogEntry['type'] = 'system'): void {
+    this.actionLog.push({
+      id: crypto.randomUUID(),
+      timestamp: Date.now(),
+      text,
+      type,
+    });
+    if (this.actionLog.length > 80) {
+      this.actionLog = this.actionLog.slice(-80);
+    }
+  }
+
+  private recordTransaction(params: {
+    player: InternalPlayer;
+    type: TransactionType;
+    delta: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    note: string;
+    street?: GamePhase | 'SYSTEM';
+  }): void {
+    this.txSeq += 1;
+    const potAfter = this.pots.reduce((acc, p) => acc + p.amount, 0);
+    this.transactions.push({
+      id: crypto.randomUUID(),
+      seq: this.txSeq,
+      timestamp: Date.now(),
+      handNumber: this.handNumber,
+      street: params.street ?? (this.phase === 'WAITING' ? 'SYSTEM' : this.phase),
+      playerId: params.player.id,
+      playerName: params.player.name,
+      seatIndex: params.player.seatIndex,
+      type: params.type,
+      delta: params.delta,
+      balanceBefore: params.balanceBefore,
+      balanceAfter: params.balanceAfter,
+      potAfter,
+      note: params.note,
+    });
+    if (this.transactions.length > 400) {
+      this.transactions = this.transactions.slice(-400);
+    }
+  }
+
+  public getSeatedPlayers(): InternalPlayer[] {
+    return this.seats.filter((p): p is InternalPlayer => p !== null);
+  }
+
+  public getPlayerById(playerId: string): InternalPlayer | null {
+    return this.seats.find((p) => p?.id === playerId) ?? null;
+  }
+
+  public getPlayerBySocketId(socketId: string): InternalPlayer | null {
+    return this.seats.find((p) => p?.socketId === socketId) ?? null;
+  }
+
+  public getEligibleForNextHand(): InternalPlayer[] {
+    return this.getSeatedPlayers().filter(
+      (p) => !p.eliminated && !p.sittingOut && p.chips > 0
+    );
+  }
+
+  public sitPlayer(params: {
+    id: string;
+    socketId: string | null;
+    name: string;
+    avatar: string;
+    seatIndex?: number;
+    isBot?: boolean;
+    chips?: number;
+  }): { ok: boolean; error?: string; player?: InternalPlayer } {
+    const existing = this.getPlayerById(params.id);
+    if (existing) {
+      existing.socketId = params.socketId;
+      existing.connected = true;
+      this.callbacks.onStateChange();
+      return { ok: true, player: existing };
+    }
+
+    let targetSeat = params.seatIndex;
+    if (targetSeat !== undefined) {
+      if (targetSeat < 0 || targetSeat >= MAX_SEATS || this.seats[targetSeat] !== null) {
+        return { ok: false, error: 'That seat is already taken.' };
+      }
+    } else {
+      targetSeat = this.seats.findIndex((s) => s === null);
+      if (targetSeat === -1) {
+        return { ok: false, error: 'Table is full (6/6 players).' };
+      }
+    }
+
+    const buyIn = params.chips ?? this.settings.startingChips;
+    const inActiveHand = this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN';
+    const player: InternalPlayer = {
+      id: params.id,
+      socketId: params.socketId,
+      name: params.name,
+      avatar: params.avatar,
+      seatIndex: targetSeat,
+      chips: buyIn,
+      startingChips: buyIn,
+      currentBet: 0,
+      totalContribution: 0,
+      folded: inActiveHand,
+      allIn: false,
+      eliminated: false,
+      isBot: params.isBot ?? false,
+      connected: true,
+      sittingOut: false,
+      hasActed: inActiveHand,
+      holeCards: [],
+    };
+
+    this.seats[targetSeat] = player;
+    this.champion = null;
+    this.addLog(
+      `${player.name} bought in for $${buyIn.toLocaleString()} at Seat ${targetSeat + 1}.`,
+      'system'
+    );
+    this.recordTransaction({
+      player,
+      type: 'BUY_IN',
+      delta: buyIn,
+      balanceBefore: 0,
+      balanceAfter: buyIn,
+      note: `Seated at Seat ${targetSeat + 1}`,
+      street: 'SYSTEM',
+    });
+
+    this.callbacks.onStateChange();
+
+    if (
+      this.phase === 'WAITING' &&
+      this.getEligibleForNextHand().length >= 2 &&
+      !this.manualTiming
+    ) {
+      this.scheduleNextHand(1500);
+    }
+
+    return { ok: true, player };
+  }
+
+  public standPlayer(playerId: string): boolean {
+    const player = this.getPlayerById(playerId);
+    if (!player) return false;
+
+    const wasActive = this.activeSeatIndex === player.seatIndex;
+    const seatIdx = player.seatIndex;
+
+    if (
+      this.phase !== 'WAITING' &&
+      this.phase !== 'SHOWDOWN' &&
+      !player.folded &&
+      !player.eliminated
+    ) {
+      player.folded = true;
+      player.hasActed = true;
+      this.addLog(`${player.name} stood up and folded.`, 'action');
+    } else {
+      this.addLog(`${player.name} left Seat ${seatIdx + 1}.`, 'system');
+    }
+
+    this.seats[seatIdx] = null;
+
+    if (this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN') {
+      const remaining = this.getContendingPlayers();
+      if (remaining.length <= 1) {
+        this.clearTurnTimer();
+        this.resolveUncontestedWin();
+        return true;
+      }
+      if (wasActive) {
+        this.clearTurnTimer();
+        this.advanceTurnOrStreet();
+        return true;
+      }
+    }
+
+    if (this.getEligibleForNextHand().length < 2 && this.phase === 'WAITING') {
+      if (this.nextHandTimer) {
+        clearTimeout(this.nextHandTimer);
+        this.nextHandTimer = null;
+      }
+    }
+
+    this.callbacks.onStateChange();
+    return true;
+  }
+
+  public resetTournament(): { ok: boolean; error?: string } {
+    this.clearAllTimers();
+    const seated = this.getSeatedPlayers();
+    if (seated.length < 2) {
+      return { ok: false, error: 'Need at least 2 seated players to start a new game.' };
+    }
+
+    this.phase = 'WAITING';
+    this.champion = null;
+    this.winners = [];
+    this.winningCardIds = [];
+    this.communityCards = [];
+    this.pots = [];
+    this.currentBet = 0;
+    this.activeSeatIndex = -1;
+    this.turnDeadline = null;
+
+    for (const p of seated) {
+      const before = p.chips;
+      p.chips = this.settings.startingChips;
+      p.startingChips = this.settings.startingChips;
+      p.eliminated = false;
+      p.eliminatedAtHand = undefined;
+      p.sittingOut = false;
+      p.folded = false;
+      p.allIn = false;
+      p.currentBet = 0;
+      p.totalContribution = 0;
+      p.holeCards = [];
+      p.lastAction = undefined;
+      p.revealedHand = undefined;
+
+      this.recordTransaction({
+        player: p,
+        type: 'BUY_IN',
+        delta: this.settings.startingChips - before,
+        balanceBefore: before,
+        balanceAfter: this.settings.startingChips,
+        note: 'New Tournament Stack Reset',
+        street: 'SYSTEM',
+      });
+    }
+
+    this.addLog(
+      `━━ New Tournament Started • All stacks reset to $${this.settings.startingChips.toLocaleString()} ━━`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+
+    if (!this.manualTiming) {
+      this.scheduleNextHand(1200);
+    }
+    return { ok: true };
+  }
+
+  public startNewHand(): { ok: boolean; error?: string } {
+    this.clearAllTimers();
+
+    // Enforce strict elimination for anyone at $0 before dealing
+    this.processEliminations();
+
+    const eligible = this.getEligibleForNextHand();
+    if (eligible.length < 2) {
+      this.phase = 'WAITING';
+      this.activeSeatIndex = -1;
+      this.turnDeadline = null;
+      this.checkForChampion();
+      this.callbacks.onStateChange();
+      return { ok: false, error: 'At least 2 non-eliminated players with chips are required.' };
+    }
+
+    this.champion = null;
+    this.handNumber += 1;
+    this.phase = 'PREFLOP';
+    this.communityCards = [];
+    this.pots = [];
+    this.winners = [];
+    this.winningCardIds = [];
+    this.currentBet = 0;
+    this.minRaise = this.settings.bigBlind;
+    this.deck = shuffleDeck(createDeck());
+
+    for (const p of this.getSeatedPlayers()) {
+      const canPlay = !p.eliminated && !p.sittingOut && p.chips > 0;
+      p.currentBet = 0;
+      p.totalContribution = 0;
+      p.folded = !canPlay;
+      p.allIn = false;
+      p.hasActed = !canPlay;
+      p.lastAction = undefined;
+      p.holeCards = [];
+      p.revealedHand = undefined;
+    }
+
+    // Advance Dealer button clockwise among eligible seats
+    const eligibleSeats = eligible.map((p) => p.seatIndex).sort((a, b) => a - b);
+    this.dealerSeatIndex = this.findNextSeatFrom(this.dealerSeatIndex, eligibleSeats);
+
+    // Determine Small Blind & Big Blind seats (with proper Heads-Up rule)
+    if (eligibleSeats.length === 2) {
+      this.smallBlindSeatIndex = this.dealerSeatIndex;
+      this.bigBlindSeatIndex = this.findNextSeatFrom(this.dealerSeatIndex, eligibleSeats);
+    } else {
+      this.smallBlindSeatIndex = this.findNextSeatFrom(this.dealerSeatIndex, eligibleSeats);
+      this.bigBlindSeatIndex = this.findNextSeatFrom(this.smallBlindSeatIndex, eligibleSeats);
+    }
+
+    // Deal 2 hole cards to each active player
+    for (let round = 0; round < 2; round++) {
+      for (const seatIdx of eligibleSeats) {
+        const player = this.seats[seatIdx]!;
+        player.holeCards.push(this.deck.pop()!);
+      }
+    }
+
+    this.addLog(`━━ Hand #${this.handNumber} dealt (${eligibleSeats.length} players) ━━`, 'deal');
+
+    // Post blinds with exact ledger entries
+    const sbPlayer = this.seats[this.smallBlindSeatIndex]!;
+    const bbPlayer = this.seats[this.bigBlindSeatIndex]!;
+
+    const sbBefore = sbPlayer.chips;
+    const sbPosted = this.postChips(sbPlayer, this.settings.smallBlind);
+    this.recomputePots();
+    sbPlayer.lastAction = { type: 'blind', amount: sbPosted, timestamp: Date.now() };
+    this.addLog(`${sbPlayer.name} posts Small Blind $${sbPosted.toLocaleString()}`, 'action');
+    this.recordTransaction({
+      player: sbPlayer,
+      type: 'SMALL_BLIND',
+      delta: -sbPosted,
+      balanceBefore: sbBefore,
+      balanceAfter: sbPlayer.chips,
+      note: sbPlayer.allIn ? 'Small Blind (All-In)' : 'Small Blind',
+      street: 'PREFLOP',
+    });
+
+    const bbBefore = bbPlayer.chips;
+    const bbPosted = this.postChips(bbPlayer, this.settings.bigBlind);
+    this.recomputePots();
+    bbPlayer.lastAction = { type: 'blind', amount: bbPosted, timestamp: Date.now() };
+    this.addLog(`${bbPlayer.name} posts Big Blind $${bbPosted.toLocaleString()}`, 'action');
+    this.recordTransaction({
+      player: bbPlayer,
+      type: 'BIG_BLIND',
+      delta: -bbPosted,
+      balanceBefore: bbBefore,
+      balanceAfter: bbPlayer.chips,
+      note: bbPlayer.allIn ? 'Big Blind (All-In)' : 'Big Blind',
+      street: 'PREFLOP',
+    });
+
+    this.currentBet = Math.max(sbPosted, bbPosted);
+    this.minRaise = this.settings.bigBlind;
+
+    this.callbacks.onSoundEvent?.('deal');
+
+    // First to act pre-flop is clockwise from Big Blind
+    const firstSeat = this.findNextActionableSeat(this.bigBlindSeatIndex);
+    if (firstSeat === -1 || this.shouldRunOutBoard()) {
+      this.activeSeatIndex = -1;
+      this.turnDeadline = null;
+      this.callbacks.onStateChange();
+      this.runOutBoard();
+      return { ok: true };
+    }
+
+    this.setActiveSeat(firstSeat);
+    this.callbacks.onStateChange();
+    return { ok: true };
+  }
+
+  public handleAction(
+    playerId: string,
+    action: PlayerActionType,
+    amount?: number
+  ): { ok: boolean; error?: string } {
+    if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN') {
+      return { ok: false, error: 'No active hand in progress.' };
+    }
+
+    const player = this.getPlayerById(playerId);
+    if (!player) return { ok: false, error: 'Player not found at table.' };
+    if (player.seatIndex !== this.activeSeatIndex) {
+      return { ok: false, error: 'It is not your turn.' };
+    }
+    if (player.folded || player.allIn || player.eliminated) {
+      return { ok: false, error: 'You cannot act right now.' };
+    }
+
+    const toCall = Math.max(0, this.currentBet - player.currentBet);
+    const maxTotalBet = player.currentBet + player.chips;
+
+    switch (action) {
+      case 'fold': {
+        player.folded = true;
+        player.hasActed = true;
+        player.lastAction = { type: 'fold', timestamp: Date.now() };
+        this.addLog(`${player.name} folds.`, 'action');
+        this.callbacks.onSoundEvent?.('fold');
+        break;
+      }
+
+      case 'check': {
+        if (toCall > 0) {
+          return { ok: false, error: `Cannot check; must call $${toCall}.` };
+        }
+        player.hasActed = true;
+        player.lastAction = { type: 'check', timestamp: Date.now() };
+        this.addLog(`${player.name} checks.`, 'action');
+        this.callbacks.onSoundEvent?.('check');
+        break;
+      }
+
+      case 'call': {
+        if (toCall <= 0) {
+          player.hasActed = true;
+          player.lastAction = { type: 'check', timestamp: Date.now() };
+          this.addLog(`${player.name} checks.`, 'action');
+          this.callbacks.onSoundEvent?.('check');
+          break;
+        }
+        const before = player.chips;
+        const paid = this.postChips(player, toCall);
+        this.recomputePots();
+        player.hasActed = true;
+        player.lastAction = {
+          type: player.allIn ? 'all-in' : 'call',
+          amount: paid,
+          timestamp: Date.now(),
+        };
+        this.addLog(
+          player.allIn
+            ? `${player.name} calls $${paid.toLocaleString()} (ALL-IN!)`
+            : `${player.name} calls $${paid.toLocaleString()}.`,
+          'action'
+        );
+        this.recordTransaction({
+          player,
+          type: player.allIn ? 'ALL_IN' : 'CALL',
+          delta: -paid,
+          balanceBefore: before,
+          balanceAfter: player.chips,
+          note: player.allIn ? `Called all-in ($${paid.toLocaleString()})` : `Called $${paid.toLocaleString()}`,
+        });
+        this.callbacks.onSoundEvent?.(player.allIn ? 'allin' : 'chip');
+        break;
+      }
+
+      case 'bet':
+      case 'raise': {
+        if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+          return { ok: false, error: 'Invalid bet amount.' };
+        }
+        const targetTotal = Math.floor(amount);
+        const minTarget =
+          this.currentBet === 0
+            ? Math.min(this.settings.bigBlind, maxTotalBet)
+            : Math.min(this.currentBet + this.minRaise, maxTotalBet);
+
+        if (targetTotal < minTarget && targetTotal < maxTotalBet) {
+          return { ok: false, error: `Minimum bet/raise is $${minTarget}.` };
+        }
+        const clampedTotal = Math.min(targetTotal, maxTotalBet);
+        if (clampedTotal <= player.currentBet) {
+          return { ok: false, error: 'Raise must increase your bet.' };
+        }
+
+        const delta = clampedTotal - player.currentBet;
+        const previousCurrentBet = this.currentBet;
+        const before = player.chips;
+        const paid = this.postChips(player, delta);
+        this.recomputePots();
+        player.hasActed = true;
+
+        if (player.currentBet > previousCurrentBet) {
+          const raiseDiff = player.currentBet - previousCurrentBet;
+          const isFullRaise = raiseDiff >= this.minRaise || previousCurrentBet === 0;
+          this.currentBet = player.currentBet;
+          if (isFullRaise) {
+            this.minRaise = Math.max(this.minRaise, raiseDiff);
+            for (const other of this.getSeatedPlayers()) {
+              if (other.id !== player.id && !other.folded && !other.allIn && !other.eliminated) {
+                other.hasActed = false;
+              }
+            }
+          }
+        }
+
+        const isOpeningBet = previousCurrentBet === 0;
+        const actionLabel: PlayerActionType = player.allIn
+          ? 'all-in'
+          : isOpeningBet
+          ? 'bet'
+          : 'raise';
+        player.lastAction = {
+          type: actionLabel,
+          amount: player.currentBet,
+          timestamp: Date.now(),
+        };
+        this.addLog(
+          player.allIn
+            ? `${player.name} goes ALL-IN to $${player.currentBet.toLocaleString()}!`
+            : isOpeningBet
+            ? `${player.name} bets $${player.currentBet.toLocaleString()}.`
+            : `${player.name} raises to $${player.currentBet.toLocaleString()}.`,
+          'action'
+        );
+        this.recordTransaction({
+          player,
+          type: player.allIn ? 'ALL_IN' : isOpeningBet ? 'BET' : 'RAISE',
+          delta: -paid,
+          balanceBefore: before,
+          balanceAfter: player.chips,
+          note: player.allIn
+            ? `All-in to $${player.currentBet.toLocaleString()}`
+            : isOpeningBet
+            ? `Bet $${player.currentBet.toLocaleString()}`
+            : `Raised to $${player.currentBet.toLocaleString()}`,
+        });
+        this.callbacks.onSoundEvent?.(player.allIn ? 'allin' : 'chip');
+        break;
+      }
+
+      case 'all-in': {
+        const previousCurrentBet = this.currentBet;
+        const before = player.chips;
+        const paid = this.postChips(player, player.chips);
+        this.recomputePots();
+        player.hasActed = true;
+        if (player.currentBet > previousCurrentBet) {
+          const raiseDiff = player.currentBet - previousCurrentBet;
+          this.currentBet = player.currentBet;
+          if (raiseDiff >= this.minRaise || previousCurrentBet === 0) {
+            this.minRaise = Math.max(this.minRaise, raiseDiff);
+            for (const other of this.getSeatedPlayers()) {
+              if (other.id !== player.id && !other.folded && !other.allIn && !other.eliminated) {
+                other.hasActed = false;
+              }
+            }
+          }
+        }
+        player.lastAction = {
+          type: 'all-in',
+          amount: player.currentBet,
+          timestamp: Date.now(),
+        };
+        this.addLog(
+          `${player.name} shoves ALL-IN (+$${paid.toLocaleString()}, total $${player.currentBet.toLocaleString()})!`,
+          'action'
+        );
+        this.recordTransaction({
+          player,
+          type: 'ALL_IN',
+          delta: -paid,
+          balanceBefore: before,
+          balanceAfter: player.chips,
+          note: `Shoved all-in for $${paid.toLocaleString()}`,
+        });
+        this.callbacks.onSoundEvent?.('allin');
+        break;
+      }
+
+      default:
+        return { ok: false, error: 'Unknown action.' };
+    }
+
+    this.clearTurnTimer();
+    this.recomputePots();
+
+    const contending = this.getContendingPlayers();
+    if (contending.length === 1) {
+      this.resolveUncontestedWin();
+      return { ok: true };
+    }
+
+    this.advanceTurnOrStreet();
+    return { ok: true };
+  }
+
+  private postChips(player: InternalPlayer, amount: number): number {
+    const actual = Math.min(Math.max(0, amount), player.chips);
+    player.chips -= actual;
+    player.currentBet += actual;
+    player.totalContribution += actual;
+    if (player.chips === 0) {
+      player.allIn = true;
+    }
+    return actual;
+  }
+
+  private getContendingPlayers(): InternalPlayer[] {
+    return this.getSeatedPlayers().filter((p) => !p.folded && !p.eliminated);
+  }
+
+  private getActionablePlayers(): InternalPlayer[] {
+    return this.getSeatedPlayers().filter((p) => !p.folded && !p.allIn && !p.eliminated);
+  }
+
+  private isBettingRoundComplete(): boolean {
+    const actionable = this.getActionablePlayers();
+    if (actionable.length === 0) return true;
+    return actionable.every((p) => p.hasActed && p.currentBet === this.currentBet);
+  }
+
+  private shouldRunOutBoard(): boolean {
+    const contending = this.getContendingPlayers();
+    const actionable = this.getActionablePlayers();
+    if (contending.length < 2) return false;
+    if (actionable.length <= 1 && this.isBettingRoundComplete()) {
+      return true;
+    }
+    return false;
+  }
+
+  private advanceTurnOrStreet(): void {
+    if (this.isBettingRoundComplete()) {
+      if (this.shouldRunOutBoard()) {
+        this.activeSeatIndex = -1;
+        this.turnDeadline = null;
+        this.callbacks.onStateChange();
+        this.runOutBoard();
+        return;
+      }
+      this.advanceStreet();
+      return;
+    }
+
+    const nextSeat = this.findNextActionableSeat(this.activeSeatIndex);
+    if (nextSeat === -1) {
+      this.advanceStreet();
+      return;
+    }
+
+    this.setActiveSeat(nextSeat);
+    this.callbacks.onStateChange();
+  }
+
+  private advanceStreet(): void {
+    for (const p of this.getSeatedPlayers()) {
+      p.currentBet = 0;
+      p.hasActed = p.folded || p.allIn || p.eliminated;
+      if (!p.folded && !p.allIn && !p.eliminated) {
+        p.lastAction = undefined;
+      }
+    }
+    this.currentBet = 0;
+    this.minRaise = this.settings.bigBlind;
+
+    if (this.phase === 'PREFLOP') {
+      this.phase = 'FLOP';
+      this.deck.pop();
+      this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
+      this.callbacks.onSoundEvent?.('deal');
+    } else if (this.phase === 'FLOP') {
+      this.phase = 'TURN';
+      this.deck.pop();
+      const card = this.deck.pop()!;
+      this.communityCards.push(card);
+      this.addLog(`Turn: ${card.id}`, 'deal');
+      this.callbacks.onSoundEvent?.('deal');
+    } else if (this.phase === 'TURN') {
+      this.phase = 'RIVER';
+      this.deck.pop();
+      const card = this.deck.pop()!;
+      this.communityCards.push(card);
+      this.addLog(`River: ${card.id}`, 'deal');
+      this.callbacks.onSoundEvent?.('deal');
+    } else if (this.phase === 'RIVER') {
+      this.resolveShowdown();
+      return;
+    }
+
+    if (this.shouldRunOutBoard()) {
+      this.activeSeatIndex = -1;
+      this.turnDeadline = null;
+      this.callbacks.onStateChange();
+      this.runOutBoard();
+      return;
+    }
+
+    const firstSeat = this.findNextActionableSeat(this.dealerSeatIndex);
+    if (firstSeat === -1) {
+      this.resolveShowdown();
+      return;
+    }
+
+    this.setActiveSeat(firstSeat);
+    this.callbacks.onStateChange();
+  }
+
+  private runOutBoard(): void {
+    const dealNext = () => {
+      if (this.phase === 'RIVER') {
+        this.resolveShowdown();
+        return;
+      }
+
+      for (const p of this.getSeatedPlayers()) {
+        p.currentBet = 0;
+      }
+      this.currentBet = 0;
+
+      if (this.phase === 'PREFLOP') {
+        this.phase = 'FLOP';
+        this.deck.pop();
+        this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+        this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
+      } else if (this.phase === 'FLOP') {
+        this.phase = 'TURN';
+        this.deck.pop();
+        const c = this.deck.pop()!;
+        this.communityCards.push(c);
+        this.addLog(`Turn: ${c.id}`, 'deal');
+      } else if (this.phase === 'TURN') {
+        this.phase = 'RIVER';
+        this.deck.pop();
+        const c = this.deck.pop()!;
+        this.communityCards.push(c);
+        this.addLog(`River: ${c.id}`, 'deal');
+      }
+
+      this.callbacks.onSoundEvent?.('deal');
+      this.callbacks.onStateChange();
+
+      if (this.manualTiming) {
+        dealNext();
+      } else {
+        this.runoutTimer = setTimeout(dealNext, RUNOUT_STEP_MS);
+      }
+    };
+
+    if (this.manualTiming) {
+      dealNext();
+    } else {
+      this.runoutTimer = setTimeout(dealNext, RUNOUT_STEP_MS);
+    }
+  }
+
+  public recomputePots(): void {
+    const contributors = this.getSeatedPlayers().filter((p) => p.totalContribution > 0);
+    if (contributors.length === 0) {
+      this.pots = [];
+      return;
+    }
+
+    const levels = Array.from(new Set(contributors.map((p) => p.totalContribution))).sort(
+      (a, b) => a - b
+    );
+
+    const rawPots: Pot[] = [];
+    let prevLevel = 0;
+
+    for (const level of levels) {
+      let sliceAmount = 0;
+      const eligibleIds: string[] = [];
+
+      for (const p of contributors) {
+        const contribInSlice =
+          Math.min(p.totalContribution, level) - Math.min(p.totalContribution, prevLevel);
+        if (contribInSlice > 0) {
+          sliceAmount += contribInSlice;
+        }
+        if (!p.folded && !p.eliminated && p.totalContribution >= level) {
+          eligibleIds.push(p.id);
+        }
+      }
+
+      if (sliceAmount > 0) {
+        const last = rawPots[rawPots.length - 1];
+        if (
+          last &&
+          last.eligiblePlayerIds.length === eligibleIds.length &&
+          last.eligiblePlayerIds.every((id, idx) => id === eligibleIds[idx])
+        ) {
+          last.amount += sliceAmount;
+        } else {
+          rawPots.push({
+            amount: sliceAmount,
+            eligiblePlayerIds: eligibleIds,
+          });
+        }
+      }
+      prevLevel = level;
+    }
+
+    this.pots = rawPots;
+  }
+
+  private processEliminations(): void {
+    let anyEliminated = false;
+    for (const p of this.getSeatedPlayers()) {
+      if (!p.eliminated && p.chips <= 0) {
+        p.chips = 0;
+        p.eliminated = true;
+        p.eliminatedAtHand = this.handNumber;
+        p.sittingOut = true;
+        p.folded = true;
+        p.allIn = false;
+        anyEliminated = true;
+        this.addLog(`☠ ${p.name} has $0 remaining and is ELIMINATED!`, 'elimination');
+        this.recordTransaction({
+          player: p,
+          type: 'ELIMINATED',
+          delta: 0,
+          balanceBefore: 0,
+          balanceAfter: 0,
+          note: `Busted out on Hand #${this.handNumber}`,
+          street: 'SHOWDOWN',
+        });
+      }
+    }
+    if (anyEliminated) {
+      this.callbacks.onSoundEvent?.('eliminate');
+    }
+  }
+
+  private checkForChampion(): void {
+    const seated = this.getSeatedPlayers();
+    const survivors = seated.filter((p) => !p.eliminated && p.chips > 0);
+    const eliminatedCount = seated.filter((p) => p.eliminated).length;
+
+    if (this.handNumber > 0 && eliminatedCount > 0 && survivors.length === 1) {
+      const champ = survivors[0];
+      this.champion = {
+        playerId: champ.id,
+        playerName: champ.name,
+        avatar: champ.avatar,
+        chips: champ.chips,
+      };
+      this.addLog(
+        `👑 ${champ.name} is the TABLE CHAMPION with $${champ.chips.toLocaleString()}!`,
+        'win'
+      );
+    }
+  }
+
+  private resolveUncontestedWin(): void {
+    this.phase = 'SHOWDOWN';
+    this.activeSeatIndex = -1;
+    this.turnDeadline = null;
+    this.recomputePots();
+
+    const winner = this.getContendingPlayers()[0];
+    const totalPot = this.pots.reduce((acc, pot) => acc + pot.amount, 0);
+
+    if (winner && totalPot > 0) {
+      const before = winner.chips;
+      winner.chips += totalPot;
+      this.winners = [
+        {
+          playerId: winner.id,
+          seatIndex: winner.seatIndex,
+          playerName: winner.name,
+          amountWon: totalPot,
+          potIndex: 0,
+        },
+      ];
+      this.addLog(
+        `${winner.name} wins $${totalPot.toLocaleString()} (all others folded).`,
+        'win'
+      );
+      this.recordTransaction({
+        player: winner,
+        type: 'POT_WIN',
+        delta: totalPot,
+        balanceBefore: before,
+        balanceAfter: winner.chips,
+        note: 'Uncontested pot (all opponents folded)',
+        street: 'SHOWDOWN',
+      });
+      this.callbacks.onSoundEvent?.('win');
+    }
+
+    this.processEliminations();
+    this.checkForChampion();
+    this.callbacks.onStateChange();
+
+    if (!this.manualTiming && !this.champion) {
+      this.scheduleNextHand(SHOWDOWN_DELAY_MS - 1400);
+    }
+  }
+
+  private resolveShowdown(): void {
+    this.phase = 'SHOWDOWN';
+    this.activeSeatIndex = -1;
+    this.turnDeadline = null;
+    this.recomputePots();
+
+    const contending = this.getContendingPlayers();
+    const evalMap = new Map<string, EvaluatedHand>();
+
+    for (const p of contending) {
+      const evaluated = evaluateHand([...p.holeCards, ...this.communityCards]);
+      if (evaluated) {
+        p.revealedHand = evaluated;
+        evalMap.set(p.id, evaluated);
+      }
+    }
+
+    const winnersList: ShowdownWinner[] = [];
+    const highlightCardSet = new Set<string>();
+
+    this.pots.forEach((pot, potIdx) => {
+      const eligiblePlayers = pot.eligiblePlayerIds
+        .map((id) => this.getPlayerById(id))
+        .filter((p): p is InternalPlayer => p !== null && !p.folded && !p.eliminated);
+
+      if (eligiblePlayers.length === 0) return;
+
+      if (eligiblePlayers.length === 1) {
+        const sole = eligiblePlayers[0];
+        const before = sole.chips;
+        sole.chips += pot.amount;
+        winnersList.push({
+          playerId: sole.id,
+          seatIndex: sole.seatIndex,
+          playerName: sole.name,
+          amountWon: pot.amount,
+          hand: evalMap.get(sole.id),
+          potIndex: potIdx,
+        });
+        this.recordTransaction({
+          player: sole,
+          type: 'UNCALLED_RETURN',
+          delta: pot.amount,
+          balanceBefore: before,
+          balanceAfter: sole.chips,
+          note: 'Uncalled excess bet returned',
+          street: 'SHOWDOWN',
+        });
+        return;
+      }
+
+      let bestScore: number[] | null = null;
+      let potWinners: InternalPlayer[] = [];
+
+      for (const p of eligiblePlayers) {
+        const hand = evalMap.get(p.id);
+        if (!hand) continue;
+        if (!bestScore) {
+          bestScore = hand.score;
+          potWinners = [p];
+        } else {
+          const cmp = compareScores(hand.score, bestScore);
+          if (cmp > 0) {
+            bestScore = hand.score;
+            potWinners = [p];
+          } else if (cmp === 0) {
+            potWinners.push(p);
+          }
+        }
+      }
+
+      if (potWinners.length === 0) return;
+
+      potWinners.sort((a, b) => {
+        const distA = (a.seatIndex - this.dealerSeatIndex + MAX_SEATS) % MAX_SEATS || MAX_SEATS;
+        const distB = (b.seatIndex - this.dealerSeatIndex + MAX_SEATS) % MAX_SEATS || MAX_SEATS;
+        return distA - distB;
+      });
+
+      const share = Math.floor(pot.amount / potWinners.length);
+      let remainder = pot.amount % potWinners.length;
+
+      for (const w of potWinners) {
+        const award = share + (remainder > 0 ? 1 : 0);
+        if (remainder > 0) remainder--;
+        const before = w.chips;
+        w.chips += award;
+        const hand = evalMap.get(w.id);
+        if (hand) {
+          for (const c of hand.bestFive) {
+            highlightCardSet.add(c.id);
+          }
+        }
+        winnersList.push({
+          playerId: w.id,
+          seatIndex: w.seatIndex,
+          playerName: w.name,
+          amountWon: award,
+          hand,
+          potIndex: potIdx,
+        });
+
+        const potLabel = potIdx === 0 ? 'main pot' : `side pot #${potIdx}`;
+        this.addLog(
+          `${w.name} wins $${award.toLocaleString()} (${potLabel}) with ${hand?.description ?? 'best hand'}!`,
+          'win'
+        );
+        this.recordTransaction({
+          player: w,
+          type: potIdx === 0 ? 'POT_WIN' : 'SIDE_POT_WIN',
+          delta: award,
+          balanceBefore: before,
+          balanceAfter: w.chips,
+          note: `Won ${potLabel} — ${hand?.description ?? 'Best Hand'}`,
+          street: 'SHOWDOWN',
+        });
+      }
+    });
+
+    this.winners = winnersList;
+    this.winningCardIds = Array.from(highlightCardSet);
+    this.callbacks.onSoundEvent?.('win');
+
+    this.processEliminations();
+    this.checkForChampion();
+    this.callbacks.onStateChange();
+
+    if (!this.manualTiming && !this.champion) {
+      this.scheduleNextHand(SHOWDOWN_DELAY_MS);
+    }
+  }
+
+  private setActiveSeat(seatIndex: number): void {
+    this.activeSeatIndex = seatIndex;
+    this.clearTurnTimer();
+
+    const player = this.seats[seatIndex];
+    if (!player) return;
+
+    this.callbacks.onSoundEvent?.('turn');
+
+    if (this.manualTiming) {
+      this.turnDeadline = null;
+      return;
+    }
+
+    const timeoutMs = this.settings.turnTimeoutSec * 1000;
+    this.turnDeadline = Date.now() + timeoutMs;
+
+    this.turnTimer = setTimeout(() => {
+      if (this.activeSeatIndex !== seatIndex) return;
+      const current = this.seats[seatIndex];
+      if (!current || current.folded || current.allIn || current.eliminated) return;
+      const toCall = Math.max(0, this.currentBet - current.currentBet);
+      if (toCall === 0) {
+        this.handleAction(current.id, 'check');
+      } else {
+        this.handleAction(current.id, 'fold');
+      }
+    }, timeoutMs);
+  }
+
+  private clearTurnTimer(): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.turnDeadline = null;
+  }
+
+  private scheduleNextHand(delayMs: number): void {
+    if (this.nextHandTimer) {
+      clearTimeout(this.nextHandTimer);
+    }
+    this.nextHandTimer = setTimeout(() => {
+      this.nextHandTimer = null;
+      if (this.getEligibleForNextHand().length >= 2) {
+        this.startNewHand();
+      } else {
+        this.phase = 'WAITING';
+        this.checkForChampion();
+        this.callbacks.onStateChange();
+      }
+    }, delayMs);
+  }
+
+  private findNextSeatFrom(startSeat: number, validSeats: number[]): number {
+    if (validSeats.length === 0) return -1;
+    for (let offset = 1; offset <= MAX_SEATS; offset++) {
+      const candidate = (startSeat + offset + MAX_SEATS) % MAX_SEATS;
+      if (validSeats.includes(candidate)) {
+        return candidate;
+      }
+    }
+    return validSeats[0];
+  }
+
+  private findNextActionableSeat(startSeat: number): number {
+    for (let offset = 1; offset <= MAX_SEATS; offset++) {
+      const idx = (startSeat + offset + MAX_SEATS) % MAX_SEATS;
+      const p = this.seats[idx];
+      if (p && !p.folded && !p.allIn && !p.eliminated) {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
+  public getStateForPlayer(viewerPlayerId: string | null): TableState {
+    const isShowdownReveal =
+      this.phase === 'SHOWDOWN' && this.getContendingPlayers().length > 1;
+
+    const viewer = viewerPlayerId ? this.getPlayerById(viewerPlayerId) : null;
+
+    const publicSeats: (PlayerPublicState | null)[] = this.seats.map((p) => {
+      if (!p) return null;
+      const isViewer = p.id === viewerPlayerId;
+      const revealCards = isViewer || (isShowdownReveal && !p.folded && !p.eliminated);
+
+      return {
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        seatIndex: p.seatIndex,
+        chips: p.chips,
+        startingChips: p.startingChips,
+        currentBet: p.currentBet,
+        totalContribution: p.totalContribution,
+        folded: p.folded,
+        allIn: p.allIn,
+        eliminated: p.eliminated,
+        eliminatedAtHand: p.eliminatedAtHand,
+        isBot: p.isBot,
+        connected: p.connected,
+        sittingOut: p.sittingOut,
+        hasActed: p.hasActed,
+        lastAction: p.lastAction,
+        holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
+        revealedHand: revealCards ? p.revealedHand : undefined,
+      };
+    });
+
+    const totalPot = this.pots.reduce((acc, pot) => acc + pot.amount, 0);
+    const totalStacks = this.getSeatedPlayers().reduce((acc, p) => acc + p.chips, 0);
+    // At SHOWDOWN pots have already been awarded into stacks
+    const totalChipsInPlay =
+      this.phase === 'SHOWDOWN' ? totalStacks : totalStacks + totalPot;
+
+    let yourBestHand: EvaluatedHand | null = null;
+    if (viewer && !viewer.folded && !viewer.eliminated && viewer.holeCards.length === 2) {
+      yourBestHand = evaluateHand([...viewer.holeCards, ...this.communityCards]);
+    }
+
+    return {
+      roomId: this.roomId,
+      settings: this.settings,
+      phase: this.phase,
+      handNumber: this.handNumber,
+      seats: publicSeats,
+      communityCards: this.communityCards,
+      pots: this.pots,
+      totalPot,
+      totalChipsInPlay,
+      dealerSeatIndex: this.dealerSeatIndex,
+      smallBlindSeatIndex: this.smallBlindSeatIndex,
+      bigBlindSeatIndex: this.bigBlindSeatIndex,
+      activeSeatIndex: this.activeSeatIndex,
+      currentBet: this.currentBet,
+      minRaise: this.minRaise,
+      turnDeadline: this.turnDeadline,
+      winners: this.winners,
+      winningCardIds: this.winningCardIds,
+      champion: this.champion,
+      actionLog: this.actionLog,
+      transactions: this.transactions,
+      yourPlayerId: viewerPlayerId,
+      yourSeatIndex: viewer ? viewer.seatIndex : -1,
+      yourBestHand,
+      canStart:
+        this.phase === 'WAITING' &&
+        !this.champion &&
+        this.getEligibleForNextHand().length >= 2,
+    };
+  }
+}

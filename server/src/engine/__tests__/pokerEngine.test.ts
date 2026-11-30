@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import type { Card, Rank, Suit } from '../../../../shared/types.js';
+import { decideBotAction } from '../botPlayer.js';
+import { compareScores, evaluateHand } from '../handEvaluator.js';
+import { PokerTable } from '../pokerTable.js';
+
+function c(code: string): Card {
+  const suitChar = code[code.length - 1];
+  const rankStr = code.slice(0, -1);
+  const suitMap: Record<string, Suit> = {
+    s: 'spades',
+    h: 'hearts',
+    d: 'diamonds',
+    c: 'clubs',
+  };
+  const rankMap: Record<string, Rank> = {
+    '2': 2,
+    '3': 3,
+    '4': 4,
+    '5': 5,
+    '6': 6,
+    '7': 7,
+    '8': 8,
+    '9': 9,
+    '10': 10,
+    T: 10,
+    J: 11,
+    Q: 12,
+    K: 13,
+    A: 14,
+  };
+  return {
+    suit: suitMap[suitChar],
+    rank: rankMap[rankStr],
+    id: `${rankStr === 'T' ? '10' : rankStr}${suitChar}`,
+  };
+}
+
+describe('Hand Evaluator', () => {
+  it('identifies Royal Flush from 7 cards', () => {
+    const hand = evaluateHand([c('As'), c('Ks'), c('Qs'), c('Js'), c('10s'), c('2d'), c('3c')]);
+    expect(hand?.category).toBe('Royal Flush');
+    expect(hand?.rankValue).toBe(9);
+  });
+
+  it('identifies Wheel Straight (A-2-3-4-5) and ranks it below 6-high straight', () => {
+    const wheel = evaluateHand([c('As'), c('2d'), c('3c'), c('4h'), c('5s'), c('Kd'), c('9c')]);
+    const sixHigh = evaluateHand([c('2s'), c('3d'), c('4c'), c('5h'), c('6s'), c('Kd'), c('9c')]);
+    expect(wheel?.category).toBe('Straight');
+    expect(wheel?.description).toContain('Five High');
+    expect(sixHigh?.category).toBe('Straight');
+    expect(compareScores(sixHigh!.score, wheel!.score)).toBeGreaterThan(0);
+  });
+
+  it('identifies Full House and compares kickers accurately', () => {
+    const kingsFull = evaluateHand([c('Ks'), c('Kd'), c('Kc'), c('5h'), c('5s'), c('2d'), c('9c')]);
+    const queensFull = evaluateHand([c('Qs'), c('Qd'), c('Qc'), c('Ah'), c('As'), c('2d'), c('9c')]);
+    expect(kingsFull?.category).toBe('Full House');
+    expect(queensFull?.category).toBe('Full House');
+    expect(compareScores(kingsFull!.score, queensFull!.score)).toBeGreaterThan(0);
+  });
+
+  it('compares Two Pair kickers properly', () => {
+    const h1 = evaluateHand([c('As'), c('Ad'), c('Ks'), c('Kd'), c('Qc'), c('2d'), c('3c')]);
+    const h2 = evaluateHand([c('Ah'), c('Ac'), c('Kh'), c('Kc'), c('Jc'), c('2s'), c('3s')]);
+    expect(h1?.category).toBe('Two Pair');
+    expect(compareScores(h1!.score, h2!.score)).toBeGreaterThan(0);
+  });
+});
+
+describe('PokerTable Engine', () => {
+  const defaultSettings = {
+    name: 'Test Table',
+    smallBlind: 25,
+    bigBlind: 50,
+    startingChips: 1000,
+    turnTimeoutSec: 30,
+    maxPlayers: 6 as const,
+  };
+
+  it('enforces Heads-Up blind rules (Dealer posts SB and acts first pre-flop)', () => {
+    const table = new PokerTable('TEST1', defaultSettings, { onStateChange: () => {} }, { manualTiming: true });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 3 });
+
+    const res = table.startNewHand();
+    expect(res.ok).toBe(true);
+    expect(table.smallBlindSeatIndex).toBe(table.dealerSeatIndex);
+    expect(table.bigBlindSeatIndex).not.toBe(table.dealerSeatIndex);
+    // Pre-flop in heads-up, Dealer/SB acts first
+    expect(table.activeSeatIndex).toBe(table.smallBlindSeatIndex);
+  });
+
+  it('computes accurate multi-way all-in side pots', () => {
+    const table = new PokerTable('TEST2', defaultSettings, { onStateChange: () => {} }, { manualTiming: true });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Short', avatar: 'A', seatIndex: 0, chips: 200 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Mid', avatar: 'B', seatIndex: 1, chips: 500 });
+    table.sitPlayer({ id: 'p3', socketId: 's3', name: 'Deep', avatar: 'C', seatIndex: 2, chips: 1000 });
+
+    table.startNewHand();
+    // Everyone shoves all-in
+    for (let i = 0; i < 3; i++) {
+      const active = table.seats[table.activeSeatIndex];
+      if (!active) break;
+      table.handleAction(active.id, 'all-in');
+    }
+
+    // Main pot: 200 * 3 = 600 (3 eligible)
+    // Side pot 1: 300 * 2 = 600 (2 eligible)
+    // Uncalled excess: 500 * 1 = 500 (1 eligible, returned to Deep)
+    expect(table.phase).toBe('SHOWDOWN');
+    expect(table.pots.length).toBe(3);
+    expect(table.pots[0].amount).toBe(600);
+    expect(table.pots[0].eligiblePlayerIds.length).toBe(3);
+    expect(table.pots[1].amount).toBe(600);
+    expect(table.pots[1].eligiblePlayerIds.length).toBe(2);
+    expect(table.pots[2].amount).toBe(500);
+    expect(table.pots[2].eligiblePlayerIds.length).toBe(1);
+
+    // Total chips conserved
+    const totalChips = table.getSeatedPlayers().reduce((acc, p) => acc + p.chips, 0);
+    expect(totalChips).toBe(1700);
+  });
+
+  it('hides opponent hole cards in sanitized player state during active play', () => {
+    const table = new PokerTable('TEST3', defaultSettings, { onStateChange: () => {} }, { manualTiming: true });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const aliceView = table.getStateForPlayer('p1');
+    expect(aliceView.seats[0]?.holeCards[0]).not.toBeNull();
+    expect(aliceView.seats[0]?.holeCards[1]).not.toBeNull();
+    expect(aliceView.seats[1]?.holeCards[0]).toBeNull();
+    expect(aliceView.seats[1]?.holeCards[1]).toBeNull();
+  });
+
+  it('strictly eliminates players at $0, crowns champion, and keeps an exact transaction ledger', () => {
+    const table = new PokerTable('TEST4', defaultSettings, { onStateChange: () => {} }, { manualTiming: true });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0, chips: 500 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1, chips: 500 });
+
+    table.startNewHand();
+    // Both players shove all-in
+    for (let i = 0; i < 2; i++) {
+      const active = table.seats[table.activeSeatIndex];
+      if (!active) break;
+      table.handleAction(active.id, 'all-in');
+    }
+
+    expect(table.phase).toBe('SHOWDOWN');
+
+    // Audit every single transaction: balanceBefore + delta === balanceAfter
+    for (const tx of table.transactions) {
+      expect(tx.balanceBefore + tx.delta).toBe(tx.balanceAfter);
+    }
+
+    // Check if there was a decisive winner (not a split pot)
+    const p1 = table.getPlayerById('p1')!;
+    const p2 = table.getPlayerById('p2')!;
+    expect(p1.chips + p2.chips).toBe(1000);
+
+    if (p1.chips === 0 || p2.chips === 0) {
+      const loser = p1.chips === 0 ? p1 : p2;
+      const winner = p1.chips === 0 ? p2 : p1;
+      expect(loser.eliminated).toBe(true);
+      expect(winner.eliminated).toBe(false);
+      expect(table.champion?.playerId).toBe(winner.id);
+      expect(table.transactions.some((t) => t.type === 'ELIMINATED' && t.playerId === loser.id)).toBe(true);
+    }
+  });
+
+  it('plays full 6-bot hands smoothly with zero invalid actions and exact chip conservation', () => {
+    const table = new PokerTable('BOTSIM', defaultSettings, { onStateChange: () => {} }, { manualTiming: true });
+    for (let i = 0; i < 6; i++) {
+      table.sitPlayer({
+        id: `bot-${i}`,
+        socketId: null,
+        name: `Bot ${i + 1}`,
+        avatar: '♠️',
+        seatIndex: i,
+        isBot: true,
+        chips: 1000,
+      });
+    }
+
+    // Play 10 consecutive hands with all 6 bots acting via decideBotAction
+    for (let hand = 0; hand < 10; hand++) {
+      if (table.champion) break;
+      const started = table.startNewHand();
+      if (!started.ok) break;
+
+      let safetySteps = 0;
+      while (table.phase !== 'SHOWDOWN' && table.phase !== 'WAITING' && safetySteps < 200) {
+        const active = table.seats[table.activeSeatIndex];
+        expect(active).not.toBeNull();
+        const decision = decideBotAction(table, active!);
+        const res = table.handleAction(active!.id, decision.action, decision.amount);
+        expect(res.ok).toBe(true);
+        safetySteps++;
+      }
+
+      expect(table.phase).toBe('SHOWDOWN');
+      // Exact chip conservation across all 6 seats
+      const sumChips = table.getSeatedPlayers().reduce((acc, p) => acc + p.chips, 0);
+      expect(sumChips).toBe(6000);
+    }
+
+    // Audit every transaction in the 10-hand bot session
+    for (const tx of table.transactions) {
+      expect(tx.balanceBefore + tx.delta).toBe(tx.balanceAfter);
+    }
+  });
+});

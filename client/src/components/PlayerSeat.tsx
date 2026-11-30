@@ -1,0 +1,287 @@
+import React, { useEffect, useState } from 'react';
+import { Bot, Plus, Skull, UserPlus, X } from 'lucide-react';
+import type {
+  PlayerPublicState,
+  ShowdownWinner,
+  TableEmoteEvent,
+} from '@shared/types';
+import { ChipStack } from './ChipStack';
+import { PlayingCard } from './PlayingCard';
+
+interface PlayerSeatProps {
+  seatIndex: number; // Server seat index 0..5
+  visualSlot: number; // 0=bottom-center(Hero), 1=bottom-left, 2=top-left, 3=top-center, 4=top-right, 5=bottom-right
+  player: PlayerPublicState | null;
+  isHero: boolean;
+  isActive: boolean;
+  isDealer: boolean;
+  isSmallBlind: boolean;
+  isBigBlind: boolean;
+  turnDeadline: number | null;
+  turnTimeoutSec: number;
+  winningCardIds: Set<string>;
+  isShowdown: boolean;
+  handNumber: number;
+  winnerInfo?: ShowdownWinner;
+  activeEmote?: TableEmoteEvent;
+  canSitHere: boolean;
+  onTakeSeat: (seatIndex: number) => void;
+  onAddBot: (seatIndex: number) => void;
+  onRemoveBot: (seatIndex: number) => void;
+}
+
+export const PlayerSeat: React.FC<PlayerSeatProps> = ({
+  seatIndex,
+  visualSlot,
+  player,
+  isHero,
+  isActive,
+  isDealer,
+  isSmallBlind,
+  isBigBlind,
+  turnDeadline,
+  turnTimeoutSec,
+  winningCardIds,
+  isShowdown,
+  handNumber,
+  winnerInfo,
+  activeEmote,
+  canSitHere,
+  onTakeSeat,
+  onAddBot,
+  onRemoveBot,
+}) => {
+  const [remainingRatio, setRemainingRatio] = useState(1);
+
+  useEffect(() => {
+    if (!isActive || !turnDeadline) {
+      setRemainingRatio(1);
+      return;
+    }
+    const totalMs = turnTimeoutSec * 1000;
+    const tick = () => {
+      const left = Math.max(0, turnDeadline - Date.now());
+      setRemainingRatio(Math.min(1, left / totalMs));
+    };
+    tick();
+    const interval = setInterval(tick, 100);
+    return () => clearInterval(interval);
+  }, [isActive, turnDeadline, turnTimeoutSec]);
+
+  if (!player) {
+    return (
+      <div className={`seat-anchor seat-slot--${visualSlot}`}>
+        <div className="empty-seat-pod">
+          <span className="empty-seat-number">SEAT {seatIndex + 1}</span>
+          <div className="empty-seat-actions">
+            {canSitHere && (
+              <button
+                className="empty-seat-btn empty-seat-btn--sit"
+                onClick={() => onTakeSeat(seatIndex)}
+                title="Take this seat"
+              >
+                <UserPlus size={13} />
+                <span>Sit</span>
+              </button>
+            )}
+            <button
+              className="empty-seat-btn empty-seat-btn--bot"
+              onClick={() => onAddBot(seatIndex)}
+              title="Add AI opponent"
+            >
+              <Plus size={13} />
+              <span>Bot</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - remainingRatio);
+  const timerColor =
+    remainingRatio > 0.45 ? '#2ecc71' : remainingRatio > 0.22 ? '#f39c12' : '#e74c3c';
+
+  const isWinner = Boolean(winnerInfo);
+  const hasCards = player.holeCards.length > 0 && !player.eliminated;
+
+  const actionLabel = (() => {
+    if (player.eliminated) return null;
+    if (!player.lastAction) return null;
+    const { type, amount } = player.lastAction;
+    switch (type) {
+      case 'fold':
+        return 'FOLD';
+      case 'check':
+        return 'CHECK';
+      case 'call':
+        return `CALL $${(amount ?? 0).toLocaleString()}`;
+      case 'bet':
+        return `BET $${(amount ?? 0).toLocaleString()}`;
+      case 'raise':
+        return `RAISE $${(amount ?? 0).toLocaleString()}`;
+      case 'all-in':
+        return 'ALL-IN';
+      case 'blind':
+        return isSmallBlind ? 'SB' : 'BB';
+      default:
+        return null;
+    }
+  })();
+
+  const dealOrigin = `seat-${visualSlot}` as
+    | 'seat-0'
+    | 'seat-1'
+    | 'seat-2'
+    | 'seat-3'
+    | 'seat-4'
+    | 'seat-5';
+
+  return (
+    <div
+      className={`seat-anchor seat-slot--${visualSlot} ${isHero ? 'is-hero-seat' : ''} ${
+        isActive ? 'is-active-turn' : ''
+      } ${player.folded && !player.eliminated ? 'is-folded' : ''} ${
+        player.eliminated ? 'is-eliminated' : ''
+      } ${isWinner ? 'is-winner-seat' : ''}`}
+    >
+      {/* Bet chips & Dealer puck placed inward toward the felt */}
+      <div className={`seat-felt-zone seat-felt-zone--slot-${visualSlot}`}>
+        {isDealer && !player.eliminated && (
+          <div className="dealer-puck" title="Dealer Button">
+            D
+          </div>
+        )}
+        {player.currentBet > 0 && (
+          <ChipStack amount={player.currentBet} size="sm" className="seat-bet-chips" />
+        )}
+      </div>
+
+      {/* Hole Cards */}
+      {hasCards && (
+        <div
+          className={`seat-cards ${isHero ? 'seat-cards--hero' : 'seat-cards--opponent'} ${
+            player.folded ? 'seat-cards--folded' : ''
+          }`}
+        >
+          {player.holeCards.map((card, idx) => {
+            const isHighlighted = Boolean(card && isShowdown && winningCardIds.has(card.id));
+            const isDimmed = Boolean(
+              isShowdown && winningCardIds.size > 0 && card && !winningCardIds.has(card.id)
+            );
+            return (
+              <div
+                key={`${handNumber}-${card ? card.id : `hidden-${idx}`}`}
+                className={`seat-card-wrapper seat-card-wrapper--${idx}`}
+              >
+                <PlayingCard
+                  card={card}
+                  size={isHero ? 'md' : 'xs'}
+                  highlighted={isHighlighted}
+                  dimmed={isDimmed}
+                  dealFrom={dealOrigin}
+                  dealDelayMs={visualSlot * 75 + idx * 180}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Floating Live Table Emote Bubble */}
+      {activeEmote && (
+        <div key={activeEmote.id} className="seat-emote-bubble">
+          <span className="seat-emote-emoji">{activeEmote.emoji}</span>
+          {activeEmote.label && (
+            <span className="seat-emote-label">{activeEmote.label}</span>
+          )}
+        </div>
+      )}
+
+      {/* Main Player Pod */}
+      <div className="player-pod">
+        {player.isBot && (
+          <button
+            className="bot-remove-btn"
+            onClick={() => onRemoveBot(seatIndex)}
+            title="Remove bot from table"
+          >
+            <X size={11} />
+          </button>
+        )}
+
+        {/* Avatar Medallion + Countdown Ring */}
+        <div className="avatar-medallion">
+          {isActive && turnDeadline && (
+            <svg className="timer-ring" viewBox="0 0 60 60">
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                fill="none"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="3.5"
+              />
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                fill="none"
+                stroke={timerColor}
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                transform="rotate(-90 30 30)"
+                style={{ transition: 'stroke-dashoffset 0.1s linear, stroke 0.25s ease' }}
+              />
+            </svg>
+          )}
+          <span className="avatar-emoji">
+            {player.eliminated ? <Skull size={18} className="eliminated-skull" /> : player.avatar}
+          </span>
+          {player.isBot && !player.eliminated && (
+            <span className="bot-badge" title="AI Opponent">
+              <Bot size={9} />
+            </span>
+          )}
+        </div>
+
+        {/* Name & Stack */}
+        <div className="player-info">
+          <div className="player-name-row">
+            <span className="player-name">{player.name}</span>
+            {isHero && <span className="you-tag">YOU</span>}
+          </div>
+          <div className={`player-stack ${player.chips === 0 ? 'is-zero' : ''}`}>
+            ${player.chips.toLocaleString()}
+          </div>
+        </div>
+
+        {/* Floating Action / Winner / Eliminated Badge */}
+        {player.eliminated ? (
+          <div className="status-pill status-pill--eliminated">
+            ELIMINATED {player.eliminatedAtHand ? `• H#${player.eliminatedAtHand}` : ''}
+          </div>
+        ) : isWinner && winnerInfo ? (
+          <div className="status-pill status-pill--winner">
+            WIN +${winnerInfo.amountWon.toLocaleString()}
+          </div>
+        ) : player.allIn ? (
+          <div className="status-pill status-pill--allin">ALL-IN</div>
+        ) : actionLabel ? (
+          <div className={`status-pill status-pill--${player.lastAction?.type}`}>
+            {actionLabel}
+          </div>
+        ) : null}
+
+        {/* Revealed Hand Category at Showdown */}
+        {isShowdown && player.revealedHand && !player.folded && !player.eliminated && (
+          <div className="showdown-hand-tag">{player.revealedHand.category}</div>
+        )}
+      </div>
+    </div>
+  );
+};

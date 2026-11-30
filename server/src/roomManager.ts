@@ -1,0 +1,416 @@
+import crypto from 'node:crypto';
+import type { Server } from 'socket.io';
+import type {
+  ChatMessage,
+  RoomSettings,
+  RoomSummary,
+} from '../../shared/types.js';
+import { BOT_PERSONAS, decideBotAction } from './engine/botPlayer.js';
+import { PokerTable } from './engine/pokerTable.js';
+
+interface RoomEntry {
+  table: PokerTable;
+  chat: ChatMessage[];
+  spectators: Map<string, { playerId: string; name: string; avatar: string }>; // socketId -> info
+  botTimer: ReturnType<typeof setTimeout> | null;
+  createdAt: number;
+}
+
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateRoomCode(): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += ROOM_CODE_CHARS[crypto.randomInt(0, ROOM_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+export class RoomManager {
+  private rooms = new Map<string, RoomEntry>();
+  private socketToRoom = new Map<string, { roomId: string; playerId: string }>();
+  private io: Server;
+
+  constructor(io: Server) {
+    this.io = io;
+    // Seed one welcoming public high-roller lounge table by default
+    this.createRoom({
+      name: 'The Monte Carlo Lounge',
+      smallBlind: 25,
+      bigBlind: 50,
+      startingChips: 2500,
+      turnTimeoutSec: 25,
+      maxPlayers: 6,
+    }, 'ROYALE');
+  }
+
+  public listRooms(): RoomSummary[] {
+    const list: RoomSummary[] = [];
+    for (const [roomId, entry] of this.rooms.entries()) {
+      list.push({
+        roomId,
+        name: entry.table.settings.name,
+        playerCount: entry.table.getSeatedPlayers().length,
+        maxPlayers: entry.table.settings.maxPlayers,
+        smallBlind: entry.table.settings.smallBlind,
+        bigBlind: entry.table.settings.bigBlind,
+        startingChips: entry.table.settings.startingChips,
+        phase: entry.table.phase,
+      });
+    }
+    return list.sort((a, b) => b.playerCount - a.playerCount);
+  }
+
+  public createRoom(settings: RoomSettings, preferredCode?: string): string {
+    let roomId = preferredCode ?? generateRoomCode();
+    while (this.rooms.has(roomId)) {
+      roomId = generateRoomCode();
+    }
+
+    const entry: RoomEntry = {
+      table: new PokerTable(roomId, settings, {
+        onStateChange: () => {
+          this.broadcastRoomState(roomId);
+          this.maybeScheduleBotTurn(roomId);
+        },
+        onSoundEvent: (sound) => {
+          this.io.to(roomId).emit('table:sound', { sound });
+        },
+      }),
+      chat: [],
+      spectators: new Map(),
+      botTimer: null,
+      createdAt: Date.now(),
+    };
+
+    this.rooms.set(roomId, entry);
+    this.broadcastRoomList();
+    return roomId;
+  }
+
+  public getRoom(roomId: string): RoomEntry | undefined {
+    return this.rooms.get(roomId.toUpperCase());
+  }
+
+  public joinRoom(
+    socketId: string,
+    roomId: string,
+    playerName: string,
+    avatar: string
+  ): { ok: boolean; error?: string; playerId?: string; roomId?: string } {
+    const normalizedId = roomId.trim().toUpperCase();
+    const entry = this.rooms.get(normalizedId);
+    if (!entry) {
+      return { ok: false, error: `Table "${normalizedId}" not found.` };
+    }
+
+    // Leave previous room if any
+    this.leaveRoom(socketId);
+
+    const playerId = crypto.randomUUID();
+    entry.spectators.set(socketId, { playerId, name: playerName, avatar });
+    this.socketToRoom.set(socketId, { roomId: normalizedId, playerId });
+
+    const socket = this.io.sockets.sockets.get(socketId);
+    socket?.join(normalizedId);
+
+    // Send chat history & initial state
+    socket?.emit('chat:history', entry.chat);
+    socket?.emit('table:state', entry.table.getStateForPlayer(playerId));
+
+    return { ok: true, playerId, roomId: normalizedId };
+  }
+
+  public leaveRoom(socketId: string): void {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return;
+
+    const entry = this.rooms.get(membership.roomId);
+    if (entry) {
+      entry.spectators.delete(socketId);
+      const seated = entry.table.getPlayerById(membership.playerId);
+      if (seated) {
+        entry.table.standPlayer(membership.playerId);
+      }
+      const socket = this.io.sockets.sockets.get(socketId);
+      socket?.leave(membership.roomId);
+
+      // Clean up empty non-default rooms if no humans & no bots remain
+      if (
+        membership.roomId !== 'ROYALE' &&
+        entry.spectators.size === 0 &&
+        entry.table.getSeatedPlayers().filter((p) => !p.isBot).length === 0
+      ) {
+        if (entry.botTimer) clearTimeout(entry.botTimer);
+        entry.table.destroy();
+        this.rooms.delete(membership.roomId);
+      }
+    }
+
+    this.socketToRoom.delete(socketId);
+    this.broadcastRoomList();
+  }
+
+  public handleDisconnect(socketId: string): void {
+    this.leaveRoom(socketId);
+  }
+
+  public takeSeat(socketId: string, seatIndex?: number): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'You are not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const info = entry.spectators.get(socketId);
+    if (!info) return { ok: false, error: 'Player info missing.' };
+
+    const res = entry.table.sitPlayer({
+      id: membership.playerId,
+      socketId,
+      name: info.name,
+      avatar: info.avatar,
+      seatIndex,
+      isBot: false,
+    });
+    if (res.ok) {
+      this.broadcastRoomList();
+    }
+    return { ok: res.ok, error: res.error };
+  }
+
+  public standUp(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    entry.table.standPlayer(membership.playerId);
+    this.broadcastRoomList();
+    return { ok: true };
+  }
+
+  public addBot(socketId: string, seatIndex?: number): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const usedNames = new Set(entry.table.getSeatedPlayers().map((p) => p.name));
+    const persona =
+      BOT_PERSONAS.find((b) => !usedNames.has(b.name)) ??
+      BOT_PERSONAS[Math.floor(Math.random() * BOT_PERSONAS.length)];
+
+    const res = entry.table.sitPlayer({
+      id: `bot-${crypto.randomUUID().slice(0, 8)}`,
+      socketId: null,
+      name: persona.name,
+      avatar: persona.avatar,
+      seatIndex,
+      isBot: true,
+    });
+    if (res.ok) {
+      this.broadcastRoomList();
+    }
+    return { ok: res.ok, error: res.error };
+  }
+
+  public removeBot(socketId: string, seatIndex: number): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const target = entry.table.seats[seatIndex];
+    if (!target || !target.isBot) {
+      return { ok: false, error: 'No bot in that seat.' };
+    }
+    entry.table.standPlayer(target.id);
+    this.broadcastRoomList();
+    return { ok: true };
+  }
+
+  public handlePlayerAction(
+    socketId: string,
+    action: 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'all-in',
+    amount?: number
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.handleAction(membership.playerId, action, amount);
+  }
+
+  public validateRoomCode(roomId: string): {
+    ok: boolean;
+    room?: RoomSummary;
+    error?: string;
+  } {
+    const normalized = roomId.trim().toUpperCase();
+    if (!normalized) {
+      return { ok: false, error: 'Please enter a table access code.' };
+    }
+    const entry = this.rooms.get(normalized);
+    if (!entry) {
+      return { ok: false, error: `Invalid access code "${normalized}".` };
+    }
+    return {
+      ok: true,
+      room: {
+        roomId: normalized,
+        name: entry.table.settings.name,
+        playerCount: entry.table.getSeatedPlayers().length,
+        maxPlayers: entry.table.settings.maxPlayers,
+        smallBlind: entry.table.settings.smallBlind,
+        bigBlind: entry.table.settings.bigBlind,
+        startingChips: entry.table.settings.startingChips,
+        phase: entry.table.phase,
+      },
+    };
+  }
+
+  public resetTournament(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.resetTournament();
+  }
+
+  public startGame(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.startNewHand();
+  }
+
+  public sendEmote(socketId: string, emoji: string, label: string): void {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return;
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return;
+    const seated = entry.table.getPlayerById(membership.playerId);
+    if (!seated) return;
+
+    const cleanEmoji = (emoji || '😎').trim().slice(0, 8);
+    const cleanLabel = (label || '').trim().slice(0, 26);
+
+    this.io.to(membership.roomId).emit('table:emote', {
+      id: crypto.randomUUID(),
+      seatIndex: seated.seatIndex,
+      playerId: seated.id,
+      playerName: seated.name,
+      emoji: cleanEmoji,
+      label: cleanLabel,
+      timestamp: Date.now(),
+    });
+  }
+
+  public sendChat(socketId: string, text: string, isEmote = false): void {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return;
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return;
+    const info = entry.spectators.get(socketId);
+    if (!info) return;
+
+    const clean = text.trim().slice(0, 220);
+    if (!clean) return;
+
+    const msg: ChatMessage = {
+      id: crypto.randomUUID(),
+      senderId: membership.playerId,
+      senderName: info.name,
+      avatar: info.avatar,
+      text: clean,
+      timestamp: Date.now(),
+      isEmote,
+    };
+
+    entry.chat.push(msg);
+    if (entry.chat.length > 80) {
+      entry.chat = entry.chat.slice(-80);
+    }
+
+    this.io.to(membership.roomId).emit('chat:message', msg);
+  }
+
+  private maybeScheduleBotTurn(roomId: string): void {
+    const entry = this.rooms.get(roomId);
+    if (!entry) return;
+
+    if (entry.botTimer) {
+      clearTimeout(entry.botTimer);
+      entry.botTimer = null;
+    }
+
+    const activeIdx = entry.table.activeSeatIndex;
+    if (activeIdx < 0) return;
+
+    const activePlayer = entry.table.seats[activeIdx];
+    if (!activePlayer || !activePlayer.isBot) return;
+
+    const delayMs = 850 + Math.floor(Math.random() * 950);
+    entry.botTimer = setTimeout(() => {
+      entry.botTimer = null;
+      if (entry.table.activeSeatIndex !== activeIdx) return;
+      const currentBot = entry.table.seats[activeIdx];
+      if (!currentBot || !currentBot.isBot || currentBot.folded || currentBot.allIn || currentBot.eliminated) {
+        return;
+      }
+      const decision = decideBotAction(entry.table, currentBot);
+      const res = entry.table.handleAction(currentBot.id, decision.action, decision.amount);
+      if (!res.ok) {
+        // Guaranteed safe fallback so bots can never stall
+        const toCall = Math.max(0, entry.table.currentBet - currentBot.currentBet);
+        entry.table.handleAction(currentBot.id, toCall === 0 ? 'check' : 'fold');
+      } else if (decision.action === 'all-in') {
+        this.io.to(roomId).emit('table:emote', {
+          id: crypto.randomUUID(),
+          seatIndex: currentBot.seatIndex,
+          playerId: currentBot.id,
+          playerName: currentBot.name,
+          emoji: '🔥',
+          label: 'All-In!',
+          timestamp: Date.now(),
+        });
+      } else if ((decision.action === 'raise' || decision.action === 'bet') && Math.random() < 0.22) {
+        const botEmotes = [
+          { emoji: '😎', label: 'Your move' },
+          { emoji: '💰', label: 'Raise it up' },
+          { emoji: '🃏', label: 'Poker face' },
+        ];
+        const pick = botEmotes[Math.floor(Math.random() * botEmotes.length)];
+        this.io.to(roomId).emit('table:emote', {
+          id: crypto.randomUUID(),
+          seatIndex: currentBot.seatIndex,
+          playerId: currentBot.id,
+          playerName: currentBot.name,
+          emoji: pick.emoji,
+          label: pick.label,
+          timestamp: Date.now(),
+        });
+      }
+    }, delayMs);
+  }
+
+  private broadcastRoomState(roomId: string): void {
+    const entry = this.rooms.get(roomId);
+    if (!entry) return;
+
+    for (const [socketId, info] of entry.spectators.entries()) {
+      const socket = this.io.sockets.sockets.get(socketId);
+      if (socket) {
+        socket.emit('table:state', entry.table.getStateForPlayer(info.playerId));
+      }
+    }
+  }
+
+  private broadcastRoomList(): void {
+    this.io.emit('rooms:list', this.listRooms());
+  }
+}
