@@ -15,11 +15,11 @@ const LOADING_STEPS = [
 ];
 
 const ROYAL_FLUSH = [
-  { rank: '10', suit: '♠' },
-  { rank: 'J', suit: '♠' },
-  { rank: 'Q', suit: '♠' },
-  { rank: 'K', suit: '♠' },
-  { rank: 'A', suit: '♠' },
+  { rank: '10', suit: '♠', red: false },
+  { rank: 'J', suit: '♠', red: false },
+  { rank: 'Q', suit: '♠', red: false },
+  { rank: 'K', suit: '♠', red: false },
+  { rank: 'A', suit: '♠', red: false },
 ];
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
@@ -66,12 +66,28 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       <div className="loading-vignette" />
 
       <div className="loading-stage">
-        {/* Full 5-Card Royal Flush Animated Fan */}
+        {/* Full 5-Card Royal Flush Animated Fan with Complete Suit & Corner Symbols */}
         <div className="loading-cards-fan loading-cards-fan--royal">
           {ROYAL_FLUSH.map((c, idx) => (
-            <div key={c.rank} className={`loading-card loading-royal--${idx + 1}`}>
-              <span className="lc-rank">{c.rank}</span>
-              <span className="lc-suit suit-black">{c.suit}</span>
+            <div
+              key={c.rank}
+              className={`loading-card loading-royal--${idx + 1} ${
+                c.red ? 'suit-red' : 'suit-black'
+              }`}
+            >
+              <div className="lc-corner lc-corner--tl">
+                <span className="lc-rank">{c.rank}</span>
+                <span className="lc-mini-suit">{c.suit}</span>
+              </div>
+
+              <span className={`lc-suit ${c.rank === 'A' ? 'lc-suit--ace' : ''}`}>
+                {c.suit}
+              </span>
+
+              <div className="lc-corner lc-corner--br">
+                <span className="lc-rank">{c.rank}</span>
+                <span className="lc-mini-suit">{c.suit}</span>
+              </div>
             </div>
           ))}
         </div>

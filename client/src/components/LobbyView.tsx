@@ -1,24 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Calculator,
   CheckCircle2,
   Crown,
+  Dices,
   KeyRound,
-  Keyboard,
+  Palette,
   Play,
   PlusCircle,
-  ShieldCheck,
-  Sparkles,
   X,
   XCircle,
 } from 'lucide-react';
 import type { CreateRoomPayload, RoomSummary } from '@shared/types';
 import { socket } from '../socket';
+import { ChipStack } from './ChipStack';
 import {
   LoungeExplorer,
   type CardBackTheme,
   type FeltTheme,
+  type LoungeTab,
 } from './LoungeExplorer';
+import { PlayingCard } from './PlayingCard';
 
 interface LobbyViewProps {
   connected: boolean;
@@ -54,6 +59,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [avatar, setAvatar] = useState(
     () => localStorage.getItem('royal_holdem_avatar') || '🎩'
   );
+  const [showCrestMenu, setShowCrestMenu] = useState(false);
+
   const [codeChars, setCodeChars] = useState<string[]>(['', '', '', '', '', '']);
   const [validatedRoom, setValidatedRoom] = useState<RoomSummary | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -63,6 +70,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [presetIdx, setPresetIdx] = useState(1);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
   const [showHostModal, setShowHostModal] = useState(false);
+  const [loungeModalTab, setLoungeModalTab] = useState<LoungeTab | null>(null);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const fullCode = codeChars.join('').toUpperCase();
@@ -133,10 +141,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     }
   };
 
-  const fillHouseCode = () => {
-    setCodeChars(['R', 'O', 'Y', 'A', 'L', 'E']);
-  };
-
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (fullCode.length !== 6) {
@@ -147,7 +151,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     onJoinRoom(fullCode, resolvedName, avatar);
   };
 
-  const handleQuickJoinHouse = () => {
+  const handlePlayNow = () => {
     saveProfile();
     onJoinRoom('ROYALE', resolvedName, avatar);
   };
@@ -168,26 +172,126 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   };
 
   return (
-    <div className="lobby-shell lobby-shell--full">
+    <div className={`poker-home-shell theme-felt--${feltTheme}`}>
+      {/* Atmospheric Casino Room + Subtle Backlit Felt Oval Backdrop */}
       <div className="room-spotlight" />
+      <div className="home-felt-backdrop" />
       <div className="room-vignette" />
 
-      {/* Top Full-Width Navigation & Inline Access Code Bar */}
-      <header className="lobby-topbar">
+      {/* Top Minimal Casino Header */}
+      <header className="home-topbar">
         <div className="lobby-brand">
           <div className="lobby-logo-badge lobby-logo-badge--sm">
             <Crown size={20} />
           </div>
           <div>
-            <h1 className="lobby-title lobby-title--sm">ROYAL CLUB</h1>
-            <p className="lobby-tagline">Monte Carlo • 6-Handed No-Limit Hold&apos;em</p>
+            <span className="home-brand-title">ROYAL CLUB</span>
+            <span className="home-brand-sub">MONTE CARLO SALON</span>
           </div>
         </div>
 
-        {/* Ultra-Compact Inline Access Code Terminal */}
-        <div className="lobby-topbar-code-wrap">
-          <form className="strip-code-form" onSubmit={handleJoinSubmit}>
-            <KeyRound size={15} className="gold-icon" />
+        <div className="home-topbar-right">
+          {/* Compact Inline Player Identity Pill */}
+          <div className="home-profile-pill">
+            <button
+              type="button"
+              className="home-crest-trigger"
+              onClick={() => setShowCrestMenu((v) => !v)}
+              title="Change your table crest"
+            >
+              {avatar}
+            </button>
+            <input
+              type="text"
+              className="home-name-input"
+              placeholder="Player Name"
+              value={playerName}
+              maxLength={20}
+              onChange={(e) => setPlayerName(e.target.value)}
+              aria-label="Your display name"
+            />
+
+            {showCrestMenu && (
+              <div className="crest-dropdown">
+                {AVATARS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    className={`mini-avatar-btn ${avatar === em ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      setAvatar(em);
+                      setShowCrestMenu(false);
+                    }}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className={`connection-pill ${connected ? 'is-online' : ''}`}>
+            <span className="status-dot" />
+            <span>{connected ? 'Live Dealer Online' : 'Connecting...'}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Iconic Poker Centerpiece */}
+      <main className="home-hero-stage">
+        {/* Luxury Fanned Pocket Aces & Stacked Casino Chips */}
+        <div className="home-hero-visual">
+          <ChipStack amount={1500} size="md" className="home-hero-chips home-hero-chips--left" />
+          <div className="home-hero-cards">
+            <div className="home-hero-card home-hero-card--left">
+              <PlayingCard card={{ rank: 14, suit: 'spades', id: 'As' }} size="lg" />
+            </div>
+            <div className="home-hero-card home-hero-card--right">
+              <PlayingCard card={{ rank: 13, suit: 'hearts', id: 'Kh' }} size="lg" />
+            </div>
+          </div>
+          <ChipStack amount={2500} size="md" className="home-hero-chips home-hero-chips--right" />
+        </div>
+
+        <div className="home-hero-copy">
+          <span className="home-eyebrow">NO-LIMIT • UP TO 6 REAL-TIME PLAYERS</span>
+          <h1 className="home-main-headline">TEXAS HOLD&apos;EM</h1>
+          <p className="home-sub-headline">
+            Sit at the live felt table, battle friends or smart AI, eliminate $0 stacks, and track every chip in the audited ledger.
+          </p>
+        </div>
+
+        {/* Primary Classic Poker CTA Buttons */}
+        <div className="home-primary-actions">
+          <button
+            type="button"
+            className="btn-casino btn-casino--gold home-play-btn"
+            onClick={handlePlayNow}
+            disabled={!connected}
+          >
+            <Play size={18} fill="currentColor" />
+            <span>PLAY NOW</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-casino home-host-btn"
+            onClick={() => setShowHostModal(true)}
+            disabled={!connected}
+          >
+            <PlusCircle size={17} />
+            <span>HOST PRIVATE TABLE</span>
+          </button>
+        </div>
+
+        {/* Compact Access Code Strip */}
+        <div className="home-code-panel">
+          <form className="home-code-form" onSubmit={handleJoinSubmit}>
+            <span className="home-code-label">
+              <KeyRound size={14} className="gold-icon" />
+              <span>JOIN WITH CODE</span>
+            </span>
+
             <div className="otp-code-grid otp-code-grid--compact">
               {codeChars.map((ch, idx) => (
                 <input
@@ -214,149 +318,123 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               className="btn-casino btn-casino--gold btn-sm"
               disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
             >
-              <span>Enter</span>
+              <span>Join</span>
               <ArrowRight size={14} />
-            </button>
-
-            <button
-              type="button"
-              className="house-code-btn"
-              onClick={fillHouseCode}
-              title="Autofill built-in VIP table code ROYALE"
-            >
-              ROYALE
             </button>
           </form>
 
           {(validating || codeError || validatedRoom) && (
-            <div className="topbar-code-status">
-              {validating && <span className="feedback-muted">Checking code...</span>}
+            <div className="home-code-feedback">
+              {validating && <span className="feedback-muted">Verifying access code...</span>}
               {codeError && (
                 <span className="feedback-error">
-                  <XCircle size={12} /> {codeError}
+                  <XCircle size={13} /> {codeError}
                 </span>
               )}
               {validatedRoom && (
                 <span className="feedback-valid">
-                  <CheckCircle2 size={12} /> {validatedRoom.name} • $
+                  <CheckCircle2 size={13} /> {validatedRoom.name} • $
                   {validatedRoom.smallBlind}/${validatedRoom.bigBlind} ({validatedRoom.playerCount}/
-                  {validatedRoom.maxPlayers})
+                  {validatedRoom.maxPlayers} seated)
                 </span>
               )}
             </div>
           )}
         </div>
-
-        <div className="lobby-topbar-actions">
-          <div className={`connection-pill ${connected ? 'is-online' : ''}`}>
-            <span className="status-dot" />
-            <span>{connected ? 'Live' : 'Offline'}</span>
-          </div>
-
-          <button
-            type="button"
-            className="btn-casino btn-casino--gold btn-sm"
-            onClick={() => setShowHostModal(true)}
-            disabled={!connected}
-          >
-            <PlusCircle size={15} />
-            <span>Host Table</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Full-Viewport Bento Dashboard */}
-      <main className="lobby-dashboard">
-        {/* Left Sidebar: Player Profile + Quick Play + Rules & Shortcuts */}
-        <aside className="lobby-sidebar">
-          <section className="lobby-card sidebar-profile-card">
-            <div className="lobby-card-header">
-              <Sparkles size={15} className="gold-icon" />
-              <h2>VIP Player Card</h2>
-            </div>
-
-            <div className="vip-badge-preview">
-              <div className="vip-avatar-hero">{avatar}</div>
-              <div className="vip-identity-fields">
-                <label htmlFor="player-name-input" className="vip-field-label">
-                  DISPLAY NAME
-                </label>
-                <input
-                  id="player-name-input"
-                  type="text"
-                  className="casino-input"
-                  placeholder="High Roller"
-                  value={playerName}
-                  maxLength={20}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 12 }}>
-              <label>Table Crest</label>
-              <div className="avatar-picker">
-                {AVATARS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    className={`avatar-option ${avatar === em ? 'is-selected' : ''}`}
-                    onClick={() => setAvatar(em)}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn-casino btn-casino--gold create-submit-btn"
-              onClick={handleQuickJoinHouse}
-              disabled={!connected}
-            >
-              <Play size={15} />
-              <span>Quick Enter Monte Carlo (ROYALE)</span>
-            </button>
-          </section>
-
-          <section className="lobby-card sidebar-rules-card">
-            <div className="vip-rules-title">
-              <ShieldCheck size={14} className="gold-icon" />
-              <span>Salon Rules</span>
-            </div>
-            <ul className="vip-rules-list">
-              <li>Up to 6 real-time players + smart AI bots</li>
-              <li>6-character access code required per salon</li>
-              <li>Strict $0 elimination — last stack wins</li>
-              <li>Audit-grade chip transaction ledger</li>
-            </ul>
-
-            <div className="lobby-divider" style={{ margin: '12px 0' }} />
-
-            <div className="vip-rules-title">
-              <Keyboard size={14} className="gold-icon" />
-              <span>Table Hotkeys</span>
-            </div>
-            <div className="hotkey-grid">
-              <span><kbd className="btn-hotkey">F</kbd> Fold</span>
-              <span><kbd className="btn-hotkey">C</kbd> Check/Call</span>
-              <span><kbd className="btn-hotkey">R</kbd> Bet/Raise</span>
-              <span><kbd className="btn-hotkey">A</kbd> All-In</span>
-            </div>
-          </section>
-        </aside>
-
-        {/* Right Main Stage: Full-Height Interactive Casino Lounge Explorer */}
-        <div className="lobby-stage">
-          <LoungeExplorer
-            feltTheme={feltTheme}
-            cardBackTheme={cardBackTheme}
-            onFeltThemeChange={onFeltThemeChange}
-            onCardBackThemeChange={onCardBackThemeChange}
-          />
-        </div>
       </main>
+
+      {/* Bottom 4-Card Casino Feature Dock */}
+      <footer className="home-feature-dock">
+        <button
+          type="button"
+          className="feature-dock-card"
+          onClick={() => setLoungeModalTab('practice')}
+        >
+          <div className="feature-dock-icon">
+            <Dices size={18} />
+          </div>
+          <div className="feature-dock-text">
+            <span className="feature-dock-title">Warm-Up Table</span>
+            <span className="feature-dock-desc">Deal practice flops &amp; live draw reads</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="feature-dock-card"
+          onClick={() => setLoungeModalTab('rankings')}
+        >
+          <div className="feature-dock-icon">
+            <BookOpen size={18} />
+          </div>
+          <div className="feature-dock-text">
+            <span className="feature-dock-title">Hand Rankings</span>
+            <span className="feature-dock-desc">Visual 5-card guide &amp; 7-card odds</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="feature-dock-card"
+          onClick={() => setLoungeModalTab('themes')}
+        >
+          <div className="feature-dock-icon">
+            <Palette size={18} />
+          </div>
+          <div className="feature-dock-text">
+            <span className="feature-dock-title">Table &amp; Deck Studio</span>
+            <span className="feature-dock-desc">Customize baize felt &amp; card backs</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="feature-dock-card"
+          onClick={() => setLoungeModalTab('odds')}
+        >
+          <div className="feature-dock-icon">
+            <Calculator size={18} />
+          </div>
+          <div className="feature-dock-text">
+            <span className="feature-dock-title">Odds &amp; Strategy</span>
+            <span className="feature-dock-desc">Interactive Outs calculator &amp; tiers</span>
+          </div>
+        </button>
+      </footer>
+
+      {/* Lounge & Tools Full Overlay Modal */}
+      {loungeModalTab && (
+        <div className="modal-backdrop" onClick={() => setLoungeModalTab(null)}>
+          <div className="lounge-modal-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="lounge-modal-bar">
+              <button
+                type="button"
+                className="topbar-btn"
+                onClick={() => setLoungeModalTab(null)}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Home</span>
+              </button>
+              <button
+                type="button"
+                className="drawer-close"
+                onClick={() => setLoungeModalTab(null)}
+                aria-label="Close lounge"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <LoungeExplorer
+              key={loungeModalTab}
+              initialTab={loungeModalTab}
+              feltTheme={feltTheme}
+              cardBackTheme={cardBackTheme}
+              onFeltThemeChange={onFeltThemeChange}
+              onCardBackThemeChange={onCardBackThemeChange}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Glassmorphic Host Private Table Modal */}
       {showHostModal && (

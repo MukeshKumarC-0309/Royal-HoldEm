@@ -12,10 +12,12 @@ import { PlayingCard } from './PlayingCard';
 
 export type FeltTheme = 'emerald' | 'sapphire' | 'crimson' | 'obsidian';
 export type CardBackTheme = 'crimson' | 'midnight' | 'emerald';
+export type LoungeTab = 'practice' | 'rankings' | 'themes' | 'odds';
 
 interface LoungeExplorerProps {
   feltTheme: FeltTheme;
   cardBackTheme: CardBackTheme;
+  initialTab?: LoungeTab;
   onFeltThemeChange: (t: FeltTheme) => void;
   onCardBackThemeChange: (t: CardBackTheme) => void;
 }
@@ -142,10 +144,11 @@ function quickEvaluatePractice(cards: Card[]): { made: string; draw?: string } {
 export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
   feltTheme,
   cardBackTheme,
+  initialTab = 'practice',
   onFeltThemeChange,
   onCardBackThemeChange,
 }) => {
-  const [subTab, setSubTab] = useState<'practice' | 'rankings' | 'themes' | 'odds'>('practice');
+  const [subTab, setSubTab] = useState<LoungeTab>(initialTab);
   const [selectedHandIdx, setSelectedHandIdx] = useState(0);
   const [practice, setPractice] = useState(() => dealPracticeCards());
   const [revealedBoard, setRevealedBoard] = useState(3);
