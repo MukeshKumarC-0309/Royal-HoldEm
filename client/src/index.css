@@ -5115,3 +5115,31 @@ input {
   letter-spacing: 0.14em;
   color: rgba(235, 224, 200, 0.42);
 }
+
+/* Refined Username Tab Alignment with Utility Pill */
+.home-topbar-right {
+  gap: 10px;
+}
+
+.home-profile-pill {
+  height: 40px;
+  padding: 3px 14px 3px 4px;
+  gap: 9px;
+  background: rgba(14, 18, 26, 0.88);
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.home-profile-pill:focus-within {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(242, 208, 121, 0.18);
+}
+
+.home-name-input {
+  width: 148px;
+  font-size: 13px;
+}
+
+.utility-icon-group {
+  height: 40px;
+}

@@ -229,7 +229,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <input
               type="text"
               className="home-name-input"
-              placeholder="Player Name"
+              placeholder="Enter Username"
               value={playerName}
               maxLength={20}
               onChange={(e) => setPlayerName(e.target.value)}
@@ -253,14 +253,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 ))}
               </div>
             )}
-          </div>
-
-          <div
-            className={`status-indicator-chip ${connected ? 'is-online' : ''}`}
-            title={connected ? 'Live Dealer Server Online' : 'Connecting to server...'}
-          >
-            <span className="status-dot" />
-            <span>{connected ? 'Live' : 'Offline'}</span>
           </div>
 
           <div className="utility-icon-group">
