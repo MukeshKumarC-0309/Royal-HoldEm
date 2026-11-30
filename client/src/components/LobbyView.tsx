@@ -10,14 +10,19 @@ import {
   Dices,
   KeyRound,
   Keyboard,
+  Maximize2,
+  Minimize2,
   Palette,
   Play,
   PlusCircle,
   ReceiptText,
+  Settings,
   ShieldCheck,
   Skull,
   Sparkles,
   Users,
+  Volume2,
+  VolumeX,
   X,
   XCircle,
 } from 'lucide-react';
@@ -36,6 +41,9 @@ interface LobbyViewProps {
   connected: boolean;
   feltTheme: FeltTheme;
   cardBackTheme: CardBackTheme;
+  muted: boolean;
+  onToggleMute: () => void;
+  onOpenSettings: () => void;
   onFeltThemeChange: (t: FeltTheme) => void;
   onCardBackThemeChange: (t: CardBackTheme) => void;
   onCreateRoom: (payload: CreateRoomPayload) => void;
@@ -79,11 +87,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   connected,
   feltTheme,
   cardBackTheme,
+  muted,
+  onToggleMute,
+  onOpenSettings,
   onFeltThemeChange,
   onCardBackThemeChange,
   onCreateRoom,
   onJoinRoom,
 }) => {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => setIsFullscreen(true))
+        .catch(() => {});
+    } else {
+      document
+        .exitFullscreen?.()
+        .then(() => setIsFullscreen(false))
+        .catch(() => {});
+    }
+  };
   const [playerName, setPlayerName] = useState(
     () => localStorage.getItem('royal_holdem_name') || ''
   );
@@ -284,9 +310,42 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </div>
 
-            <div className={`connection-pill ${connected ? 'is-online' : ''}`}>
+            <div
+              className={`status-indicator-chip ${connected ? 'is-online' : ''}`}
+              title={connected ? 'Live Dealer Server Online' : 'Connecting to server...'}
+            >
               <span className="status-dot" />
-              <span>{connected ? 'Live Dealer Online' : 'Connecting...'}</span>
+              <span>{connected ? 'Live' : 'Offline'}</span>
+            </div>
+
+            <div className="utility-icon-group">
+              <button
+                type="button"
+                className="utility-icon-btn"
+                onClick={onToggleMute}
+                title={muted ? 'Unmute Casino Sounds' : 'Mute Casino Sounds'}
+              >
+                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+
+              <button
+                type="button"
+                className="utility-icon-btn"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              >
+                {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
+
+              <button
+                type="button"
+                className="utility-icon-btn utility-icon-btn--accent"
+                onClick={onOpenSettings}
+                title="Table & UI Settings"
+              >
+                <Settings size={16} />
+                <span>Settings</span>
+              </button>
             </div>
           </div>
         </header>

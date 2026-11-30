@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Minimize2,
   ReceiptText,
+  Settings,
   UserMinus,
   Volume2,
   VolumeX,
@@ -23,21 +24,21 @@ import { ActionBar } from './ActionBar';
 import { BankrollHUD } from './BankrollHUD';
 import { ChipStack } from './ChipStack';
 import { EmoteBar } from './EmoteBar';
-import type { CardBackTheme, FeltTheme } from './LoungeExplorer';
+import type { FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
 import { TableDrawer, type DrawerTab } from './TableDrawer';
 import { TableInsightsHUD } from './TableInsightsHUD';
+import type { UserPreferences } from '../types/preferences';
 
 interface PokerTableViewProps {
   state: TableState;
   chat: ChatMessage[];
   activeEmotes: Record<number, TableEmoteEvent>;
-  feltTheme: FeltTheme;
-  cardBackTheme: CardBackTheme;
+  prefs: UserPreferences;
   onFeltThemeChange: (t: FeltTheme) => void;
-  muted: boolean;
   onToggleMute: () => void;
+  onOpenSettings: () => void;
   onTakeSeat: (seatIndex: number) => void;
   onStandUp: () => void;
   onAddBot: (seatIndex?: number) => void;
@@ -54,11 +55,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   state,
   chat,
   activeEmotes,
-  feltTheme,
-  cardBackTheme,
+  prefs,
   onFeltThemeChange,
-  muted,
   onToggleMute,
+  onOpenSettings,
   onTakeSeat,
   onStandUp,
   onAddBot,
@@ -172,7 +172,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
   return (
     <div
-      className={`casino-room theme-felt--${feltTheme} theme-cardback--${cardBackTheme}`}
+      className={`casino-room theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme}`}
     >
       {/* Overhead Chandelier Lighting & Vignette */}
       <div className="room-spotlight" />
@@ -263,9 +263,17 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           <button
             className="topbar-btn topbar-btn--icon"
             onClick={onToggleMute}
-            title={muted ? 'Unmute casino sounds' : 'Mute casino sounds'}
+            title={prefs.muted ? 'Unmute casino sounds' : 'Mute casino sounds'}
           >
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            {prefs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+
+          <button
+            className="topbar-btn topbar-btn--icon"
+            onClick={onOpenSettings}
+            title="Table & UI Settings"
+          >
+            <Settings size={16} />
           </button>
 
           <button
@@ -280,14 +288,16 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       </header>
 
       {/* Live Bankroll & Chip Counter HUD (Top-Left) */}
-      <BankrollHUD state={state} />
+      {prefs.showBankrollHud && <BankrollHUD state={state} />}
 
       {/* Live Table Intel, Pot Odds & Felt Switcher HUD (Top-Right) */}
-      <TableInsightsHUD
-        state={state}
-        feltTheme={feltTheme}
-        onFeltThemeChange={onFeltThemeChange}
-      />
+      {prefs.showIntelHud && (
+        <TableInsightsHUD
+          state={state}
+          feltTheme={prefs.feltTheme}
+          onFeltThemeChange={onFeltThemeChange}
+        />
+      )}
 
       {/* Main Table Stage */}
       <main className="table-stage">

@@ -8,9 +8,15 @@ import type {
 } from '@shared/types';
 import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyView } from './components/LobbyView';
-import type { CardBackTheme, FeltTheme } from './components/LoungeExplorer';
 import { PokerTableView } from './components/PokerTableView';
+import { SettingsModal } from './components/SettingsModal';
 import { socket } from './socket';
+import {
+  DEFAULT_PREFERENCES,
+  loadPreferences,
+  savePreferences,
+  type UserPreferences,
+} from './types/preferences';
 import { soundEngine, type SoundKind } from './utils/soundEngine';
 
 export const App: React.FC = () => {
@@ -21,24 +27,28 @@ export const App: React.FC = () => {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [activeEmotes, setActiveEmotes] = useState<Record<number, TableEmoteEvent>>({});
   const [toast, setToast] = useState<string | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const [feltTheme, setFeltTheme] = useState<FeltTheme>(
-    () => (localStorage.getItem('royal_holdem_felt') as FeltTheme) || 'emerald'
-  );
-  const [cardBackTheme, setCardBackTheme] = useState<CardBackTheme>(
-    () => (localStorage.getItem('royal_holdem_cardback') as CardBackTheme) || 'crimson'
-  );
+  const [prefs, setPrefs] = useState<UserPreferences>(() => {
+    const loaded = loadPreferences();
+    soundEngine.muted = loaded.muted;
+    return loaded;
+  });
 
-  const handleFeltChange = (t: FeltTheme) => {
-    setFeltTheme(t);
-    localStorage.setItem('royal_holdem_felt', t);
-  };
+  const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      soundEngine.muted = next.muted;
+      savePreferences(next);
+      return next;
+    });
+  }, []);
 
-  const handleCardBackChange = (t: CardBackTheme) => {
-    setCardBackTheme(t);
-    localStorage.setItem('royal_holdem_cardback', t);
-  };
+  const resetPrefs = useCallback(() => {
+    soundEngine.muted = DEFAULT_PREFERENCES.muted;
+    savePreferences(DEFAULT_PREFERENCES);
+    setPrefs(DEFAULT_PREFERENCES);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -87,9 +97,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    soundEngine.muted = next;
+    updatePrefs({ muted: !prefs.muted });
   };
 
   const handleCreateRoom = (payload: CreateRoomPayload) => {
@@ -197,17 +205,22 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className={`app-theme-root theme-cardback--${cardBackTheme}`}>
+    <div
+      className={`app-theme-root theme-cardback--${prefs.cardBackTheme} ${
+        prefs.fourColorDeck ? 'deck-4color' : ''
+      } ${prefs.reducedMotion ? 'pref-reduced-motion' : ''} ${
+        !prefs.showHotkeys ? 'pref-hide-hotkeys' : ''
+      }`}
+    >
       {tableState ? (
         <PokerTableView
           state={tableState}
           chat={chat}
           activeEmotes={activeEmotes}
-          feltTheme={feltTheme}
-          cardBackTheme={cardBackTheme}
-          onFeltThemeChange={handleFeltChange}
-          muted={muted}
+          prefs={prefs}
+          onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
           onToggleMute={handleToggleMute}
+          onOpenSettings={() => setSettingsOpen(true)}
           onTakeSeat={handleTakeSeat}
           onStandUp={handleStandUp}
           onAddBot={handleAddBot}
@@ -222,14 +235,25 @@ export const App: React.FC = () => {
       ) : (
         <LobbyView
           connected={connected}
-          feltTheme={feltTheme}
-          cardBackTheme={cardBackTheme}
-          onFeltThemeChange={handleFeltChange}
-          onCardBackThemeChange={handleCardBackChange}
+          feltTheme={prefs.feltTheme}
+          cardBackTheme={prefs.cardBackTheme}
+          muted={prefs.muted}
+          onToggleMute={handleToggleMute}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
+          onCardBackThemeChange={(cardBackTheme) => updatePrefs({ cardBackTheme })}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
         />
       )}
+
+      <SettingsModal
+        open={settingsOpen}
+        prefs={prefs}
+        onChange={updatePrefs}
+        onReset={resetPrefs}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       {bootLoading && (
         <LoadingScreen

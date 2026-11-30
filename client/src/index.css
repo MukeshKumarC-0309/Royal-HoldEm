@@ -4728,3 +4728,252 @@ input {
   align-items: center;
   gap: 10px;
 }
+
+/* ==========================================================================
+   UPGRADED TOP-RIGHT UTILITY BAR, SETTINGS MODAL & UI PREFERENCES
+   ========================================================================== */
+
+.status-indicator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(16, 20, 28, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(240, 234, 220, 0.72);
+  backdrop-filter: blur(10px);
+}
+
+.status-indicator-chip.is-online {
+  border-color: rgba(46, 204, 113, 0.32);
+  color: #b7f5d0;
+}
+
+.status-indicator-chip.is-online .status-dot {
+  background: #2ecc71;
+  box-shadow: 0 0 8px #2ecc71;
+}
+
+.utility-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(14, 18, 26, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  backdrop-filter: blur(12px);
+}
+
+.utility-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e9e2d2;
+  transition: all 0.16s ease;
+}
+
+.utility-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.utility-icon-btn--accent {
+  padding: 0 13px;
+  background: rgba(242, 208, 121, 0.16);
+  border: 1px solid rgba(242, 208, 121, 0.42);
+  color: var(--gold-bright);
+}
+
+.utility-icon-btn--accent:hover {
+  background: rgba(242, 208, 121, 0.28);
+  color: #fff7dc;
+}
+
+/* Settings Modal */
+.settings-modal-card {
+  width: min(560px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-sections {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: 4px;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.settings-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold-bright);
+}
+
+.settings-row-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.settings-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #faf3e4;
+}
+
+.settings-desc {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(235, 224, 200, 0.56);
+  margin-top: 2px;
+}
+
+.settings-pill-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-pill-grid--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.settings-pill-grid--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 520px) {
+  .settings-pill-grid--4,
+  .settings-pill-grid--3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.settings-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  color: #efe7d5;
+  transition: all 0.15s ease;
+}
+
+.settings-swatch-btn:hover {
+  border-color: rgba(242, 208, 121, 0.45);
+}
+
+.settings-swatch-btn.is-selected {
+  background: rgba(242, 208, 121, 0.16);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.settings-audio-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Tactile Gold Toggle Switch */
+.toggle-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.toggle-switch.is-on {
+  background: linear-gradient(135deg, #e5bf62, #a87b22);
+  border-color: #fae19e;
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toggle-switch.is-on .toggle-thumb {
+  transform: translateX(20px);
+}
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* 4-Color Pro Deck Mode */
+.deck-4color .playing-card__front.suit-clubs {
+  color: #127a43;
+}
+
+.deck-4color .playing-card__front.suit-diamonds {
+  color: #1858b8;
+}
+
+/* Reduced Motion & Hide Hotkeys Preferences */
+.pref-reduced-motion .playing-card,
+.pref-reduced-motion .playing-card__inner,
+.pref-reduced-motion .seat-emote-bubble {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.08s !important;
+}
+
+.pref-hide-hotkeys .btn-hotkey {
+  display: none;
+}

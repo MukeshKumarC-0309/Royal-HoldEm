@@ -156,7 +156,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         <div
           className={`playing-card__face playing-card__front ${
             isRed ? 'suit-red' : 'suit-black'
-          }`}
+          } ${card ? `suit-${card.suit}` : ''}`}
         >
           <div className="card-linen-sheen" />
           {card && (
