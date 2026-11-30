@@ -250,7 +250,10 @@ export class PokerTable {
       this.getEligibleForNextHand().length >= 2 &&
       !this.manualTiming
     ) {
-      this.scheduleNextHand(1500);
+      const tableFull = this.getSeatedPlayers().length >= MAX_SEATS;
+      // Reset countdown on each new seat so the host has plenty of time to add bots/friends;
+      // once all 6 seats are filled, deal quickly!
+      this.scheduleNextHand(tableFull ? 1800 : 8000);
     }
 
     return { ok: true, player };

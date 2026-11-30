@@ -146,7 +146,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         <div className="console-status-msg">
           <span>
             {state.canStart
-              ? 'Table is ready to deal.'
+              ? 'Table ready — add more players/bots or click Deal Hand to start immediately.'
               : 'Waiting for at least 2 players — share your 6-character Table Code or add a Bot.'}
           </span>
         </div>
