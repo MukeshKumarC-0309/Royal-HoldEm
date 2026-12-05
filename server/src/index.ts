@@ -5,10 +5,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import type {
-  CreateRoomPayload,
-  JoinRoomPayload,
-  PlayerActionPayload,
+import {
+  POKER_VARIANTS,
+  type CreateRoomPayload,
+  type JoinRoomPayload,
+  type PlayerActionPayload,
+  type PokerVariant,
 } from '../../shared/types.js';
 import { RoomManager } from './roomManager.js';
 
@@ -67,6 +69,10 @@ io.on('connection', (socket) => {
     (payload: CreateRoomPayload, cb?: (res: { ok: boolean; roomId?: string; error?: string }) => void) => {
       try {
         const playerName = (payload.playerName || 'Player').trim().slice(0, 20) || 'Player';
+        const variant: PokerVariant =
+          payload.variant && payload.variant in POKER_VARIANTS
+            ? payload.variant
+            : 'texas_holdem';
         const roomName = (payload.roomName || `${playerName}'s Table`).trim().slice(0, 32);
         const smallBlind = Math.max(5, Math.min(5000, Math.floor(payload.smallBlind || 25)));
         const bigBlind = Math.max(smallBlind * 2, Math.min(10000, Math.floor(payload.bigBlind || smallBlind * 2)));
@@ -75,6 +81,7 @@ io.on('connection', (socket) => {
 
         const roomId = roomManager.createRoom({
           name: roomName,
+          variant,
           smallBlind,
           bigBlind,
           startingChips,
@@ -155,6 +162,14 @@ io.on('connection', (socket) => {
     'player:action',
     (payload: PlayerActionPayload, cb?: (res: { ok: boolean; error?: string }) => void) => {
       const res = roomManager.handlePlayerAction(socket.id, payload.action, payload.amount);
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'player:discard',
+    (payload: { cardId: string }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.handlePlayerDiscard(socket.id, payload?.cardId || '');
       cb?.(res);
     }
   );

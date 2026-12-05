@@ -1,20 +1,21 @@
 import crypto from 'node:crypto';
-import type {
-  ActionLogEntry,
-  Card,
-  EvaluatedHand,
-  GamePhase,
-  PlayerActionType,
-  PlayerPublicState,
-  Pot,
-  RoomSettings,
-  ShowdownWinner,
-  TableState,
-  TransactionRecord,
-  TransactionType,
+import {
+  POKER_VARIANTS,
+  type ActionLogEntry,
+  type Card,
+  type EvaluatedHand,
+  type GamePhase,
+  type PlayerActionType,
+  type PlayerPublicState,
+  type Pot,
+  type RoomSettings,
+  type ShowdownWinner,
+  type TableState,
+  type TransactionRecord,
+  type TransactionType,
 } from '../../../shared/types.js';
 import { createDeck, shuffleDeck } from './deck.js';
-import { compareScores, evaluateHand } from './handEvaluator.js';
+import { compareScores, evaluateHandForVariant } from './handEvaluator.js';
 
 export interface InternalPlayer {
   id: string;
@@ -34,8 +35,9 @@ export interface InternalPlayer {
   connected: boolean;
   sittingOut: boolean;
   hasActed: boolean;
+  needsDiscard: boolean;
   lastAction?: {
-    type: PlayerActionType | 'blind' | 'ante';
+    type: PlayerActionType | 'blind' | 'ante' | 'discard';
     amount?: number;
     timestamp: number;
   };
@@ -79,6 +81,7 @@ export class PokerTable {
   private txSeq = 0;
   private callbacks: PokerTableCallbacks;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private discardTimer: ReturnType<typeof setTimeout> | null = null;
   private nextHandTimer: ReturnType<typeof setTimeout> | null = null;
   private runoutTimer: ReturnType<typeof setTimeout> | null = null;
   private manualTiming: boolean;
@@ -90,7 +93,11 @@ export class PokerTable {
     options?: { manualTiming?: boolean }
   ) {
     this.roomId = roomId;
-    this.settings = { ...settings, maxPlayers: 6 };
+    this.settings = {
+      ...settings,
+      variant: settings.variant ?? 'texas_holdem',
+      maxPlayers: 6,
+    };
     this.callbacks = callbacks;
     this.manualTiming = options?.manualTiming ?? false;
   }
@@ -103,6 +110,10 @@ export class PokerTable {
     if (this.turnTimer) {
       clearTimeout(this.turnTimer);
       this.turnTimer = null;
+    }
+    if (this.discardTimer) {
+      clearTimeout(this.discardTimer);
+      this.discardTimer = null;
     }
     if (this.nextHandTimer) {
       clearTimeout(this.nextHandTimer);
@@ -176,6 +187,22 @@ export class PokerTable {
     );
   }
 
+  /**
+   * Returns the maximum legal total bet for a player on the current street.
+   * Enforces Pot-Limit cap in Omaha PLO; full stack in No-Limit variants.
+   */
+  public getMaxTotalBetForPlayer(player: InternalPlayer): number {
+    const stackMax = player.currentBet + player.chips;
+    if (this.settings.variant !== 'omaha_plo') {
+      return stackMax;
+    }
+    const toCall = Math.max(0, this.currentBet - player.currentBet);
+    const totalPot = this.pots.reduce((acc, p) => acc + p.amount, 0);
+    const potRaiseIncrement = Math.max(this.settings.bigBlind, totalPot + toCall);
+    const potLimitCap = this.currentBet + potRaiseIncrement;
+    return Math.min(stackMax, potLimitCap);
+  }
+
   public sitPlayer(params: {
     id: string;
     socketId: string | null;
@@ -224,6 +251,7 @@ export class PokerTable {
       connected: true,
       sittingOut: false,
       hasActed: inActiveHand,
+      needsDiscard: false,
       holeCards: [],
     };
 
@@ -251,8 +279,6 @@ export class PokerTable {
       !this.manualTiming
     ) {
       const tableFull = this.getSeatedPlayers().length >= MAX_SEATS;
-      // Reset countdown on each new seat so the host has plenty of time to add bots/friends;
-      // once all 6 seats are filled, deal quickly!
       this.scheduleNextHand(tableFull ? 1800 : 8000);
     }
 
@@ -274,6 +300,7 @@ export class PokerTable {
     ) {
       player.folded = true;
       player.hasActed = true;
+      player.needsDiscard = false;
       this.addLog(`${player.name} stood up and folded.`, 'action');
     } else {
       this.addLog(`${player.name} left Seat ${seatIdx + 1}.`, 'system');
@@ -285,7 +312,12 @@ export class PokerTable {
       const remaining = this.getContendingPlayers();
       if (remaining.length <= 1) {
         this.clearTurnTimer();
+        this.clearDiscardTimer();
         this.resolveUncontestedWin();
+        return true;
+      }
+      if (this.phase === 'DISCARD') {
+        this.checkDiscardPhaseComplete();
         return true;
       }
       if (wasActive) {
@@ -332,6 +364,7 @@ export class PokerTable {
       p.sittingOut = false;
       p.folded = false;
       p.allIn = false;
+      p.needsDiscard = false;
       p.currentBet = 0;
       p.totalContribution = 0;
       p.holeCards = [];
@@ -363,8 +396,6 @@ export class PokerTable {
 
   public startNewHand(): { ok: boolean; error?: string } {
     this.clearAllTimers();
-
-    // Enforce strict elimination for anyone at $0 before dealing
     this.processEliminations();
 
     const eligible = this.getEligibleForNextHand();
@@ -377,6 +408,8 @@ export class PokerTable {
       return { ok: false, error: 'At least 2 non-eliminated players with chips are required.' };
     }
 
+    const variantInfo = POKER_VARIANTS[this.settings.variant];
+
     this.champion = null;
     this.handNumber += 1;
     this.phase = 'PREFLOP';
@@ -386,7 +419,7 @@ export class PokerTable {
     this.winningCardIds = [];
     this.currentBet = 0;
     this.minRaise = this.settings.bigBlind;
-    this.deck = shuffleDeck(createDeck());
+    this.deck = shuffleDeck(createDeck(this.settings.variant));
 
     for (const p of this.getSeatedPlayers()) {
       const canPlay = !p.eliminated && !p.sittingOut && p.chips > 0;
@@ -395,16 +428,15 @@ export class PokerTable {
       p.folded = !canPlay;
       p.allIn = false;
       p.hasActed = !canPlay;
+      p.needsDiscard = false;
       p.lastAction = undefined;
       p.holeCards = [];
       p.revealedHand = undefined;
     }
 
-    // Advance Dealer button clockwise among eligible seats
     const eligibleSeats = eligible.map((p) => p.seatIndex).sort((a, b) => a - b);
     this.dealerSeatIndex = this.findNextSeatFrom(this.dealerSeatIndex, eligibleSeats);
 
-    // Determine Small Blind & Big Blind seats (with proper Heads-Up rule)
     if (eligibleSeats.length === 2) {
       this.smallBlindSeatIndex = this.dealerSeatIndex;
       this.bigBlindSeatIndex = this.findNextSeatFrom(this.dealerSeatIndex, eligibleSeats);
@@ -413,17 +445,42 @@ export class PokerTable {
       this.bigBlindSeatIndex = this.findNextSeatFrom(this.smallBlindSeatIndex, eligibleSeats);
     }
 
-    // Deal 2 hole cards to each active player
-    for (let round = 0; round < 2; round++) {
+    // Deal hole cards according to variant (2 for Hold'em/6+, 3 for Pineapple, 4 for Omaha PLO)
+    for (let round = 0; round < variantInfo.holeCards; round++) {
       for (const seatIdx of eligibleSeats) {
         const player = this.seats[seatIdx]!;
         player.holeCards.push(this.deck.pop()!);
       }
     }
 
-    this.addLog(`━━ Hand #${this.handNumber} dealt (${eligibleSeats.length} players) ━━`, 'deal');
+    this.addLog(
+      `━━ Hand #${this.handNumber} (${variantInfo.shortName} • ${eligibleSeats.length} players) ━━`,
+      'deal'
+    );
 
-    // Post blinds with exact ledger entries
+    // Short Deck 6+ posts an Ante from every active player before blinds
+    if (this.settings.variant === 'short_deck') {
+      const anteAmount = Math.max(5, Math.floor(this.settings.smallBlind));
+      for (const seatIdx of eligibleSeats) {
+        const p = this.seats[seatIdx]!;
+        const before = p.chips;
+        const posted = this.postAnte(p, anteAmount);
+        if (posted > 0) {
+          this.recomputePots();
+          this.recordTransaction({
+            player: p,
+            type: 'ANTE',
+            delta: -posted,
+            balanceBefore: before,
+            balanceAfter: p.chips,
+            note: 'Short Deck 6+ Ante',
+            street: 'PREFLOP',
+          });
+        }
+      }
+      this.addLog(`All players posted $${anteAmount.toLocaleString()} Short Deck ante.`, 'action');
+    }
+
     const sbPlayer = this.seats[this.smallBlindSeatIndex]!;
     const bbPlayer = this.seats[this.bigBlindSeatIndex]!;
 
@@ -462,7 +519,6 @@ export class PokerTable {
 
     this.callbacks.onSoundEvent?.('deal');
 
-    // First to act pre-flop is clockwise from Big Blind
     const firstSeat = this.findNextActionableSeat(this.bigBlindSeatIndex);
     if (firstSeat === -1 || this.shouldRunOutBoard()) {
       this.activeSeatIndex = -1;
@@ -477,13 +533,66 @@ export class PokerTable {
     return { ok: true };
   }
 
+  /**
+   * Crazy Pineapple post-flop discard action: each remaining player with 3 cards discards 1.
+   */
+  public handleDiscard(playerId: string, cardId: string): { ok: boolean; error?: string } {
+    if (this.phase !== 'DISCARD') {
+      return { ok: false, error: 'Not currently in the discard phase.' };
+    }
+    const player = this.getPlayerById(playerId);
+    if (!player || !player.needsDiscard || player.folded || player.eliminated) {
+      return { ok: false, error: 'You do not need to discard right now.' };
+    }
+    const cardIdx = player.holeCards.findIndex((c) => c.id === cardId);
+    if (cardIdx === -1) {
+      return { ok: false, error: 'Card not found in your hand.' };
+    }
+
+    player.holeCards.splice(cardIdx, 1);
+    player.needsDiscard = false;
+    player.lastAction = { type: 'discard', timestamp: Date.now() };
+    this.addLog(`${player.name} discarded 1 card.`, 'action');
+    this.callbacks.onSoundEvent?.('fold');
+
+    this.checkDiscardPhaseComplete();
+    return { ok: true };
+  }
+
+  private checkDiscardPhaseComplete(): void {
+    const stillPending = this.getContendingPlayers().some((p) => p.needsDiscard);
+    if (stillPending) {
+      this.callbacks.onStateChange();
+      return;
+    }
+
+    this.clearDiscardTimer();
+    this.phase = 'FLOP';
+
+    if (this.shouldRunOutBoard()) {
+      this.activeSeatIndex = -1;
+      this.turnDeadline = null;
+      this.callbacks.onStateChange();
+      this.runOutBoard();
+      return;
+    }
+
+    const firstSeat = this.findNextActionableSeat(this.dealerSeatIndex);
+    if (firstSeat === -1) {
+      this.resolveShowdown();
+      return;
+    }
+    this.setActiveSeat(firstSeat);
+    this.callbacks.onStateChange();
+  }
+
   public handleAction(
     playerId: string,
     action: PlayerActionType,
     amount?: number
   ): { ok: boolean; error?: string } {
-    if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN') {
-      return { ok: false, error: 'No active hand in progress.' };
+    if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN' || this.phase === 'DISCARD') {
+      return { ok: false, error: 'Betting action is not allowed right now.' };
     }
 
     const player = this.getPlayerById(playerId);
@@ -496,7 +605,8 @@ export class PokerTable {
     }
 
     const toCall = Math.max(0, this.currentBet - player.currentBet);
-    const maxTotalBet = player.currentBet + player.chips;
+    const maxTotalBet = this.getMaxTotalBetForPlayer(player);
+    const stackMax = player.currentBet + player.chips;
 
     switch (action) {
       case 'fold': {
@@ -565,9 +675,16 @@ export class PokerTable {
             ? Math.min(this.settings.bigBlind, maxTotalBet)
             : Math.min(this.currentBet + this.minRaise, maxTotalBet);
 
-        if (targetTotal < minTarget && targetTotal < maxTotalBet) {
+        if (targetTotal < minTarget && targetTotal < stackMax) {
           return { ok: false, error: `Minimum bet/raise is $${minTarget}.` };
         }
+        if (this.settings.variant === 'omaha_plo' && targetTotal > maxTotalBet) {
+          return {
+            ok: false,
+            error: `Pot-Limit maximum bet/raise is $${maxTotalBet.toLocaleString()}.`,
+          };
+        }
+
         const clampedTotal = Math.min(targetTotal, maxTotalBet);
         if (clampedTotal <= player.currentBet) {
           return { ok: false, error: 'Raise must increase your bet.' };
@@ -632,7 +749,9 @@ export class PokerTable {
       case 'all-in': {
         const previousCurrentBet = this.currentBet;
         const before = player.chips;
-        const paid = this.postChips(player, player.chips);
+        // In Pot-Limit Omaha, cap shove at legal Pot-Limit max
+        const maxDelta = maxTotalBet - player.currentBet;
+        const paid = this.postChips(player, maxDelta);
         this.recomputePots();
         player.hasActed = true;
         if (player.currentBet > previousCurrentBet) {
@@ -647,24 +766,29 @@ export class PokerTable {
             }
           }
         }
+        const isActualAllIn = player.allIn;
         player.lastAction = {
-          type: 'all-in',
+          type: isActualAllIn ? 'all-in' : 'raise',
           amount: player.currentBet,
           timestamp: Date.now(),
         };
         this.addLog(
-          `${player.name} shoves ALL-IN (+$${paid.toLocaleString()}, total $${player.currentBet.toLocaleString()})!`,
+          isActualAllIn
+            ? `${player.name} shoves ALL-IN (+$${paid.toLocaleString()}, total $${player.currentBet.toLocaleString()})!`
+            : `${player.name} bets MAX POT to $${player.currentBet.toLocaleString()}!`,
           'action'
         );
         this.recordTransaction({
           player,
-          type: 'ALL_IN',
+          type: isActualAllIn ? 'ALL_IN' : 'RAISE',
           delta: -paid,
           balanceBefore: before,
           balanceAfter: player.chips,
-          note: `Shoved all-in for $${paid.toLocaleString()}`,
+          note: isActualAllIn
+            ? `Shoved all-in for $${paid.toLocaleString()}`
+            : `Pot-Limit max bet to $${player.currentBet.toLocaleString()}`,
         });
-        this.callbacks.onSoundEvent?.('allin');
+        this.callbacks.onSoundEvent?.(isActualAllIn ? 'allin' : 'chip');
         break;
       }
 
@@ -683,6 +807,16 @@ export class PokerTable {
 
     this.advanceTurnOrStreet();
     return { ok: true };
+  }
+
+  private postAnte(player: InternalPlayer, amount: number): number {
+    const actual = Math.min(Math.max(0, amount), player.chips);
+    player.chips -= actual;
+    player.totalContribution += actual;
+    if (player.chips === 0) {
+      player.allIn = true;
+    }
+    return actual;
   }
 
   private postChips(player: InternalPlayer, amount: number): number {
@@ -722,7 +856,7 @@ export class PokerTable {
 
   private advanceTurnOrStreet(): void {
     if (this.isBettingRoundComplete()) {
-      if (this.shouldRunOutBoard()) {
+      if (this.shouldRunOutBoard() && this.settings.variant !== 'pineapple') {
         this.activeSeatIndex = -1;
         this.turnDeadline = null;
         this.callbacks.onStateChange();
@@ -743,6 +877,38 @@ export class PokerTable {
     this.callbacks.onStateChange();
   }
 
+  private enterPineappleDiscardPhase(): void {
+    const pending = this.getContendingPlayers().filter((p) => p.holeCards.length > 2);
+    if (pending.length === 0) return;
+
+    for (const p of pending) {
+      p.needsDiscard = true;
+    }
+    this.phase = 'DISCARD';
+    this.activeSeatIndex = -1;
+    this.clearTurnTimer();
+
+    this.addLog(`Crazy Pineapple: Each player must discard 1 hole card!`, 'system');
+
+    if (!this.manualTiming) {
+      const timeoutMs = this.settings.turnTimeoutSec * 1000;
+      this.turnDeadline = Date.now() + timeoutMs;
+      this.discardTimer = setTimeout(() => {
+        this.discardTimer = null;
+        if (this.phase !== 'DISCARD') return;
+        for (const p of this.getContendingPlayers()) {
+          if (p.needsDiscard && p.holeCards.length > 2) {
+            // Auto-discard lowest rank card on timeout
+            const lowest = [...p.holeCards].sort((a, b) => a.rank - b.rank)[0];
+            this.handleDiscard(p.id, lowest.id);
+          }
+        }
+      }, timeoutMs);
+    }
+
+    this.callbacks.onStateChange();
+  }
+
   private advanceStreet(): void {
     for (const p of this.getSeatedPlayers()) {
       p.currentBet = 0;
@@ -760,6 +926,12 @@ export class PokerTable {
       this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
       this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
       this.callbacks.onSoundEvent?.('deal');
+
+      // Crazy Pineapple requires post-flop discard of 1 card before Flop betting
+      if (this.settings.variant === 'pineapple') {
+        this.enterPineappleDiscardPhase();
+        return;
+      }
     } else if (this.phase === 'FLOP') {
       this.phase = 'TURN';
       this.deck.pop();
@@ -814,6 +986,11 @@ export class PokerTable {
         this.deck.pop();
         this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
         this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
+        if (this.settings.variant === 'pineapple') {
+          this.callbacks.onSoundEvent?.('deal');
+          this.enterPineappleDiscardPhase();
+          return;
+        }
       } else if (this.phase === 'FLOP') {
         this.phase = 'TURN';
         this.deck.pop();
@@ -905,6 +1082,7 @@ export class PokerTable {
         p.sittingOut = true;
         p.folded = true;
         p.allIn = false;
+        p.needsDiscard = false;
         anyEliminated = true;
         this.addLog(`☠ ${p.name} has $0 remaining and is ELIMINATED!`, 'elimination');
         this.recordTransaction({
@@ -999,7 +1177,11 @@ export class PokerTable {
     const evalMap = new Map<string, EvaluatedHand>();
 
     for (const p of contending) {
-      const evaluated = evaluateHand([...p.holeCards, ...this.communityCards]);
+      const evaluated = evaluateHandForVariant(
+        p.holeCards,
+        this.communityCards,
+        this.settings.variant
+      );
       if (evaluated) {
         p.revealedHand = evaluated;
         evalMap.set(p.id, evaluated);
@@ -1159,6 +1341,14 @@ export class PokerTable {
     this.turnDeadline = null;
   }
 
+  private clearDiscardTimer(): void {
+    if (this.discardTimer) {
+      clearTimeout(this.discardTimer);
+      this.discardTimer = null;
+    }
+    this.turnDeadline = null;
+  }
+
   private scheduleNextHand(delayMs: number): void {
     if (this.nextHandTimer) {
       clearTimeout(this.nextHandTimer);
@@ -1228,6 +1418,7 @@ export class PokerTable {
         connected: p.connected,
         sittingOut: p.sittingOut,
         hasActed: p.hasActed,
+        needsDiscard: p.needsDiscard,
         lastAction: p.lastAction,
         holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
         revealedHand: revealCards ? p.revealedHand : undefined,
@@ -1236,14 +1427,23 @@ export class PokerTable {
 
     const totalPot = this.pots.reduce((acc, pot) => acc + pot.amount, 0);
     const totalStacks = this.getSeatedPlayers().reduce((acc, p) => acc + p.chips, 0);
-    // At SHOWDOWN pots have already been awarded into stacks
     const totalChipsInPlay =
       this.phase === 'SHOWDOWN' ? totalStacks : totalStacks + totalPot;
 
     let yourBestHand: EvaluatedHand | null = null;
-    if (viewer && !viewer.folded && !viewer.eliminated && viewer.holeCards.length === 2) {
-      yourBestHand = evaluateHand([...viewer.holeCards, ...this.communityCards]);
+    if (viewer && !viewer.folded && !viewer.eliminated && viewer.holeCards.length >= 2) {
+      yourBestHand = evaluateHandForVariant(
+        viewer.holeCards,
+        this.communityCards,
+        this.settings.variant
+      );
     }
+
+    const activePlayer =
+      this.activeSeatIndex >= 0 ? this.seats[this.activeSeatIndex] : null;
+    const maxBetForActive = activePlayer
+      ? this.getMaxTotalBetForPlayer(activePlayer)
+      : null;
 
     return {
       roomId: this.roomId,
@@ -1261,6 +1461,7 @@ export class PokerTable {
       activeSeatIndex: this.activeSeatIndex,
       currentBet: this.currentBet,
       minRaise: this.minRaise,
+      maxBetForActive,
       turnDeadline: this.turnDeadline,
       winners: this.winners,
       winningCardIds: this.winningCardIds,

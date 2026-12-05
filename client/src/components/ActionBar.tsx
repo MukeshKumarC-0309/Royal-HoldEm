@@ -30,10 +30,16 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     !hero?.eliminated &&
     state.activeSeatIndex === state.yourSeatIndex &&
     state.phase !== 'WAITING' &&
+    state.phase !== 'DISCARD' &&
     state.phase !== 'SHOWDOWN';
 
+  const isPotLimit = state.settings.variant === 'omaha_plo';
   const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
-  const maxTotalBet = hero ? hero.currentBet + hero.chips : 0;
+  const stackMax = hero ? hero.currentBet + hero.chips : 0;
+  const maxTotalBet =
+    hero && isMyTurn && state.maxBetForActive !== null
+      ? Math.min(stackMax, state.maxBetForActive)
+      : stackMax;
   const minBetTarget = useMemo(() => {
     if (!hero) return 0;
     const raw =
@@ -166,6 +172,26 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     );
   }
 
+  // Crazy Pineapple Discard Phase
+  if (state.phase === 'DISCARD') {
+    return (
+      <div className="action-console action-console--discard">
+        <div className="console-status-msg">
+          <Sparkles size={16} className="gold-icon" />
+          <span>
+            {hero.needsDiscard ? (
+              <>
+                <strong>Crazy Pineapple Discard:</strong> Click 1 of your 3 hole cards above to discard it before Flop betting!
+              </>
+            ) : (
+              <span>Waiting for remaining players to discard 1 hole card...</span>
+            )}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   // Not Hero's turn
   if (!isMyTurn) {
     const activePlayer = state.activeSeatIndex >= 0 ? state.seats[state.activeSeatIndex] : null;
@@ -197,9 +223,12 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   }
 
   // Active Turn Controls
-  const isAllInSelection = betAmount >= maxTotalBet;
-  const raiseVerb = isAllInSelection
+  const isActualAllIn = betAmount >= stackMax;
+  const isPotCap = isPotLimit && !isActualAllIn && betAmount >= maxTotalBet;
+  const raiseVerb = isActualAllIn
     ? 'ALL-IN'
+    : isPotCap
+    ? 'MAX POT'
     : state.currentBet === 0
     ? 'BET'
     : 'RAISE TO';
@@ -295,11 +324,11 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         {canRaise ? (
           <button
             className={`btn-casino ${
-              isAllInSelection ? 'btn-casino--allin' : 'btn-casino--raise'
+              isActualAllIn ? 'btn-casino--allin' : 'btn-casino--raise'
             }`}
             onClick={() =>
               onAction(
-                isAllInSelection ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
+                isActualAllIn ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
                 betAmount
               )
             }
@@ -321,7 +350,11 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           disabled={hero.chips <= 0}
         >
           <Flame size={14} />
-          <span className="btn-label">ALL-IN ${maxTotalBet.toLocaleString()}</span>
+          <span className="btn-label">
+            {isPotLimit && maxTotalBet < stackMax
+              ? `MAX POT $${maxTotalBet.toLocaleString()}`
+              : `ALL-IN $${stackMax.toLocaleString()}`}
+          </span>
           <kbd className="btn-hotkey">A</kbd>
         </button>
       </div>

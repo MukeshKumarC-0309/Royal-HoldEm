@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
-import type { Card, Rank, Suit } from '../../../shared/types.js';
+import type { Card, PokerVariant, Rank, Suit } from '../../../shared/types.js';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
-const RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const FULL_RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const SHORT_DECK_RANKS: Rank[] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
 
 const RANK_CODES: Record<Rank, string> = {
   2: '2',
@@ -27,10 +28,11 @@ const SUIT_CODES: Record<Suit, string> = {
   clubs: 'c',
 };
 
-export function createDeck(): Card[] {
+export function createDeck(variant: PokerVariant = 'texas_holdem'): Card[] {
+  const ranks = variant === 'short_deck' ? SHORT_DECK_RANKS : FULL_RANKS;
   const deck: Card[] = [];
   for (const suit of SUITS) {
-    for (const rank of RANKS) {
+    for (const rank of ranks) {
       deck.push({
         suit,
         rank,

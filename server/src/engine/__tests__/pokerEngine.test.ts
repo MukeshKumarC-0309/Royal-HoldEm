@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Rank, Suit } from '../../../../shared/types.js';
-import { decideBotAction } from '../botPlayer.js';
-import { compareScores, evaluateHand } from '../handEvaluator.js';
+import { chooseBotDiscardCard, decideBotAction } from '../botPlayer.js';
+import { createDeck } from '../deck.js';
+import { compareScores, evaluateHand, evaluateHandForVariant } from '../handEvaluator.js';
 import { PokerTable } from '../pokerTable.js';
 
 function c(code: string): Card {
@@ -71,6 +72,7 @@ describe('Hand Evaluator', () => {
 describe('PokerTable Engine', () => {
   const defaultSettings = {
     name: 'Test Table',
+    variant: 'texas_holdem' as const,
     smallBlind: 25,
     bigBlind: 50,
     startingChips: 1000,
@@ -210,5 +212,118 @@ describe('PokerTable Engine', () => {
     for (const tx of table.transactions) {
       expect(tx.balanceBefore + tx.delta).toBe(tx.balanceAfter);
     }
+  });
+
+  it('enforces Pot-Limit Omaha strict 2-hole + 3-board rule and pot-limit bet cap', () => {
+    // 4 spades on board + only 1 spade in hand MUST NOT be a flush in Omaha!
+    const omahaHand = evaluateHandForVariant(
+      [c('As'), c('Kd'), c('Qc'), c('Jh')],
+      [c('2s'), c('5s'), c('8s'), c('10s'), c('3d')],
+      'omaha_plo'
+    );
+    expect(omahaHand?.category).not.toBe('Flush');
+
+    // Table deals 4 hole cards and enforces Pot-Limit cap
+    const table = new PokerTable(
+      'OMAHA_TEST',
+      { ...defaultSettings, variant: 'omaha_plo' },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    expect(table.seats[0]?.holeCards.length).toBe(4);
+    expect(table.seats[1]?.holeCards.length).toBe(4);
+
+    const active = table.seats[table.activeSeatIndex]!;
+    const maxAllowed = table.getMaxTotalBetForPlayer(active);
+    expect(maxAllowed).toBeLessThan(1000);
+    // Attempting to raise above Pot-Limit cap must be rejected
+    const overRaise = table.handleAction(active.id, 'raise', maxAllowed + 100);
+    expect(overRaise.ok).toBe(false);
+    // Raising to Pot-Limit cap succeeds
+    const legalRaise = table.handleAction(active.id, 'raise', maxAllowed);
+    expect(legalRaise.ok).toBe(true);
+  });
+
+  it('implements Short Deck 6+ (36-card deck, Flush > Full House, A-6-7-8-9 straight, and Antes)', () => {
+    expect(createDeck('short_deck').length).toBe(36);
+
+    const flush = evaluateHandForVariant(
+      [c('As'), c('Ks')],
+      [c('Qs'), c('9s'), c('6s'), c('7d'), c('8c')],
+      'short_deck'
+    );
+    const fullHouse = evaluateHandForVariant(
+      [c('Ad'), c('Ac')],
+      [c('Ah'), c('Kd'), c('Kc'), c('7d'), c('8c')],
+      'short_deck'
+    );
+    expect(flush?.category).toBe('Flush');
+    expect(fullHouse?.category).toBe('Full House');
+    // Flush MUST beat Full House in Short Deck 6+
+    expect(compareScores(flush!.score, fullHouse!.score)).toBeGreaterThan(0);
+
+    // A-6-7-8-9 low straight
+    const lowStraight = evaluateHandForVariant(
+      [c('As'), c('6d')],
+      [c('7c'), c('8h'), c('9s'), c('Kd'), c('Qc')],
+      'short_deck'
+    );
+    expect(lowStraight?.category).toBe('Straight');
+    expect(lowStraight?.description).toContain('Nine High');
+
+    // Table posts antes logged in ledger
+    const table = new PokerTable(
+      'SHORT_TEST',
+      { ...defaultSettings, variant: 'short_deck' },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+    expect(table.transactions.some((t) => t.type === 'ANTE')).toBe(true);
+  });
+
+  it('implements Crazy Pineapple 3-card deal and post-flop DISCARD phase', () => {
+    const table = new PokerTable(
+      'PINE_TEST',
+      { ...defaultSettings, variant: 'pineapple' },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    expect(table.seats[0]?.holeCards.length).toBe(3);
+    expect(table.seats[1]?.holeCards.length).toBe(3);
+
+    // Complete pre-flop betting (SB calls, BB checks)
+    const first = table.seats[table.activeSeatIndex]!;
+    table.handleAction(first.id, 'call');
+    const second = table.seats[table.activeSeatIndex]!;
+    table.handleAction(second.id, 'check');
+
+    // Should now be in DISCARD phase with 3 flop cards dealt
+    expect(table.phase).toBe('DISCARD');
+    expect(table.communityCards.length).toBe(3);
+    expect(table.seats[0]?.needsDiscard).toBe(true);
+    expect(table.seats[1]?.needsDiscard).toBe(true);
+
+    // Both players discard 1 card
+    const d1 = chooseBotDiscardCard(table.seats[0]!.holeCards, table.communityCards);
+    const d2 = chooseBotDiscardCard(table.seats[1]!.holeCards, table.communityCards);
+    expect(table.handleDiscard('p1', d1).ok).toBe(true);
+    expect(table.phase).toBe('DISCARD');
+    expect(table.handleDiscard('p2', d2).ok).toBe(true);
+
+    // Now transitions into FLOP betting with 2 hole cards each!
+    expect(table.phase).toBe('FLOP');
+    expect(table.seats[0]?.holeCards.length).toBe(2);
+    expect(table.seats[1]?.holeCards.length).toBe(2);
   });
 });

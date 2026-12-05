@@ -30,6 +30,7 @@ interface PlayerSeatProps {
   onTakeSeat: (seatIndex: number) => void;
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
+  onDiscardCard?: (cardId: string) => void;
 }
 
 export const PlayerSeat: React.FC<PlayerSeatProps> = ({
@@ -54,6 +55,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   onTakeSeat,
   onAddBot,
   onRemoveBot,
+  onDiscardCard,
 }) => {
   const [remainingRatio, setRemainingRatio] = useState(1);
 
@@ -135,6 +137,8 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         return 'ALL-IN';
       case 'blind':
         return isSmallBlind ? 'SB' : 'BB';
+      case 'discard':
+        return 'DISCARDED';
       default:
         return null;
     }
@@ -171,27 +175,37 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
       {/* Hole Cards */}
       {hasCards && (
         <div
-          className={`seat-cards ${isHero ? 'seat-cards--hero' : 'seat-cards--opponent'} ${
-            player.folded ? 'seat-cards--folded' : ''
+          className={`seat-cards seat-cards--count-${player.holeCards.length} ${
+            isHero ? 'seat-cards--hero' : 'seat-cards--opponent'
+          } ${player.folded ? 'seat-cards--folded' : ''} ${
+            isHero && player.needsDiscard ? 'seat-cards--discard-mode' : ''
           }`}
         >
+          {isHero && player.needsDiscard && (
+            <div className="discard-prompt-pill">CLICK 1 CARD TO DISCARD</div>
+          )}
           {player.holeCards.map((card, idx) => {
             const isHighlighted = Boolean(card && isShowdown && winningCardIds.has(card.id));
             const isDimmed = Boolean(
               isShowdown && winningCardIds.size > 0 && card && !winningCardIds.has(card.id)
             );
+            const canClickDiscard = Boolean(isHero && player.needsDiscard && card && onDiscardCard);
             return (
               <div
                 key={`${handNumber}-${card ? card.id : `hidden-${idx}`}`}
-                className={`seat-card-wrapper seat-card-wrapper--${idx}`}
+                className={`seat-card-wrapper seat-card-wrapper--${idx} ${
+                  canClickDiscard ? 'is-discardable' : ''
+                }`}
+                onClick={canClickDiscard && card ? () => onDiscardCard?.(card.id) : undefined}
+                title={canClickDiscard ? 'Click to discard this card' : undefined}
               >
                 <PlayingCard
                   card={card}
-                  size={isHero ? 'md' : 'xs'}
+                  size={isHero ? (player.holeCards.length >= 4 ? 'sm' : 'md') : 'xs'}
                   highlighted={isHighlighted}
                   dimmed={isDimmed}
                   dealFrom={dealOrigin}
-                  dealDelayMs={visualSlot * 75 + idx * 180}
+                  dealDelayMs={visualSlot * 75 + idx * 140}
                 />
               </div>
             );
@@ -275,6 +289,8 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           <div className="status-pill status-pill--eliminated">
             ELIMINATED {player.eliminatedAtHand ? `• H#${player.eliminatedAtHand}` : ''}
           </div>
+        ) : player.needsDiscard ? (
+          <div className="status-pill status-pill--raise">DISCARDING...</div>
         ) : isWinner && winnerInfo ? (
           <div className="status-pill status-pill--winner">
             WIN +${winnerInfo.amountWon.toLocaleString()}

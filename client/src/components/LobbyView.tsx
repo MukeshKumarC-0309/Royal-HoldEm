@@ -19,7 +19,13 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { CreateRoomPayload, RoomSummary } from '@shared/types';
+import {
+  POKER_VARIANTS,
+  type Card,
+  type CreateRoomPayload,
+  type PokerVariant,
+  type RoomSummary,
+} from '@shared/types';
 import { socket } from '../socket';
 import { ChipStack } from './ChipStack';
 import {
@@ -44,6 +50,35 @@ interface LobbyViewProps {
 }
 
 const AVATARS = ['🎩', '♠️', '👑', '💎', '🦅', '🔥', '🍸', '🃏'];
+
+const VARIANT_ORDER: PokerVariant[] = [
+  'texas_holdem',
+  'omaha_plo',
+  'short_deck',
+  'pineapple',
+];
+
+const VARIANT_HERO_CARDS: Record<PokerVariant, Card[]> = {
+  texas_holdem: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 13, suit: 'hearts', id: 'Kh' },
+  ],
+  omaha_plo: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 13, suit: 'hearts', id: 'Kh' },
+    { rank: 12, suit: 'clubs', id: 'Qc' },
+    { rank: 11, suit: 'diamonds', id: 'Jd' },
+  ],
+  short_deck: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 6, suit: 'hearts', id: '6h' },
+  ],
+  pineapple: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 13, suit: 'hearts', id: 'Kh' },
+    { rank: 12, suit: 'spades', id: 'Qs' },
+  ],
+};
 
 const STAKE_PRESETS = [
   { label: 'Low Stakes', sb: 10, bb: 20, stack: 1000 },
@@ -78,11 +113,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [codeError, setCodeError] = useState<string | null>(null);
   const [validating, setValidating] = useState(false);
 
+  const [selectedVariant, setSelectedVariant] = useState<PokerVariant>('texas_holdem');
   const [roomName, setRoomName] = useState('Private Monte Carlo Table');
   const [presetIdx, setPresetIdx] = useState(1);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
   const [showHostModal, setShowHostModal] = useState(false);
   const [loungeModalTab, setLoungeModalTab] = useState<LoungeTab | null>(null);
+
+  const activeVariantInfo = POKER_VARIANTS[selectedVariant];
+  const heroCards = VARIANT_HERO_CARDS[selectedVariant];
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const fullCode = codeChars.join('').toUpperCase();
@@ -179,7 +218,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const handlePlayNow = () => {
     saveProfile();
-    onJoinRoom('ROYALE', resolvedName, avatar);
+    onJoinRoom(activeVariantInfo.houseCode, resolvedName, avatar);
   };
 
   const handleCreate = (e: React.FormEvent) => {
@@ -189,7 +228,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     onCreateRoom({
       playerName: resolvedName,
       avatar,
-      roomName: roomName.trim() || `${resolvedName}'s Private Table`,
+      roomName: roomName.trim() || `${resolvedName}'s ${activeVariantInfo.shortName}`,
+      variant: selectedVariant,
       smallBlind: preset.sb,
       bigBlind: preset.bb,
       startingChips: preset.stack,
@@ -289,25 +329,49 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
       {/* Iconic Poker Centerpiece */}
       <main className="home-hero-stage">
+        {/* 4 Poker Variant Selector Pills */}
+        <div className="variant-selector-bar" role="tablist" aria-label="Choose Poker Variant">
+          {VARIANT_ORDER.map((vid) => {
+            const v = POKER_VARIANTS[vid];
+            return (
+              <button
+                key={vid}
+                type="button"
+                role="tab"
+                aria-selected={selectedVariant === vid}
+                className={`variant-tab-pill ${selectedVariant === vid ? 'is-active' : ''}`}
+                onClick={() => setSelectedVariant(vid)}
+              >
+                <span className="variant-tab-name">{v.shortName}</span>
+                <span className="variant-tab-meta">
+                  {v.holeCards} Cards • {v.bettingLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="home-hero-visual">
           <ChipStack amount={1500} size="md" className="home-hero-chips home-hero-chips--left" />
-          <div className="home-hero-cards">
-            <div className="home-hero-card home-hero-card--left">
-              <PlayingCard card={{ rank: 14, suit: 'spades', id: 'As' }} size="lg" />
-            </div>
-            <div className="home-hero-card home-hero-card--right">
-              <PlayingCard card={{ rank: 13, suit: 'hearts', id: 'Kh' }} size="lg" />
-            </div>
+          <div className={`home-hero-cards home-hero-cards--count-${heroCards.length}`}>
+            {heroCards.map((card, idx) => (
+              <div
+                key={`${selectedVariant}-${card.id}`}
+                className={`home-hero-card home-hero-card--idx-${idx}`}
+              >
+                <PlayingCard card={card} size={heroCards.length >= 4 ? 'md' : 'lg'} />
+              </div>
+            ))}
           </div>
           <ChipStack amount={2500} size="md" className="home-hero-chips home-hero-chips--right" />
         </div>
 
         <div className="home-hero-copy">
-          <span className="home-eyebrow">NO-LIMIT • UP TO 6 REAL-TIME PLAYERS</span>
-          <h1 className="home-main-headline">TEXAS HOLD&apos;EM</h1>
-          <p className="home-sub-headline">
-            Sit at the live felt table, battle friends or smart AI, eliminate $0 stacks, and track every chip in the audited ledger.
-          </p>
+          <span className="home-eyebrow">
+            {activeVariantInfo.bettingLabel.toUpperCase()} • {activeVariantInfo.deckSize}-CARD DECK • UP TO 6 PLAYERS
+          </span>
+          <h1 className="home-main-headline">{activeVariantInfo.name.toUpperCase()}</h1>
+          <p className="home-sub-headline">{activeVariantInfo.keyRule}</p>
         </div>
 
         <div className="home-primary-actions">
@@ -318,7 +382,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             disabled={!connected}
           >
             <Play size={18} fill="currentColor" />
-            <span>PLAY NOW</span>
+            <span>PLAY {activeVariantInfo.shortName.toUpperCase()}</span>
           </button>
 
           <button
@@ -503,6 +567,28 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             </div>
 
             <form className="create-form" onSubmit={handleCreate}>
+              <div className="form-group">
+                <label>Poker Variant</label>
+                <div className="stakes-grid">
+                  {VARIANT_ORDER.map((vid) => {
+                    const v = POKER_VARIANTS[vid];
+                    return (
+                      <button
+                        key={vid}
+                        type="button"
+                        className={`stake-card ${selectedVariant === vid ? 'is-selected' : ''}`}
+                        onClick={() => setSelectedVariant(vid)}
+                      >
+                        <span className="stake-card-name">{v.name}</span>
+                        <span className="stake-card-stack">
+                          {v.holeCards} Cards • {v.bettingLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="form-group">
                 <label htmlFor="table-name-input">Private Table Name</label>
                 <input

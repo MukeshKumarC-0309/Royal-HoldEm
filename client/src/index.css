@@ -5143,3 +5143,138 @@ input {
 .utility-icon-group {
   height: 40px;
 }
+
+/* ==========================================================================
+   POKER VARIANTS SELECTOR, 3/4-CARD FANS & CRAZY PINEAPPLE DISCARD UI
+   ========================================================================== */
+
+.variant-selector-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(12, 15, 22, 0.8);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.variant-tab-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: all 0.16s ease;
+}
+
+.variant-tab-pill:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.variant-tab-pill.is-active {
+  background: rgba(242, 208, 121, 0.16);
+  border-color: rgba(242, 208, 121, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.variant-tab-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fbf4e4;
+}
+
+.variant-tab-pill.is-active .variant-tab-name {
+  color: var(--gold-bright);
+}
+
+.variant-tab-meta {
+  font-size: 10px;
+  color: rgba(235, 224, 200, 0.58);
+  margin-top: 1px;
+}
+
+.variant-topbar-pill {
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+/* Dynamic Hero Card Fans for 2, 3, and 4 Cards */
+.home-hero-cards--count-2 .home-hero-card--idx-0 { transform: rotate(-10deg) translateX(10px); }
+.home-hero-cards--count-2 .home-hero-card--idx-1 { transform: rotate(10deg) translateX(-10px) translateY(4px); }
+
+.home-hero-cards--count-3 .home-hero-card--idx-0 { transform: rotate(-14deg) translateX(18px) translateY(6px); }
+.home-hero-cards--count-3 .home-hero-card--idx-1 { transform: rotate(0deg) translateY(-4px); z-index: 2; }
+.home-hero-cards--count-3 .home-hero-card--idx-2 { transform: rotate(14deg) translateX(-18px) translateY(6px); }
+
+.home-hero-cards--count-4 .home-hero-card--idx-0 { transform: rotate(-16deg) translateX(26px) translateY(10px); }
+.home-hero-cards--count-4 .home-hero-card--idx-1 { transform: rotate(-5deg) translateX(8px) translateY(0); z-index: 2; }
+.home-hero-cards--count-4 .home-hero-card--idx-2 { transform: rotate(5deg) translateX(-8px) translateY(0); z-index: 3; }
+.home-hero-cards--count-4 .home-hero-card--idx-3 { transform: rotate(16deg) translateX(-26px) translateY(10px); z-index: 4; }
+
+.home-hero-card {
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.72));
+}
+
+/* In-Game 3-Card (Pineapple) & 4-Card (Omaha PLO) Seat Fans */
+.seat-cards--count-3 .seat-card-wrapper--0 { transform: rotate(-10deg) translateX(12px) translateY(4px); }
+.seat-cards--count-3 .seat-card-wrapper--1 { transform: rotate(0deg) translateY(-2px); z-index: 2; }
+.seat-cards--count-3 .seat-card-wrapper--2 { transform: rotate(10deg) translateX(-12px) translateY(4px); z-index: 3; }
+
+.seat-cards--count-4 .seat-card-wrapper--0 { transform: rotate(-12deg) translateX(22px) translateY(6px); }
+.seat-cards--count-4 .seat-card-wrapper--1 { transform: rotate(-4deg) translateX(7px) translateY(0); z-index: 2; }
+.seat-cards--count-4 .seat-card-wrapper--2 { transform: rotate(4deg) translateX(-7px) translateY(0); z-index: 3; }
+.seat-cards--count-4 .seat-card-wrapper--3 { transform: rotate(12deg) translateX(-22px) translateY(6px); z-index: 4; }
+
+.seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--0 { transform: rotate(-10deg) translateX(24px); }
+.seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--1 { transform: rotate(-3deg) translateX(8px); }
+.seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--2 { transform: rotate(3deg) translateX(-8px); }
+.seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--3 { transform: rotate(10deg) translateX(-24px); }
+
+/* Crazy Pineapple Interactive Discard Mode */
+.seat-cards--discard-mode {
+  position: relative;
+}
+
+.discard-prompt-pill {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #f2d079, #b58420);
+  color: #161108;
+  box-shadow: 0 4px 16px rgba(242, 208, 121, 0.55);
+  z-index: 30;
+  animation: bannerPop 0.25s ease both;
+}
+
+.seat-card-wrapper.is-discardable {
+  cursor: pointer;
+}
+
+.seat-card-wrapper.is-discardable:hover {
+  transform: translateY(-20px) scale(1.08) !important;
+  z-index: 25 !important;
+}
+
+.seat-card-wrapper.is-discardable:hover .playing-card__front {
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.7), 0 0 0 2.5px #ff6b81, 0 0 20px rgba(255, 107, 129, 0.65);
+}
+
+.action-console--discard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  border-color: rgba(242, 208, 121, 0.68);
+  box-shadow: 0 0 24px rgba(242, 208, 121, 0.22);
+}

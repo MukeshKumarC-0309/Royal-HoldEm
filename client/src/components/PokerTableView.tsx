@@ -13,12 +13,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type {
-  ChatMessage,
-  PlayerActionType,
-  ShowdownWinner,
-  TableEmoteEvent,
-  TableState,
+import {
+  POKER_VARIANTS,
+  type ChatMessage,
+  type PlayerActionType,
+  type ShowdownWinner,
+  type TableEmoteEvent,
+  type TableState,
 } from '@shared/types';
 import { ActionBar } from './ActionBar';
 import { BankrollHUD } from './BankrollHUD';
@@ -44,6 +45,7 @@ interface PokerTableViewProps {
   onAddBot: (seatIndex?: number) => void;
   onRemoveBot: (seatIndex: number) => void;
   onAction: (action: PlayerActionType, amount?: number) => void;
+  onDiscard: (cardId: string) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
@@ -64,6 +66,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onAddBot,
   onRemoveBot,
   onAction,
+  onDiscard,
   onStartHand,
   onResetTournament,
   onSendChat,
@@ -152,10 +155,14 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     };
   }, [state.phase, state.winners.length, winnerByPlayerId]);
 
+  const variantInfo =
+    POKER_VARIANTS[state.settings.variant] ?? POKER_VARIANTS.texas_holdem;
+
   const phaseLabel: Record<TableState['phase'], string> = {
     WAITING: 'WAITING',
     PREFLOP: 'PRE-FLOP',
     FLOP: 'THE FLOP',
+    DISCARD: 'DISCARD 1 CARD',
     TURN: 'THE TURN',
     RIVER: 'THE RIVER',
     SHOWDOWN: 'SHOWDOWN',
@@ -185,7 +192,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           <div className="table-meta">
             <h1 className="table-title">{state.settings.name}</h1>
             <div className="table-subtitle">
-              <span>No-Limit Hold&apos;em</span>
+              <span className="variant-topbar-pill">{variantInfo.name}</span>
+              <span className="dot">•</span>
+              <span>{variantInfo.bettingLabel}</span>
               <span className="dot">•</span>
               <span>
                 Blinds ${state.settings.smallBlind}/${state.settings.bigBlind}
@@ -351,8 +360,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                   <div className="felt-watermark">
                     <span className="watermark-brand">ROYAL CLUB</span>
                     <span className="watermark-sub">
-                      NO-LIMIT TEXAS HOLD&apos;EM • STAKES ${state.settings.smallBlind}/$
-                      {state.settings.bigBlind}
+                      {variantInfo.name.toUpperCase()} • {variantInfo.bettingLabel.toUpperCase()} • ${state.settings.smallBlind}/${state.settings.bigBlind}
                     </span>
                   </div>
 
@@ -476,6 +484,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onTakeSeat={onTakeSeat}
               onAddBot={onAddBot}
               onRemoveBot={onRemoveBot}
+              onDiscardCard={onDiscard}
             />
           ))}
         </div>

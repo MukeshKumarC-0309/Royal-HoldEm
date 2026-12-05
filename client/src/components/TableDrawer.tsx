@@ -29,6 +29,7 @@ const QUICK_EMOTES = [
 
 const TX_LABELS: Record<TransactionRecord['type'], string> = {
   BUY_IN: 'BUY-IN',
+  ANTE: 'ANTE',
   SMALL_BLIND: 'SB',
   BIG_BLIND: 'BB',
   CALL: 'CALL',

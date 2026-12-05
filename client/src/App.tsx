@@ -184,6 +184,19 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleDiscard = useCallback(
+    (cardId: string) => {
+      socket.emit(
+        'player:discard',
+        { cardId },
+        (res: { ok: boolean; error?: string }) => {
+          if (!res.ok && res.error) showToast(res.error);
+        }
+      );
+    },
+    [showToast]
+  );
+
   const handleStartHand = () => {
     socket.emit('game:start', (res: { ok: boolean; error?: string }) => {
       if (!res.ok && res.error) showToast(res.error);
@@ -226,6 +239,7 @@ export const App: React.FC = () => {
           onAddBot={handleAddBot}
           onRemoveBot={handleRemoveBot}
           onAction={handleAction}
+          onDiscard={handleDiscard}
           onStartHand={handleStartHand}
           onResetTournament={handleResetTournament}
           onSendChat={handleSendChat}

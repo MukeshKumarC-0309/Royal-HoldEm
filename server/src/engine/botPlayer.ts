@@ -1,5 +1,5 @@
-import type { Card, PlayerActionType } from '../../../shared/types.js';
-import { evaluateHand } from './handEvaluator.js';
+import type { Card, PlayerActionType, PokerVariant } from '../../../shared/types.js';
+import { compareScores, evaluateHandForVariant } from './handEvaluator.js';
 import type { InternalPlayer, PokerTable } from './pokerTable.js';
 
 export interface BotPersona {
@@ -18,25 +18,45 @@ export const BOT_PERSONAS: BotPersona[] = [
   { name: 'Claire B.', avatar: '👑', aggression: 0.48, tightness: 0.58 },
 ];
 
-function scorePreflop(cards: Card[]): number {
+function scorePreflop(cards: Card[], variant: PokerVariant): number {
   if (cards.length < 2) return 0.3;
-  const [a, b] = [...cards].sort((x, y) => y.rank - x.rank);
-  const suited = a.suit === b.suit;
-  const pair = a.rank === b.rank;
-  const gap = a.rank - b.rank;
+  const sorted = [...cards].sort((x, y) => y.rank - x.rank);
 
-  let score = (a.rank / 14) * 0.45 + (b.rank / 14) * 0.25;
-  if (pair) score += 0.28 + (a.rank / 14) * 0.12;
-  if (suited) score += 0.08;
-  if (gap === 1) score += 0.06;
-  else if (gap === 2) score += 0.03;
-  else if (gap >= 5) score -= 0.08;
+  // For 3- or 4-card hands (Pineapple / Omaha), score the best 2-card subset + bonus for connectedness/double-suited
+  let bestPairScore = 0;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    for (let j = i + 1; j < sorted.length; j++) {
+      const a = sorted[i];
+      const b = sorted[j];
+      const suited = a.suit === b.suit;
+      const pair = a.rank === b.rank;
+      const gap = a.rank - b.rank;
 
-  return Math.max(0.05, Math.min(0.99, score));
+      let s = (a.rank / 14) * 0.45 + (b.rank / 14) * 0.25;
+      if (pair) s += 0.28 + (a.rank / 14) * 0.12;
+      if (suited) s += 0.08;
+      if (gap === 1) s += 0.06;
+      else if (gap === 2) s += 0.03;
+      else if (gap >= 5) s -= 0.07;
+
+      if (s > bestPairScore) bestPairScore = s;
+    }
+  }
+
+  if (variant === 'short_deck') {
+    // High cards and connected broadways are stronger in 6+
+    bestPairScore += 0.05;
+  }
+
+  return Math.max(0.05, Math.min(0.99, bestPairScore));
 }
 
-function scorePostflop(holeCards: Card[], communityCards: Card[]): number {
-  const hand = evaluateHand([...holeCards, ...communityCards]);
+function scorePostflop(
+  holeCards: Card[],
+  communityCards: Card[],
+  variant: PokerVariant
+): number {
+  const hand = evaluateHandForVariant(holeCards, communityCards, variant);
   if (!hand) return 0.2;
 
   const baseByCategory = [0.22, 0.50, 0.74, 0.82, 0.87, 0.91, 0.96, 0.98, 0.99, 1.0];
@@ -52,16 +72,42 @@ function scorePostflop(holeCards: Card[], communityCards: Card[]): number {
   return Math.max(0.05, Math.min(0.99, strength));
 }
 
+/**
+ * Crazy Pineapple AI: picks which of the 3 hole cards to discard after the Flop
+ * so the remaining 2 hole cards form the strongest hand with the Flop.
+ */
+export function chooseBotDiscardCard(holeCards: Card[], communityCards: Card[]): string {
+  if (holeCards.length <= 2) return holeCards[0]?.id ?? '';
+
+  let bestDiscardId = holeCards[0].id;
+  let bestRemainingScore: number[] | null = null;
+
+  for (let dropIdx = 0; dropIdx < holeCards.length; dropIdx++) {
+    const remaining = holeCards.filter((_, idx) => idx !== dropIdx);
+    const evaluated = evaluateHandForVariant(remaining, communityCards, 'pineapple');
+    if (evaluated) {
+      if (!bestRemainingScore || compareScores(evaluated.score, bestRemainingScore) > 0) {
+        bestRemainingScore = evaluated.score;
+        bestDiscardId = holeCards[dropIdx].id;
+      }
+    }
+  }
+
+  return bestDiscardId;
+}
+
 export function decideBotAction(
   table: PokerTable,
   bot: InternalPlayer
 ): { action: PlayerActionType; amount?: number } {
+  const variant = table.settings.variant;
   const toCall = Math.max(0, table.currentBet - bot.currentBet);
   const totalPot = Math.max(
     table.settings.bigBlind * 2,
     table.pots.reduce((sum, p) => sum + p.amount, 0)
   );
-  const maxTotalBet = bot.currentBet + bot.chips;
+  const maxTotalBet = table.getMaxTotalBetForPlayer(bot);
+  const stackMax = bot.currentBet + bot.chips;
   const minRaiseTarget =
     table.currentBet === 0
       ? Math.min(table.settings.bigBlind, maxTotalBet)
@@ -69,10 +115,9 @@ export function decideBotAction(
 
   const canRaise = maxTotalBet > table.currentBet && bot.chips > toCall;
 
-  // Helper to produce a guaranteed-valid bet/raise/all-in
   const makeBetOrRaise = (desiredTotal: number): { action: PlayerActionType; amount?: number } => {
     const target = Math.max(minRaiseTarget, Math.min(maxTotalBet, Math.floor(desiredTotal)));
-    if (target >= maxTotalBet) {
+    if (target >= stackMax && variant !== 'omaha_plo') {
       return { action: 'all-in' };
     }
     if (target <= bot.currentBet) {
@@ -86,8 +131,8 @@ export function decideBotAction(
 
   const strength =
     table.communityCards.length === 0
-      ? scorePreflop(bot.holeCards)
-      : scorePostflop(bot.holeCards, table.communityCards);
+      ? scorePreflop(bot.holeCards, variant)
+      : scorePostflop(bot.holeCards, table.communityCards, variant);
 
   const noise = (Math.random() - 0.5) * 0.18;
   const effectiveStrength = Math.max(0, Math.min(1, strength + noise));
@@ -100,7 +145,6 @@ export function decideBotAction(
         table.currentBet + totalPot * (0.45 + Math.random() * 0.4)
       );
     }
-    // Occasional semi-bluff / stab at pot
     if (canRaise && Math.random() < 0.14) {
       return makeBetOrRaise(table.currentBet + totalPot * 0.5);
     }
@@ -116,16 +160,14 @@ export function decideBotAction(
 
   // Short-stack shove with decent hand
   if (bot.chips <= table.settings.bigBlind * 5 && effectiveStrength > 0.55) {
-    return { action: 'all-in' };
+    return variant === 'omaha_plo' ? makeBetOrRaise(maxTotalBet) : { action: 'all-in' };
   }
 
-  // Call if hand strength justifies pot odds (or small blind completion)
   const callThreshold = Math.max(0.26, potOdds * 1.12);
   if (effectiveStrength >= callThreshold || toCall <= table.settings.bigBlind * 0.5) {
     return { action: 'call' };
   }
 
-  // Occasional bluff raise
   if (canRaise && Math.random() < 0.06 && toCall < totalPot * 0.5) {
     return makeBetOrRaise(minRaiseTarget);
   }

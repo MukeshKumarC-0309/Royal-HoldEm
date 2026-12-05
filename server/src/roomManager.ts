@@ -5,7 +5,11 @@ import type {
   RoomSettings,
   RoomSummary,
 } from '../../shared/types.js';
-import { BOT_PERSONAS, decideBotAction } from './engine/botPlayer.js';
+import {
+  BOT_PERSONAS,
+  chooseBotDiscardCard,
+  decideBotAction,
+} from './engine/botPlayer.js';
 import { PokerTable } from './engine/pokerTable.js';
 
 interface RoomEntry {
@@ -27,6 +31,8 @@ function generateRoomCode(): string {
   return code;
 }
 
+const HOUSE_ROOM_CODES = new Set(['ROYALE', 'OMAHA4', 'DECK6P', 'PINE3C']);
+
 export class RoomManager {
   private rooms = new Map<string, RoomEntry>();
   private socketToRoom = new Map<string, { roomId: string; playerId: string }>();
@@ -34,15 +40,55 @@ export class RoomManager {
 
   constructor(io: Server) {
     this.io = io;
-    // Seed one welcoming public high-roller lounge table by default
-    this.createRoom({
-      name: 'The Monte Carlo Lounge',
-      smallBlind: 25,
-      bigBlind: 50,
-      startingChips: 2500,
-      turnTimeoutSec: 25,
-      maxPlayers: 6,
-    }, 'ROYALE');
+    // Seed 4 house VIP salons — one for each poker variant
+    this.createRoom(
+      {
+        name: "Monte Carlo Hold'em",
+        variant: 'texas_holdem',
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 2500,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'ROYALE'
+    );
+    this.createRoom(
+      {
+        name: 'Bellagio Pot-Limit Omaha',
+        variant: 'omaha_plo',
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 2500,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'OMAHA4'
+    );
+    this.createRoom(
+      {
+        name: 'Macau Short Deck 6+',
+        variant: 'short_deck',
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 2500,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'DECK6P'
+    );
+    this.createRoom(
+      {
+        name: 'Vegas Crazy Pineapple',
+        variant: 'pineapple',
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 2500,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'PINE3C'
+    );
   }
 
   public listRooms(): RoomSummary[] {
@@ -51,6 +97,7 @@ export class RoomManager {
       list.push({
         roomId,
         name: entry.table.settings.name,
+        variant: entry.table.settings.variant,
         playerCount: entry.table.getSeatedPlayers().length,
         maxPlayers: entry.table.settings.maxPlayers,
         smallBlind: entry.table.settings.smallBlind,
@@ -151,9 +198,9 @@ export class RoomManager {
       const socket = this.io.sockets.sockets.get(socketId);
       socket?.leave(membership.roomId);
 
-      // Clean up empty non-default rooms if no humans & no bots remain
+      // Clean up empty non-house rooms if no humans & no bots remain
       if (
-        membership.roomId !== 'ROYALE' &&
+        !HOUSE_ROOM_CODES.has(membership.roomId) &&
         entry.spectators.size === 0 &&
         entry.table.getSeatedPlayers().filter((p) => !p.isBot).length === 0
       ) {
@@ -264,6 +311,18 @@ export class RoomManager {
     return entry.table.handleAction(membership.playerId, action, amount);
   }
 
+  public handlePlayerDiscard(
+    socketId: string,
+    cardId: string
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.handleDiscard(membership.playerId, cardId);
+  }
+
   public validateRoomCode(roomId: string): {
     ok: boolean;
     room?: RoomSummary;
@@ -282,6 +341,7 @@ export class RoomManager {
       room: {
         roomId: normalized,
         name: entry.table.settings.name,
+        variant: entry.table.settings.variant,
         playerCount: entry.table.getSeatedPlayers().length,
         maxPlayers: entry.table.settings.maxPlayers,
         smallBlind: entry.table.settings.smallBlind,
@@ -374,6 +434,25 @@ export class RoomManager {
     if (entry.botTimer) {
       clearTimeout(entry.botTimer);
       entry.botTimer = null;
+    }
+
+    // Crazy Pineapple: auto-discard for any bot awaiting post-flop discard
+    if (entry.table.phase === 'DISCARD') {
+      const botNeedingDiscard = entry.table
+        .getSeatedPlayers()
+        .find((p) => p.isBot && p.needsDiscard && !p.folded && !p.eliminated);
+      if (botNeedingDiscard) {
+        entry.botTimer = setTimeout(() => {
+          entry.botTimer = null;
+          if (entry.table.phase !== 'DISCARD' || !botNeedingDiscard.needsDiscard) return;
+          const cardId = chooseBotDiscardCard(
+            botNeedingDiscard.holeCards,
+            entry.table.communityCards
+          );
+          entry.table.handleDiscard(botNeedingDiscard.id, cardId);
+        }, 700 + Math.floor(Math.random() * 650));
+      }
+      return;
     }
 
     const activeIdx = entry.table.activeSeatIndex;
