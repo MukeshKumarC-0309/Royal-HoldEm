@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Cpu, Lock, Radio, Spade } from 'lucide-react';
 import { SuitIcon } from './PlayingCard';
@@ -11,50 +11,83 @@ interface LoadingScreenProps {
 
 const LOADING_STEPS = [
   'Seeding cryptographic 52-card shuffle',
-  'Rendering spatial baize & glass shaders',
-  'Verifying zero-trust ledger & elimination rules',
+  'Rendering 3D spatial arena & glass shaders',
+  'Loading 8 poker modes & custom rule engine',
   'Opening 6-max real-time dealer uplink',
 ];
 
 const ROYAL_FLUSH = [
-  { rank: '10', suit: 'spades' as const, x: -84, y: 14, rot: -16, flipAt: 16 },
-  { rank: 'J', suit: 'spades' as const, x: -42, y: 5, rot: -8, flipAt: 32 },
-  { rank: 'Q', suit: 'spades' as const, x: 0, y: 0, rot: 0, flipAt: 48 },
+  { rank: '10', suit: 'spades' as const, x: -84, y: 14, rot: -16, flipAt: 14 },
+  { rank: 'J', suit: 'spades' as const, x: -42, y: 5, rot: -8, flipAt: 30 },
+  { rank: 'Q', suit: 'spades' as const, x: 0, y: 0, rot: 0, flipAt: 46 },
   { rank: 'K', suit: 'spades' as const, x: 42, y: 5, rot: 8, flipAt: 64 },
-  { rank: 'A', suit: 'spades' as const, x: 84, y: 14, rot: 16, flipAt: 80 },
+  { rank: 'A', suit: 'spades' as const, x: 84, y: 14, rot: 16, flipAt: 82 },
 ];
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   message,
   onComplete,
-  durationMs = 2300,
+  durationMs = 2100,
 }) => {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
 
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const glowTipRef = useRef<HTMLDivElement | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
   useEffect(() => {
     const start = performance.now();
     let frameId = 0;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    let doneTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastInt = -1;
 
     const tick = (now: number) => {
       const elapsed = now - start;
-      const ratio = Math.min(1, elapsed / durationMs);
-      const eased = 1 - Math.pow(1 - ratio, 2.1);
-      setProgress(Math.round(eased * 100));
+      const raw = Math.min(1, elapsed / durationMs);
+      const eased = easeInOutCubic(raw);
 
-      if (ratio < 1) {
+      // Update bar fill at full native display refresh rate (GPU transform, zero transition lag)
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${eased})`;
+      }
+      if (glowTipRef.current) {
+        glowTipRef.current.style.left = `${eased * 100}%`;
+      }
+
+      const pct = Math.min(100, Math.round(eased * 100));
+      if (pct !== lastInt) {
+        lastInt = pct;
+        setProgress(pct);
+      }
+
+      if (raw < 1) {
         frameId = requestAnimationFrame(tick);
       } else {
-        setFading(true);
-        setTimeout(() => {
-          onComplete?.();
-        }, 450);
+        setProgress(100);
+        if (barRef.current) barRef.current.style.transform = 'scaleX(1)';
+        holdTimer = setTimeout(() => {
+          setFading(true);
+          doneTimer = setTimeout(() => {
+            onCompleteRef.current?.();
+          }, 420);
+        }, 160);
       }
     };
 
     frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [durationMs, onComplete]);
+    return () => {
+      cancelAnimationFrame(frameId);
+      if (holdTimer) clearTimeout(holdTimer);
+      if (doneTimer) clearTimeout(doneTimer);
+    };
+  }, [durationMs]);
 
   const stepIndex = Math.min(
     LOADING_STEPS.length - 1,
@@ -66,10 +99,10 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       initial={{ opacity: 1, scale: 1 }}
       animate={{
         opacity: fading ? 0 : 1,
-        scale: fading ? 1.04 : 1,
+        scale: fading ? 1.035 : 1,
         filter: fading ? 'blur(8px)' : 'blur(0px)',
       }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#03050a] overflow-hidden ${
         fading ? 'pointer-events-none' : ''
       }`}
@@ -83,15 +116,18 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         }}
       />
 
-      {/* Precision Micro-Dot Grid */}
+      {/* 3D Perspective Cyber Horizon Floor */}
       <div
-        className="absolute inset-0 opacity-25 pointer-events-none"
+        className="absolute inset-x-[-20%] bottom-[-8%] h-[48vh] opacity-40 pointer-events-none"
         style={{
-          backgroundImage: 'radial-gradient(rgba(148,163,184,0.45) 1px, transparent 1px)',
-          backgroundSize: '26px 26px',
-          maskImage: 'radial-gradient(ellipse 65% 60% at 50% 45%, black 20%, transparent 80%)',
+          transform: 'perspective(820px) rotateX(68deg)',
+          transformOrigin: '50% 100%',
+          backgroundImage:
+            'linear-gradient(to right, rgba(34,211,238,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.2) 1px, transparent 1px)',
+          backgroundSize: '84px 64px',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.95) 55%, black 100%)',
           WebkitMaskImage:
-            'radial-gradient(ellipse 65% 60% at 50% 45%, black 20%, transparent 80%)',
+            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.95) 55%, black 100%)',
         }}
       />
 
@@ -125,7 +161,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
                   type: 'spring',
                   stiffness: 240,
                   damping: 20,
-                  delay: idx * 0.07,
+                  delay: idx * 0.06,
                 }}
                 className="absolute w-[74px] h-[106px]"
                 style={{ transformStyle: 'preserve-3d' }}
@@ -206,24 +242,32 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           </p>
         </div>
 
-        {/* Telemetry Progress Bar & Status Badges */}
+        {/* Smooth 60fps Hardware Telemetry Progress Bar */}
         <div className="w-full flex flex-col gap-3">
-          <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden border border-white/[0.09]">
+          <div className="relative w-full h-2 rounded-full bg-white/[0.07] overflow-hidden border border-white/[0.09]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 shadow-[0_0_18px_rgba(34,211,238,0.85)] transition-[width] duration-75"
-              style={{ width: `${progress}%` }}
+              ref={barRef}
+              className="h-full w-full origin-left rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 shadow-[0_0_18px_rgba(34,211,238,0.85)] will-change-transform"
+              style={{ transform: 'scaleX(0)' }}
+            />
+            <div
+              ref={glowTipRef}
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white blur-[2px] opacity-90 pointer-events-none"
+              style={{ left: '0%' }}
             />
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="truncate">{message || LOADING_STEPS[stepIndex]}</span>
-            <span className="font-mono font-bold text-cyan-300">{progress}%</span>
+            <span className="font-mono font-bold text-cyan-300 tabular-nums w-10 text-right">
+              {progress}%
+            </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             {[
-              { icon: <Lock size={11} />, label: 'RNG SHUFFLE', active: progress >= 20 },
-              { icon: <Cpu size={11} />, label: '4 VARIANTS', active: progress >= 55 },
+              { icon: <Lock size={11} />, label: 'RNG SHUFFLE', active: progress >= 18 },
+              { icon: <Cpu size={11} />, label: '8 VARIANTS', active: progress >= 52 },
               { icon: <Radio size={11} />, label: 'LIVE UPLINK', active: progress >= 85 },
             ].map((pill) => (
               <div
