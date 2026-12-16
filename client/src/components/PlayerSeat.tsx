@@ -60,6 +60,11 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   onDiscardCard,
 }) => {
   const [remainingRatio, setRemainingRatio] = useState(1);
+  const [hudOpen, setHudOpen] = useState(false);
+
+  const hud = player?.hudStats;
+  const vpipPct = hud && hud.handsPlayed > 0 ? Math.round((hud.vpipCount / hud.handsPlayed) * 100) : 0;
+  const pfrPct = hud && hud.handsPlayed > 0 ? Math.round((hud.pfrCount / hud.handsPlayed) * 100) : 0;
 
   useEffect(() => {
     if (!isActive || !turnDeadline) {
@@ -225,8 +230,37 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         </div>
       )}
 
-      {/* Main Player Pod */}
-      <div className="player-pod">
+      {/* Main Player Pod (Click for Live Smart HUD Stats) */}
+      <div
+        className="player-pod cursor-pointer"
+        onClick={() => setHudOpen((v) => !v)}
+        title="Click to inspect live Smart HUD stats"
+      >
+        {hudOpen && hud && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute -top-16 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-lg bg-[#050812]/95 border border-cyan-400/50 shadow-[0_12px_30px_rgba(0,0,0,0.85)] backdrop-blur-xl flex items-center gap-3 whitespace-nowrap text-[10px] font-mono"
+          >
+            <div>
+              <span className="text-slate-400">HDS </span>
+              <strong className="text-white">{hud.handsPlayed}</strong>
+            </div>
+            <div>
+              <span className="text-slate-400">VPIP </span>
+              <strong className="text-cyan-300">{vpipPct}%</strong>
+            </div>
+            <div>
+              <span className="text-slate-400">PFR </span>
+              <strong className="text-amber-300">{pfrPct}%</strong>
+            </div>
+            {hud.knockouts > 0 && (
+              <div>
+                <span className="text-slate-400">KO </span>
+                <strong className="text-emerald-300">{hud.knockouts}</strong>
+              </div>
+            )}
+          </div>
+        )}
         {player.isBot && canManageBots && (
           <button
             className="bot-remove-btn"

@@ -5,6 +5,7 @@ import {
   Award,
   CheckCircle2,
   Crown,
+  Dices,
   Flame,
   GraduationCap,
   Home,
@@ -16,6 +17,7 @@ import {
   Play,
   PlusCircle,
   Settings,
+  Sliders,
   Spade,
   Trophy,
   Volume2,
@@ -38,18 +40,38 @@ import {
 } from '../types/careerStats';
 import type { UserPreferences } from '../types/preferences';
 import { soundEngine } from '../utils/soundEngine';
+import { ArcadeTab } from './ArcadeTab';
 import { CareerProfileTab } from './CareerProfileTab';
 import { ChipStack } from './ChipStack';
+import { CustomModeStudio } from './CustomModeStudio';
 import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
 import { CustomizeVaultTab } from './CustomizeVaultTab';
+import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
 import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
 import { PlayingCard } from './PlayingCard';
 import { SpatialBackdrop } from './SpatialBackdrop';
 
-type HomeNavTab = 'home' | 'tables' | 'compete' | 'academy' | 'career' | 'vault';
-const TAB_ORDER: HomeNavTab[] = ['home', 'tables', 'compete', 'academy', 'career', 'vault'];
+type HomeNavTab =
+  | 'home'
+  | 'tables'
+  | 'arcade'
+  | 'custom'
+  | 'compete'
+  | 'academy'
+  | 'career'
+  | 'vault';
+const TAB_ORDER: HomeNavTab[] = [
+  'home',
+  'tables',
+  'arcade',
+  'custom',
+  'compete',
+  'academy',
+  'career',
+  'vault',
+];
 
 interface LobbyViewProps {
   connected: boolean;
@@ -60,6 +82,8 @@ interface LobbyViewProps {
   onResetPrefs: () => void;
   onResetStats: () => void;
   onClaimMission: (missionId: string, rewardXp: number) => void;
+  onArcadeDelta: (delta: number, xpGain: number) => void;
+  onArcadeTopUp: () => void;
   onRefreshRooms: () => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
@@ -72,6 +96,10 @@ const VARIANT_ORDER: PokerVariant[] = [
   'omaha_plo',
   'short_deck',
   'pineapple',
+  'big_o',
+  'allin_or_fold',
+  'bomb_pot',
+  'royal_holdem',
 ];
 
 const VARIANT_HERO_CARDS: Record<PokerVariant, Card[]> = {
@@ -93,6 +121,25 @@ const VARIANT_HERO_CARDS: Record<PokerVariant, Card[]> = {
     { rank: 14, suit: 'spades', id: 'As' },
     { rank: 13, suit: 'hearts', id: 'Kh' },
     { rank: 12, suit: 'spades', id: 'Qs' },
+  ],
+  big_o: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 14, suit: 'hearts', id: 'Ah' },
+    { rank: 13, suit: 'clubs', id: 'Kc' },
+    { rank: 12, suit: 'diamonds', id: 'Qd' },
+    { rank: 11, suit: 'spades', id: 'Js' },
+  ],
+  allin_or_fold: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 14, suit: 'diamonds', id: 'Ad' },
+  ],
+  bomb_pot: [
+    { rank: 13, suit: 'spades', id: 'Ks' },
+    { rank: 12, suit: 'hearts', id: 'Qh' },
+  ],
+  royal_holdem: [
+    { rank: 14, suit: 'spades', id: 'As' },
+    { rank: 10, suit: 'spades', id: '10s' },
   ],
 };
 
@@ -140,6 +187,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onResetPrefs,
   onResetStats,
   onClaimMission,
+  onArcadeDelta,
+  onArcadeTopUp,
   onRefreshRooms,
   onToggleMute,
   onOpenSettings,
@@ -323,10 +372,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   }[] = [
     { id: 'home', idx: '01', label: 'Arena', icon: <Home size={13} /> },
     { id: 'tables', idx: '02', label: 'Tables', icon: <Flame size={13} />, badge: rooms.length },
-    { id: 'compete', idx: '03', label: 'Compete', icon: <Trophy size={13} />, badge: claimableMissions || undefined },
-    { id: 'academy', idx: '04', label: 'Academy', icon: <GraduationCap size={13} /> },
-    { id: 'career', idx: '05', label: 'Career', icon: <Award size={13} /> },
-    { id: 'vault', idx: '06', label: 'Vault', icon: <Palette size={13} /> },
+    { id: 'arcade', idx: '03', label: 'Arcade', icon: <Dices size={13} /> },
+    { id: 'custom', idx: '04', label: 'Custom', icon: <Sliders size={13} /> },
+    { id: 'compete', idx: '05', label: 'Compete', icon: <Trophy size={13} />, badge: claimableMissions || undefined },
+    { id: 'academy', idx: '06', label: 'Academy', icon: <GraduationCap size={13} /> },
+    { id: 'career', idx: '07', label: 'Career', icon: <Award size={13} /> },
+    { id: 'vault', idx: '08', label: 'Vault', icon: <Palette size={13} /> },
   ];
 
   return (
@@ -335,18 +386,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       style={{ perspective: '1400px' }}
     >
       <SpatialBackdrop accent={prefs.feltTheme} />
-
-      {activeNav === 'home' && (
-        <div
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[min(1180px,90vw)] h-[min(520px,60vh)] rounded-full pointer-events-none z-[1] border border-white/[0.06]"
-          style={{
-            background:
-              'radial-gradient(ellipse at 50% 45%, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 55%, transparent 80%)',
-            boxShadow:
-              '0 0 120px rgba(34,211,238,0.09), inset 0 1px 0 rgba(255,255,255,0.08)',
-          }}
-        />
-      )}
 
       {/* Precision Balanced 3-Zone Header with Championship Dock Rail */}
       <header className="relative z-30 h-[68px] px-5 lg:px-8 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/[0.08] bg-black/40 backdrop-blur-2xl">
@@ -373,7 +412,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </button>
 
         {/* Center: Architectural Laser Navigation Rail */}
-        <nav className="hidden md:flex cyber-nav-rail justify-self-center" aria-label="Primary Navigation">
+        <nav className="hidden md:flex cyber-nav-rail justify-self-center max-w-full overflow-x-auto" aria-label="Primary Navigation">
           {navItems.map((item) => {
             const isActive = activeNav === item.id;
             return (
@@ -508,10 +547,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 flex flex-col justify-between min-h-0"
           >
-            <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
-              {/* Holographic Chamfered Variant Selector Cards */}
+            <main className="flex-1 flex flex-col items-center justify-center gap-3.5 px-6 text-center min-h-0">
+              {/* Holographic Chamfered 8-Mode Variant Deck */}
               <div
-                className="cyber-variant-deck"
+                className="cyber-variant-deck cyber-variant-deck--wide"
                 role="tablist"
                 aria-label="Choose Poker Variant"
               >
@@ -609,32 +648,36 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </motion.div>
               </AnimatePresence>
 
-              {/* Extraordinary Chamfered Conic-Beam CTAs */}
+              {/* Extraordinary Magnetic Chamfered Conic-Beam CTAs */}
               <div className="flex items-center justify-center gap-4 flex-wrap">
-                <div className="cyber-btn-wrap">
+                <MagneticButton>
+                  <div className="cyber-btn-wrap">
+                    <button
+                      type="button"
+                      onClick={handlePlayNow}
+                      disabled={!connected}
+                      className="cyber-btn-primary"
+                    >
+                      <Play size={15} fill="currentColor" />
+                      <span>Launch {activeVariantInfo.shortName}</span>
+                    </button>
+                  </div>
+                </MagneticButton>
+
+                <MagneticButton strength={0.18}>
                   <button
                     type="button"
-                    onClick={handlePlayNow}
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setShowHostModal(true);
+                    }}
                     disabled={!connected}
-                    className="cyber-btn-primary"
+                    className="cyber-btn-ghost"
                   >
-                    <Play size={15} fill="currentColor" />
-                    <span>Launch {activeVariantInfo.shortName}</span>
+                    <PlusCircle size={15} className="text-cyan-300" />
+                    <span>Host / Custom Table</span>
                   </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.play('click');
-                    setShowHostModal(true);
-                  }}
-                  disabled={!connected}
-                  className="cyber-btn-ghost"
-                >
-                  <PlusCircle size={15} className="text-cyan-300" />
-                  <span>Host Private Table</span>
-                </button>
+                </MagneticButton>
               </div>
 
               {/* Sleek Chamfered Access Code Console */}
@@ -705,54 +748,53 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </main>
 
-            {/* Bottom Chamfered Bento Dock */}
-            <footer className="w-[min(1280px,96vw)] mx-auto pb-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Bottom Interactive Spotlight Bento Dock */}
+            <footer className="w-[min(1280px,96vw)] mx-auto pb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 {
                   id: 'tables' as const,
                   icon: <Flame size={17} className="text-cyan-300" />,
                   title: `Live Tables (${rooms.length})`,
-                  desc: 'Active salons & 6-max occupancy',
+                  desc: 'All 8 variants · 6-max occupancy',
+                },
+                {
+                  id: 'arcade' as const,
+                  icon: <Dices size={17} className="text-emerald-300" />,
+                  title: 'Poker Arcade',
+                  desc: `Video Poker, Blackjack & Spin ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
+                },
+                {
+                  id: 'custom' as const,
+                  icon: <Sliders size={17} className="text-indigo-300" />,
+                  title: 'Custom Mode Studio',
+                  desc: 'Bomb Pots, Bounties, 20-Card & Turbo',
                 },
                 {
                   id: 'compete' as const,
                   icon: <Trophy size={17} className="text-amber-300" />,
-                  title: claimableMissions > 0 ? `Compete (${claimableMissions} Ready)` : 'Season & Missions',
-                  desc: 'Daily XP quests & global standings',
-                },
-                {
-                  id: 'academy' as const,
-                  icon: <GraduationCap size={17} className="text-indigo-300" />,
-                  title: 'Poker Academy',
-                  desc: '13×13 range matrix, warm-up & odds',
-                },
-                {
-                  id: 'vault' as const,
-                  icon: <Palette size={17} className="text-emerald-300" />,
-                  title: 'Customization Vault',
-                  desc: `${vipRank.title} · Felt, rails & 4-color`,
+                  title: claimableMissions > 0 ? `Compete (${claimableMissions} Ready)` : `${vipRank.title}`,
+                  desc: 'Season leaderboard & XP missions',
                 },
               ].map((card) => (
-                <motion.button
+                <SpotlightBentoCard
                   key={card.id}
-                  whileHover={{ y: -3 }}
-                  whileTap={{ scale: 0.99 }}
-                  type="button"
                   onClick={() => switchNav(card.id)}
-                  className="cyber-dock-card group flex items-center gap-3.5 p-3.5 text-left cursor-pointer"
+                  className="cyber-dock-card cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 group-hover:border-cyan-400/45 transition">
-                    {card.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-white truncate">
-                      {card.title}
+                  <div className="flex items-center gap-3.5 p-3.5 text-left">
+                    <div className="w-10 h-10 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 group-hover:border-cyan-400/45 transition">
+                      {card.icon}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {card.desc}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">
+                        {card.title}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        {card.desc}
+                      </div>
                     </div>
                   </div>
-                </motion.button>
+                </SpotlightBentoCard>
               ))}
             </footer>
           </motion.div>
@@ -776,6 +818,51 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               onRefresh={onRefreshRooms}
               onJoinRoom={handleJoinDirect}
               onOpenHostModal={() => setShowHostModal(true)}
+            />
+          </motion.main>
+        )}
+
+        {activeNav === 'arcade' && (
+          <motion.main
+            key="arcade-tab"
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <ArcadeTab
+              bankroll={careerStats.arcadeBankroll ?? 10000}
+              connected={connected}
+              onBalanceDelta={onArcadeDelta}
+              onTopUp={onArcadeTopUp}
+            />
+          </motion.main>
+        )}
+
+        {activeNav === 'custom' && (
+          <motion.main
+            key="custom-tab"
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <CustomModeStudio
+              connected={connected}
+              playerName={resolvedName}
+              avatar={avatar}
+              onCreateRoom={(payload) => {
+                saveProfile();
+                onCreateRoom(payload);
+              }}
             />
           </motion.main>
         )}

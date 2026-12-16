@@ -19,6 +19,8 @@ export interface CareerStats {
   tablesWon: number;
   bonusXp: number;
   claimedMissions: string[];
+  arcadeBankroll: number;
+  arcadeHandsPlayed: number;
   variantsPlayed: PokerVariant[];
   recentHands: HandHistoryItem[];
 }
@@ -32,6 +34,8 @@ export const DEFAULT_CAREER_STATS: CareerStats = {
   tablesWon: 0,
   bonusXp: 0,
   claimedMissions: [],
+  arcadeBankroll: 10000,
+  arcadeHandsPlayed: 0,
   variantsPlayed: [],
   recentHands: [],
 };
@@ -204,6 +208,14 @@ export function evaluateDailyMissions(stats: CareerStats): DailyMissionDef[] {
       rewardXp: 300,
       current: Math.min(2, stats.variantsPlayed.length),
       target: 2,
+    },
+    {
+      id: 'mission_arcade_5',
+      title: 'Arcade High Roller',
+      desc: 'Play 5 rounds in Video Poker, Blackjack 21, or Spin Wheel.',
+      rewardXp: 200,
+      current: Math.min(5, stats.arcadeHandsPlayed ?? 0),
+      target: 5,
     },
     {
       id: 'mission_big_pot',

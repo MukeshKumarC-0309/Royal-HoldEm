@@ -31,7 +31,16 @@ function generateRoomCode(): string {
   return code;
 }
 
-const HOUSE_ROOM_CODES = new Set(['ROYALE', 'OMAHA4', 'DECK6P', 'PINE3C']);
+const HOUSE_ROOM_CODES = new Set([
+  'ROYALE',
+  'OMAHA4',
+  'DECK6P',
+  'PINE3C',
+  'BIGO5C',
+  'AOFVIP',
+  'BOMBPOT',
+  'ROYAL20',
+]);
 
 export class RoomManager {
   private rooms = new Map<string, RoomEntry>();
@@ -40,11 +49,12 @@ export class RoomManager {
 
   constructor(io: Server) {
     this.io = io;
-    // Seed 4 house VIP salons — one for each poker variant
+    // Seed 8 house VIP salons — showcasing every flagship poker variant & mode
     this.createRoom(
       {
         name: "Monte Carlo Hold'em",
         variant: 'texas_holdem',
+        gameMode: 'standard',
         smallBlind: 25,
         bigBlind: 50,
         startingChips: 2500,
@@ -57,6 +67,7 @@ export class RoomManager {
       {
         name: 'Bellagio Pot-Limit Omaha',
         variant: 'omaha_plo',
+        gameMode: 'standard',
         smallBlind: 25,
         bigBlind: 50,
         startingChips: 2500,
@@ -69,6 +80,8 @@ export class RoomManager {
       {
         name: 'Macau Short Deck 6+',
         variant: 'short_deck',
+        gameMode: 'bounty',
+        customRules: { mysteryBountyAmount: 300 },
         smallBlind: 25,
         bigBlind: 50,
         startingChips: 2500,
@@ -81,6 +94,7 @@ export class RoomManager {
       {
         name: 'Vegas Crazy Pineapple',
         variant: 'pineapple',
+        gameMode: 'standard',
         smallBlind: 25,
         bigBlind: 50,
         startingChips: 2500,
@@ -88,6 +102,61 @@ export class RoomManager {
         maxPlayers: 6,
       },
       'PINE3C'
+    );
+    this.createRoom(
+      {
+        name: 'High-Octane Big O (5-Card)',
+        variant: 'big_o',
+        gameMode: 'standard',
+        smallBlind: 50,
+        bigBlind: 100,
+        startingChips: 5000,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'BIGO5C'
+    );
+    this.createRoom(
+      {
+        name: 'Hyper All-In or Fold',
+        variant: 'allin_or_fold',
+        gameMode: 'spin',
+        customRules: { spinMultiplierEnabled: true, mysteryBountyAmount: 250 },
+        smallBlind: 50,
+        bigBlind: 100,
+        startingChips: 1200,
+        turnTimeoutSec: 18,
+        maxPlayers: 6,
+      },
+      'AOFVIP'
+    );
+    this.createRoom(
+      {
+        name: 'Cyber Bomb Pot Arena',
+        variant: 'bomb_pot',
+        gameMode: 'bomb_pot',
+        customRules: { bombPotEveryNHands: 1, mysteryBountyAmount: 400 },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 4000,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'BOMBPOT'
+    );
+    this.createRoom(
+      {
+        name: 'Royal Flush 20-Card VIP',
+        variant: 'royal_holdem',
+        gameMode: 'turbo',
+        customRules: { turboBlindStepHands: 4 },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 2500,
+        turnTimeoutSec: 22,
+        maxPlayers: 6,
+      },
+      'ROYAL20'
     );
   }
 
@@ -98,6 +167,8 @@ export class RoomManager {
         roomId,
         name: entry.table.settings.name,
         variant: entry.table.settings.variant,
+        gameMode: entry.table.settings.gameMode ?? 'standard',
+        customRules: entry.table.settings.customRules,
         playerCount: entry.table.getSeatedPlayers().length,
         maxPlayers: entry.table.settings.maxPlayers,
         smallBlind: entry.table.settings.smallBlind,
@@ -342,6 +413,8 @@ export class RoomManager {
         roomId: normalized,
         name: entry.table.settings.name,
         variant: entry.table.settings.variant,
+        gameMode: entry.table.settings.gameMode ?? 'standard',
+        customRules: entry.table.settings.customRules,
         playerCount: entry.table.getSeatedPlayers().length,
         maxPlayers: entry.table.settings.maxPlayers,
         smallBlind: entry.table.settings.smallBlind,
@@ -374,6 +447,16 @@ export class RoomManager {
     }
 
     return entry.table.startNewHand();
+  }
+
+  public rabbitHunt(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const res = entry.table.rabbitHunt();
+    return { ok: res.ok, error: res.error };
   }
 
   public sendEmote(socketId: string, emoji: string, label: string): void {

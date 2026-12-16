@@ -79,9 +79,38 @@ io.on('connection', (socket) => {
         const startingChips = Math.max(bigBlind * 20, Math.min(500000, Math.floor(payload.startingChips || 2500)));
         const turnTimeoutSec = Math.max(10, Math.min(60, Math.floor(payload.turnTimeoutSec || 25)));
 
+        const gameMode = payload.gameMode ?? 'standard';
+        const customRules = payload.customRules
+          ? {
+              holeCardsOverride: payload.customRules.holeCardsOverride,
+              deckType: payload.customRules.deckType,
+              bettingStructure: payload.customRules.bettingStructure,
+              bombPotEveryNHands: Math.max(
+                0,
+                Math.min(10, Math.floor(payload.customRules.bombPotEveryNHands || 0))
+              ),
+              anteMultiplierBB: Math.max(
+                0,
+                Math.min(4, Number(payload.customRules.anteMultiplierBB || 0))
+              ),
+              mysteryBountyAmount: Math.max(
+                0,
+                Math.min(50000, Math.floor(payload.customRules.mysteryBountyAmount || 0))
+              ),
+              turboBlindStepHands: Math.max(
+                0,
+                Math.min(12, Math.floor(payload.customRules.turboBlindStepHands || 0))
+              ),
+              rabbitHuntEnabled: payload.customRules.rabbitHuntEnabled ?? true,
+              spinMultiplierEnabled: Boolean(payload.customRules.spinMultiplierEnabled),
+            }
+          : undefined;
+
         const roomId = roomManager.createRoom({
           name: roomName,
           variant,
+          gameMode,
+          customRules,
           smallBlind,
           bigBlind,
           startingChips,
@@ -185,6 +214,11 @@ io.on('connection', (socket) => {
 
   socket.on('game:start', (cb?: (res: { ok: boolean; error?: string }) => void) => {
     const res = roomManager.startGame(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('table:rabbitHunt', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.rabbitHunt(socket.id);
     cb?.(res);
   });
 

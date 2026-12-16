@@ -1,4 +1,9 @@
-import type { Card, PlayerActionType, PokerVariant } from '../../../shared/types.js';
+import {
+  POKER_VARIANTS,
+  type Card,
+  type PlayerActionType,
+  type PokerVariant,
+} from '../../../shared/types.js';
 import { compareScores, evaluateHandForVariant } from './handEvaluator.js';
 import type { InternalPlayer, PokerTable } from './pokerTable.js';
 
@@ -6,23 +11,22 @@ export interface BotPersona {
   name: string;
   avatar: string;
   aggression: number; // 0.3..0.85
-  tightness: number;  // 0.3..0.8
+  tightness: number; // 0.3..0.8
 }
 
 export const BOT_PERSONAS: BotPersona[] = [
-  { name: 'Elena V.', avatar: '♠️', aggression: 0.65, tightness: 0.52 },
-  { name: 'Marcus K.', avatar: '🎩', aggression: 0.75, tightness: 0.45 },
-  { name: 'Viktor R.', avatar: '🦅', aggression: 0.52, tightness: 0.62 },
-  { name: 'Sora T.', avatar: '💎', aggression: 0.60, tightness: 0.48 },
-  { name: 'Dante M.', avatar: '🔥', aggression: 0.80, tightness: 0.38 },
-  { name: 'Claire B.', avatar: '👑', aggression: 0.48, tightness: 0.58 },
+  { name: 'Elena V.', avatar: 'crest-apex', aggression: 0.65, tightness: 0.52 },
+  { name: 'Marcus K.', avatar: 'crest-royal', aggression: 0.75, tightness: 0.45 },
+  { name: 'Viktor R.', avatar: 'crest-cyber', aggression: 0.52, tightness: 0.62 },
+  { name: 'Sora T.', avatar: 'crest-prism', aggression: 0.60, tightness: 0.48 },
+  { name: 'Dante M.', avatar: 'crest-inferno', aggression: 0.80, tightness: 0.38 },
+  { name: 'Claire B.', avatar: 'crest-quantum', aggression: 0.48, tightness: 0.58 },
 ];
 
 function scorePreflop(cards: Card[], variant: PokerVariant): number {
   if (cards.length < 2) return 0.3;
   const sorted = [...cards].sort((x, y) => y.rank - x.rank);
 
-  // For 3- or 4-card hands (Pineapple / Omaha), score the best 2-card subset + bonus for connectedness/double-suited
   let bestPairScore = 0;
   for (let i = 0; i < sorted.length - 1; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
@@ -43,8 +47,7 @@ function scorePreflop(cards: Card[], variant: PokerVariant): number {
     }
   }
 
-  if (variant === 'short_deck') {
-    // High cards and connected broadways are stronger in 6+
+  if (variant === 'short_deck' || variant === 'royal_holdem') {
     bestPairScore += 0.05;
   }
 
@@ -54,9 +57,13 @@ function scorePreflop(cards: Card[], variant: PokerVariant): number {
 function scorePostflop(
   holeCards: Card[],
   communityCards: Card[],
-  variant: PokerVariant
+  table: PokerTable
 ): number {
-  const hand = evaluateHandForVariant(holeCards, communityCards, variant);
+  const rules = table.getEffectiveRules();
+  const hand = evaluateHandForVariant(holeCards, communityCards, table.settings.variant, {
+    holeCardsCount: rules.holeCards,
+    deckType: rules.deckType,
+  });
   if (!hand) return 0.2;
 
   const baseByCategory = [0.22, 0.50, 0.74, 0.82, 0.87, 0.91, 0.96, 0.98, 0.99, 1.0];
@@ -101,23 +108,45 @@ export function decideBotAction(
   bot: InternalPlayer
 ): { action: PlayerActionType; amount?: number } {
   const variant = table.settings.variant;
+  const rules = table.getEffectiveRules();
+  const isPotLimit = rules.bettingStructure === 'pot_limit';
+  const isAllInOrFold = rules.bettingStructure === 'all_in_fold';
+  const bigBlind = table.getEffectiveBigBlind();
   const toCall = Math.max(0, table.currentBet - bot.currentBet);
   const totalPot = Math.max(
-    table.settings.bigBlind * 2,
+    bigBlind * 2,
     table.pots.reduce((sum, p) => sum + p.amount, 0)
   );
   const maxTotalBet = table.getMaxTotalBetForPlayer(bot);
   const stackMax = bot.currentBet + bot.chips;
   const minRaiseTarget =
     table.currentBet === 0
-      ? Math.min(table.settings.bigBlind, maxTotalBet)
+      ? Math.min(bigBlind, maxTotalBet)
       : Math.min(table.currentBet + table.minRaise, maxTotalBet);
 
   const canRaise = maxTotalBet > table.currentBet && bot.chips > toCall;
 
+  const strength =
+    table.communityCards.length === 0
+      ? scorePreflop(bot.holeCards, variant ?? POKER_VARIANTS.texas_holdem.id)
+      : scorePostflop(bot.holeCards, table.communityCards, table);
+
+  const noise = (Math.random() - 0.5) * 0.18;
+  const effectiveStrength = Math.max(0, Math.min(1, strength + noise));
+
+  // Push-or-Fold mode: bots only shove All-In, Call All-In, or Fold
+  if (isAllInOrFold) {
+    if (toCall === 0) {
+      return effectiveStrength > 0.42 ? { action: 'all-in' } : { action: 'fold' };
+    }
+    return effectiveStrength > 0.50 || bot.chips <= toCall
+      ? { action: 'all-in' }
+      : { action: 'fold' };
+  }
+
   const makeBetOrRaise = (desiredTotal: number): { action: PlayerActionType; amount?: number } => {
     const target = Math.max(minRaiseTarget, Math.min(maxTotalBet, Math.floor(desiredTotal)));
-    if (target >= stackMax && variant !== 'omaha_plo') {
+    if (target >= stackMax && !isPotLimit) {
       return { action: 'all-in' };
     }
     if (target <= bot.currentBet) {
@@ -129,16 +158,8 @@ export function decideBotAction(
     };
   };
 
-  const strength =
-    table.communityCards.length === 0
-      ? scorePreflop(bot.holeCards, variant)
-      : scorePostflop(bot.holeCards, table.communityCards, variant);
-
-  const noise = (Math.random() - 0.5) * 0.18;
-  const effectiveStrength = Math.max(0, Math.min(1, strength + noise));
   const potOdds = toCall > 0 ? toCall / (totalPot + toCall) : 0;
 
-  // Can check for free
   if (toCall === 0) {
     if (canRaise && effectiveStrength > 0.64) {
       return makeBetOrRaise(
@@ -151,20 +172,18 @@ export function decideBotAction(
     return { action: 'check' };
   }
 
-  // Facing a bet or raise
   if (canRaise && effectiveStrength > 0.78 && Math.random() < 0.62) {
     return makeBetOrRaise(
       table.currentBet + totalPot * (0.55 + Math.random() * 0.35)
     );
   }
 
-  // Short-stack shove with decent hand
-  if (bot.chips <= table.settings.bigBlind * 5 && effectiveStrength > 0.55) {
-    return variant === 'omaha_plo' ? makeBetOrRaise(maxTotalBet) : { action: 'all-in' };
+  if (bot.chips <= bigBlind * 5 && effectiveStrength > 0.55) {
+    return isPotLimit ? makeBetOrRaise(maxTotalBet) : { action: 'all-in' };
   }
 
   const callThreshold = Math.max(0.26, potOdds * 1.12);
-  if (effectiveStrength >= callThreshold || toCall <= table.settings.bigBlind * 0.5) {
+  if (effectiveStrength >= callThreshold || toCall <= bigBlind * 0.5) {
     return { action: 'call' };
   }
 

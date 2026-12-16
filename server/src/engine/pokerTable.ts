@@ -2,10 +2,14 @@ import crypto from 'node:crypto';
 import {
   POKER_VARIANTS,
   type ActionLogEntry,
+  type BettingStructure,
+  type BountyEvent,
   type Card,
+  type DeckType,
   type EvaluatedHand,
   type GamePhase,
   type PlayerActionType,
+  type PlayerHudStats,
   type PlayerPublicState,
   type Pot,
   type RoomSettings,
@@ -36,6 +40,7 @@ export interface InternalPlayer {
   sittingOut: boolean;
   hasActed: boolean;
   needsDiscard: boolean;
+  hudStats: PlayerHudStats;
   lastAction?: {
     type: PlayerActionType | 'blind' | 'ante' | 'discard';
     amount?: number;
@@ -73,12 +78,18 @@ export class PokerTable {
   public turnDeadline: number | null = null;
   public winners: ShowdownWinner[] = [];
   public winningCardIds: string[] = [];
+  public rabbitCards: Card[] = [];
+  public isBombPotHand = false;
+  public spinMultiplier = 1;
+  public bountyEvent: BountyEvent | null = null;
   public champion: TableState['champion'] = null;
   public actionLog: ActionLogEntry[] = [];
   public transactions: TransactionRecord[] = [];
 
   private deck: Card[] = [];
   private txSeq = 0;
+  private vpipRecordedThisHand = new Set<string>();
+  private pfrRecordedThisHand = new Set<string>();
   private callbacks: PokerTableCallbacks;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private discardTimer: ReturnType<typeof setTimeout> | null = null;
@@ -188,17 +199,63 @@ export class PokerTable {
   }
 
   /**
+   * Resolves effective rules from base variant + custom mode overrides.
+   */
+  public getEffectiveRules(): {
+    holeCards: number;
+    deckType: DeckType;
+    bettingStructure: BettingStructure;
+    bombPotEveryNHands: number;
+    anteMultiplierBB: number;
+    mysteryBountyAmount: number;
+    turboBlindStepHands: number;
+    rabbitHuntEnabled: boolean;
+    spinMultiplierEnabled: boolean;
+  } {
+    const v = POKER_VARIANTS[this.settings.variant] ?? POKER_VARIANTS.texas_holdem;
+    const c = this.settings.customRules;
+    const mode = this.settings.gameMode ?? 'standard';
+    return {
+      holeCards: c?.holeCardsOverride ?? v.holeCards,
+      deckType: c?.deckType ?? v.deckType,
+      bettingStructure: c?.bettingStructure ?? v.bettingStructure,
+      bombPotEveryNHands:
+        c?.bombPotEveryNHands ?? (this.settings.variant === 'bomb_pot' || mode === 'bomb_pot' ? 1 : 0),
+      anteMultiplierBB:
+        c?.anteMultiplierBB ?? (this.settings.variant === 'short_deck' ? 0.5 : 0),
+      mysteryBountyAmount:
+        c?.mysteryBountyAmount ?? (mode === 'bounty' ? Math.max(100, this.settings.bigBlind * 5) : 0),
+      turboBlindStepHands:
+        c?.turboBlindStepHands ?? (mode === 'turbo' ? 4 : 0),
+      rabbitHuntEnabled: c?.rabbitHuntEnabled ?? true,
+      spinMultiplierEnabled: c?.spinMultiplierEnabled ?? (mode === 'spin'),
+    };
+  }
+
+  public getEffectiveSmallBlind(): number {
+    const { turboBlindStepHands } = this.getEffectiveRules();
+    if (!turboBlindStepHands || this.handNumber <= 1) return this.settings.smallBlind;
+    const level = Math.floor((this.handNumber - 1) / turboBlindStepHands);
+    const mult = Math.min(8, Math.pow(1.5, level));
+    return Math.max(5, Math.round((this.settings.smallBlind * mult) / 5) * 5);
+  }
+
+  public getEffectiveBigBlind(): number {
+    return this.getEffectiveSmallBlind() * 2;
+  }
+
+  /**
    * Returns the maximum legal total bet for a player on the current street.
-   * Enforces Pot-Limit cap in Omaha PLO; full stack in No-Limit variants.
+   * Enforces Pot-Limit cap in Omaha PLO / Big-O; full stack in No-Limit / AoF variants.
    */
   public getMaxTotalBetForPlayer(player: InternalPlayer): number {
     const stackMax = player.currentBet + player.chips;
-    if (this.settings.variant !== 'omaha_plo') {
+    if (this.getEffectiveRules().bettingStructure !== 'pot_limit') {
       return stackMax;
     }
     const toCall = Math.max(0, this.currentBet - player.currentBet);
     const totalPot = this.pots.reduce((acc, p) => acc + p.amount, 0);
-    const potRaiseIncrement = Math.max(this.settings.bigBlind, totalPot + toCall);
+    const potRaiseIncrement = Math.max(this.getEffectiveBigBlind(), totalPot + toCall);
     const potLimitCap = this.currentBet + potRaiseIncrement;
     return Math.min(stackMax, potLimitCap);
   }
@@ -252,6 +309,14 @@ export class PokerTable {
       sittingOut: false,
       hasActed: inActiveHand,
       needsDiscard: false,
+      hudStats: {
+        handsPlayed: 0,
+        vpipCount: 0,
+        pfrCount: 0,
+        aggressionActions: 0,
+        knockouts: 0,
+        bountiesWon: 0,
+      },
       holeCards: [],
     };
 
@@ -349,6 +414,10 @@ export class PokerTable {
     this.champion = null;
     this.winners = [];
     this.winningCardIds = [];
+    this.rabbitCards = [];
+    this.bountyEvent = null;
+    this.isBombPotHand = false;
+    this.spinMultiplier = 1;
     this.communityCards = [];
     this.pots = [];
     this.currentBet = 0;
@@ -370,6 +439,14 @@ export class PokerTable {
       p.holeCards = [];
       p.lastAction = undefined;
       p.revealedHand = undefined;
+      p.hudStats = {
+        handsPlayed: 0,
+        vpipCount: 0,
+        pfrCount: 0,
+        aggressionActions: 0,
+        knockouts: 0,
+        bountiesWon: 0,
+      };
 
       this.recordTransaction({
         player: p,
@@ -408,18 +485,34 @@ export class PokerTable {
       return { ok: false, error: 'At least 2 non-eliminated players with chips are required.' };
     }
 
-    const variantInfo = POKER_VARIANTS[this.settings.variant];
+    const variantInfo = POKER_VARIANTS[this.settings.variant] ?? POKER_VARIANTS.texas_holdem;
+    const rules = this.getEffectiveRules();
 
     this.champion = null;
     this.handNumber += 1;
-    this.phase = 'PREFLOP';
     this.communityCards = [];
+    this.rabbitCards = [];
+    this.bountyEvent = null;
     this.pots = [];
     this.winners = [];
     this.winningCardIds = [];
     this.currentBet = 0;
-    this.minRaise = this.settings.bigBlind;
-    this.deck = shuffleDeck(createDeck(this.settings.variant));
+    this.vpipRecordedThisHand.clear();
+    this.pfrRecordedThisHand.clear();
+
+    const effSmallBlind = this.getEffectiveSmallBlind();
+    const effBigBlind = this.getEffectiveBigBlind();
+    this.minRaise = effBigBlind;
+    this.deck = shuffleDeck(createDeck(this.settings.variant, rules.deckType));
+
+    if (rules.spinMultiplierEnabled && (this.handNumber === 1 || this.spinMultiplier === 1)) {
+      const pool = [2, 2, 2, 3, 3, 5, 10, 25];
+      this.spinMultiplier = pool[crypto.randomInt(0, pool.length)];
+      this.addLog(
+        `⚡ SPIN & GOLD MULTIPLIER ACTIVATED: ${this.spinMultiplier}× JACKPOT BOOST!`,
+        'system'
+      );
+    }
 
     for (const p of this.getSeatedPlayers()) {
       const canPlay = !p.eliminated && !p.sittingOut && p.chips > 0;
@@ -432,6 +525,9 @@ export class PokerTable {
       p.lastAction = undefined;
       p.holeCards = [];
       p.revealedHand = undefined;
+      if (canPlay) {
+        p.hudStats.handsPlayed += 1;
+      }
     }
 
     const eligibleSeats = eligible.map((p) => p.seatIndex).sort((a, b) => a - b);
@@ -445,22 +541,82 @@ export class PokerTable {
       this.bigBlindSeatIndex = this.findNextSeatFrom(this.smallBlindSeatIndex, eligibleSeats);
     }
 
-    // Deal hole cards according to variant (2 for Hold'em/6+, 3 for Pineapple, 4 for Omaha PLO)
-    for (let round = 0; round < variantInfo.holeCards; round++) {
+    // Deal hole cards according to effective variant/custom rule (2..5)
+    for (let round = 0; round < rules.holeCards; round++) {
       for (const seatIdx of eligibleSeats) {
         const player = this.seats[seatIdx]!;
         player.holeCards.push(this.deck.pop()!);
       }
     }
 
+    this.isBombPotHand =
+      rules.bombPotEveryNHands > 0 && this.handNumber % rules.bombPotEveryNHands === 0;
+
     this.addLog(
-      `━━ Hand #${this.handNumber} (${variantInfo.shortName} • ${eligibleSeats.length} players) ━━`,
+      `━━ Hand #${this.handNumber} (${variantInfo.shortName}${
+        this.isBombPotHand ? ' • BOMB POT' : ''
+      } • Blinds $${effSmallBlind}/$${effBigBlind} • ${eligibleSeats.length} players) ━━`,
       'deal'
     );
 
-    // Short Deck 6+ posts an Ante from every active player before blinds
-    if (this.settings.variant === 'short_deck') {
-      const anteAmount = Math.max(5, Math.floor(this.settings.smallBlind));
+    if (this.isBombPotHand) {
+      this.phase = 'FLOP';
+      const bombAnte = Math.max(effBigBlind, effBigBlind * 4);
+      for (const seatIdx of eligibleSeats) {
+        const p = this.seats[seatIdx]!;
+        const before = p.chips;
+        const posted = this.postAnte(p, bombAnte);
+        if (posted > 0) {
+          this.recomputePots();
+          this.recordTransaction({
+            player: p,
+            type: 'ANTE',
+            delta: -posted,
+            balanceBefore: before,
+            balanceAfter: p.chips,
+            note: `Bomb Pot Ante ($${bombAnte.toLocaleString()})`,
+            street: 'FLOP',
+          });
+        }
+      }
+
+      // Deal Flop immediately, skipping Preflop
+      this.deck.pop();
+      this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      this.addLog(
+        `💣 BOMB POT FLOP: ${this.communityCards.map((c) => c.id).join(' ')}`,
+        'deal'
+      );
+      this.callbacks.onSoundEvent?.('deal');
+
+      if (rules.holeCards === 3) {
+        this.enterPineappleDiscardPhase();
+        return { ok: true };
+      }
+
+      if (this.shouldRunOutBoard()) {
+        this.activeSeatIndex = -1;
+        this.turnDeadline = null;
+        this.callbacks.onStateChange();
+        this.runOutBoard();
+        return { ok: true };
+      }
+
+      const postBombSeat = this.findNextActionableSeat(this.dealerSeatIndex);
+      if (postBombSeat === -1) {
+        this.resolveShowdown();
+        return { ok: true };
+      }
+      this.setActiveSeat(postBombSeat);
+      this.callbacks.onStateChange();
+      return { ok: true };
+    }
+
+    this.phase = 'PREFLOP';
+
+    // Mandatory Ante (Short Deck 6+ or custom ante rule)
+    if (rules.anteMultiplierBB > 0) {
+      const anteAmount = Math.max(5, Math.floor(effBigBlind * rules.anteMultiplierBB));
       for (const seatIdx of eligibleSeats) {
         const p = this.seats[seatIdx]!;
         const before = p.chips;
@@ -473,19 +629,19 @@ export class PokerTable {
             delta: -posted,
             balanceBefore: before,
             balanceAfter: p.chips,
-            note: 'Short Deck 6+ Ante',
+            note: `${variantInfo.shortName} Ante`,
             street: 'PREFLOP',
           });
         }
       }
-      this.addLog(`All players posted $${anteAmount.toLocaleString()} Short Deck ante.`, 'action');
+      this.addLog(`All players posted $${anteAmount.toLocaleString()} ante.`, 'action');
     }
 
     const sbPlayer = this.seats[this.smallBlindSeatIndex]!;
     const bbPlayer = this.seats[this.bigBlindSeatIndex]!;
 
     const sbBefore = sbPlayer.chips;
-    const sbPosted = this.postChips(sbPlayer, this.settings.smallBlind);
+    const sbPosted = this.postChips(sbPlayer, effSmallBlind);
     this.recomputePots();
     sbPlayer.lastAction = { type: 'blind', amount: sbPosted, timestamp: Date.now() };
     this.addLog(`${sbPlayer.name} posts Small Blind $${sbPosted.toLocaleString()}`, 'action');
@@ -500,7 +656,7 @@ export class PokerTable {
     });
 
     const bbBefore = bbPlayer.chips;
-    const bbPosted = this.postChips(bbPlayer, this.settings.bigBlind);
+    const bbPosted = this.postChips(bbPlayer, effBigBlind);
     this.recomputePots();
     bbPlayer.lastAction = { type: 'blind', amount: bbPosted, timestamp: Date.now() };
     this.addLog(`${bbPlayer.name} posts Big Blind $${bbPosted.toLocaleString()}`, 'action');
@@ -515,7 +671,7 @@ export class PokerTable {
     });
 
     this.currentBet = Math.max(sbPosted, bbPosted);
-    this.minRaise = this.settings.bigBlind;
+    this.minRaise = effBigBlind;
 
     this.callbacks.onSoundEvent?.('deal');
 
@@ -604,9 +760,32 @@ export class PokerTable {
       return { ok: false, error: 'You cannot act right now.' };
     }
 
+    const rules = this.getEffectiveRules();
+    const effBigBlind = this.getEffectiveBigBlind();
     const toCall = Math.max(0, this.currentBet - player.currentBet);
     const maxTotalBet = this.getMaxTotalBetForPlayer(player);
     const stackMax = player.currentBet + player.chips;
+
+    if (
+      rules.bettingStructure === 'all_in_fold' &&
+      action !== 'fold' &&
+      action !== 'all-in'
+    ) {
+      return { ok: false, error: 'All-In or Fold mode: only ALL-IN or FOLD allowed.' };
+    }
+
+    const markVpip = () => {
+      if (this.phase === 'PREFLOP' && !this.vpipRecordedThisHand.has(player.id)) {
+        this.vpipRecordedThisHand.add(player.id);
+        player.hudStats.vpipCount += 1;
+      }
+    };
+    const markPfr = () => {
+      if (this.phase === 'PREFLOP' && !this.pfrRecordedThisHand.has(player.id)) {
+        this.pfrRecordedThisHand.add(player.id);
+        player.hudStats.pfrCount += 1;
+      }
+    };
 
     switch (action) {
       case 'fold': {
@@ -637,6 +816,7 @@ export class PokerTable {
           this.callbacks.onSoundEvent?.('check');
           break;
         }
+        markVpip();
         const before = player.chips;
         const paid = this.postChips(player, toCall);
         this.recomputePots();
@@ -672,13 +852,13 @@ export class PokerTable {
         const targetTotal = Math.floor(amount);
         const minTarget =
           this.currentBet === 0
-            ? Math.min(this.settings.bigBlind, maxTotalBet)
+            ? Math.min(effBigBlind, maxTotalBet)
             : Math.min(this.currentBet + this.minRaise, maxTotalBet);
 
         if (targetTotal < minTarget && targetTotal < stackMax) {
           return { ok: false, error: `Minimum bet/raise is $${minTarget}.` };
         }
-        if (this.settings.variant === 'omaha_plo' && targetTotal > maxTotalBet) {
+        if (rules.bettingStructure === 'pot_limit' && targetTotal > maxTotalBet) {
           return {
             ok: false,
             error: `Pot-Limit maximum bet/raise is $${maxTotalBet.toLocaleString()}.`,
@@ -689,6 +869,10 @@ export class PokerTable {
         if (clampedTotal <= player.currentBet) {
           return { ok: false, error: 'Raise must increase your bet.' };
         }
+
+        markVpip();
+        markPfr();
+        player.hudStats.aggressionActions += 1;
 
         const delta = clampedTotal - player.currentBet;
         const previousCurrentBet = this.currentBet;
@@ -747,14 +931,16 @@ export class PokerTable {
       }
 
       case 'all-in': {
+        markVpip();
+        player.hudStats.aggressionActions += 1;
         const previousCurrentBet = this.currentBet;
         const before = player.chips;
-        // In Pot-Limit Omaha, cap shove at legal Pot-Limit max
         const maxDelta = maxTotalBet - player.currentBet;
         const paid = this.postChips(player, maxDelta);
         this.recomputePots();
         player.hasActed = true;
         if (player.currentBet > previousCurrentBet) {
+          markPfr();
           const raiseDiff = player.currentBet - previousCurrentBet;
           this.currentBet = player.currentBet;
           if (raiseDiff >= this.minRaise || previousCurrentBet === 0) {
@@ -855,8 +1041,9 @@ export class PokerTable {
   }
 
   private advanceTurnOrStreet(): void {
+    const rules = this.getEffectiveRules();
     if (this.isBettingRoundComplete()) {
-      if (this.shouldRunOutBoard() && this.settings.variant !== 'pineapple') {
+      if (this.shouldRunOutBoard() && rules.holeCards !== 3) {
         this.activeSeatIndex = -1;
         this.turnDeadline = null;
         this.callbacks.onStateChange();
@@ -910,6 +1097,7 @@ export class PokerTable {
   }
 
   private advanceStreet(): void {
+    const rules = this.getEffectiveRules();
     for (const p of this.getSeatedPlayers()) {
       p.currentBet = 0;
       p.hasActed = p.folded || p.allIn || p.eliminated;
@@ -918,7 +1106,7 @@ export class PokerTable {
       }
     }
     this.currentBet = 0;
-    this.minRaise = this.settings.bigBlind;
+    this.minRaise = this.getEffectiveBigBlind();
 
     if (this.phase === 'PREFLOP') {
       this.phase = 'FLOP';
@@ -927,8 +1115,8 @@ export class PokerTable {
       this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
       this.callbacks.onSoundEvent?.('deal');
 
-      // Crazy Pineapple requires post-flop discard of 1 card before Flop betting
-      if (this.settings.variant === 'pineapple') {
+      // Crazy Pineapple (3 hole cards) requires post-flop discard of 1 card before Flop betting
+      if (rules.holeCards === 3) {
         this.enterPineappleDiscardPhase();
         return;
       }
@@ -986,7 +1174,7 @@ export class PokerTable {
         this.deck.pop();
         this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
         this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
-        if (this.settings.variant === 'pineapple') {
+        if (this.getEffectiveRules().holeCards === 3) {
           this.callbacks.onSoundEvent?.('deal');
           this.enterPineappleDiscardPhase();
           return;
@@ -1072,8 +1260,11 @@ export class PokerTable {
     this.pots = rawPots;
   }
 
-  private processEliminations(): void {
+  private processEliminations(knockoutHunter?: InternalPlayer | null): void {
     let anyEliminated = false;
+    const { mysteryBountyAmount } = this.getEffectiveRules();
+    const spinBoost = this.spinMultiplier > 1 ? this.spinMultiplier : 1;
+
     for (const p of this.getSeatedPlayers()) {
       if (!p.eliminated && p.chips <= 0) {
         p.chips = 0;
@@ -1094,11 +1285,84 @@ export class PokerTable {
           note: `Busted out on Hand #${this.handNumber}`,
           street: 'SHOWDOWN',
         });
+
+        // Award Mystery Bounty Chest when enabled
+        if (mysteryBountyAmount > 0 && knockoutHunter && knockoutHunter.id !== p.id) {
+          const tiers = [
+            { tier: 'SILVER' as const, mult: 0.5 },
+            { tier: 'SILVER' as const, mult: 0.5 },
+            { tier: 'GOLD' as const, mult: 1 },
+            { tier: 'GOLD' as const, mult: 1.5 },
+            { tier: 'ROYAL' as const, mult: 2.5 },
+          ];
+          const drawn = tiers[crypto.randomInt(0, tiers.length)];
+          const bonus = Math.round(mysteryBountyAmount * drawn.mult * spinBoost);
+          const before = knockoutHunter.chips;
+          knockoutHunter.chips += bonus;
+          knockoutHunter.hudStats.knockouts += 1;
+          knockoutHunter.hudStats.bountiesWon += bonus;
+
+          this.bountyEvent = {
+            id: crypto.randomUUID(),
+            winnerId: knockoutHunter.id,
+            winnerName: knockoutHunter.name,
+            victimName: p.name,
+            amount: bonus,
+            tier: drawn.tier,
+          };
+          this.addLog(
+            `💎 MYSTERY BOUNTY (${drawn.tier}): ${knockoutHunter.name} knocked out ${p.name} for +$${bonus.toLocaleString()}!`,
+            'win'
+          );
+          this.recordTransaction({
+            player: knockoutHunter,
+            type: 'BOUNTY_WIN',
+            delta: bonus,
+            balanceBefore: before,
+            balanceAfter: knockoutHunter.chips,
+            note: `${drawn.tier} Bounty Chest (KO ${p.name})`,
+            street: 'SHOWDOWN',
+          });
+        }
       }
     }
     if (anyEliminated) {
       this.callbacks.onSoundEvent?.('eliminate');
     }
+  }
+
+  /**
+   * Rabbit Hunt: exposes remaining undealt board cards up to 5 during Showdown
+   * so players can see what would have come on Turn/River.
+   */
+  public rabbitHunt(): { ok: boolean; error?: string; cards?: Card[] } {
+    if (!this.getEffectiveRules().rabbitHuntEnabled) {
+      return { ok: false, error: 'Rabbit Hunt is disabled on this table.' };
+    }
+    if (this.phase !== 'SHOWDOWN') {
+      return { ok: false, error: 'Rabbit Hunt is only available after a hand finishes.' };
+    }
+    if (this.communityCards.length >= 5) {
+      return { ok: false, error: 'Full 5-card board was already dealt.' };
+    }
+    if (this.rabbitCards.length > 0) {
+      return { ok: true, cards: this.rabbitCards };
+    }
+
+    const needed = 5 - this.communityCards.length;
+    const revealed: Card[] = [];
+    for (let i = 0; i < needed; i++) {
+      if (this.deck.length > 1) this.deck.pop(); // simulate burn
+      const card = this.deck.pop();
+      if (card) revealed.push(card);
+    }
+    this.rabbitCards = revealed;
+    if (revealed.length > 0) {
+      this.addLog(`🐇 Rabbit Hunt revealed: ${revealed.map((c) => c.id).join(' ')}`, 'deal');
+      this.callbacks.onSoundEvent?.('deal');
+      this.callbacks.onStateChange();
+    }
+    return { ok: true, cards: revealed };
   }
 
   private checkForChampion(): void {
@@ -1158,7 +1422,7 @@ export class PokerTable {
       this.callbacks.onSoundEvent?.('win');
     }
 
-    this.processEliminations();
+    this.processEliminations(winner);
     this.checkForChampion();
     this.callbacks.onStateChange();
 
@@ -1176,11 +1440,13 @@ export class PokerTable {
     const contending = this.getContendingPlayers();
     const evalMap = new Map<string, EvaluatedHand>();
 
+    const rules = this.getEffectiveRules();
     for (const p of contending) {
       const evaluated = evaluateHandForVariant(
         p.holeCards,
         this.communityCards,
-        this.settings.variant
+        this.settings.variant,
+        { holeCardsCount: rules.holeCards, deckType: rules.deckType }
       );
       if (evaluated) {
         p.revealedHand = evaluated;
@@ -1294,7 +1560,8 @@ export class PokerTable {
     this.winningCardIds = Array.from(highlightCardSet);
     this.callbacks.onSoundEvent?.('win');
 
-    this.processEliminations();
+    const mainWinner = winnersList[0] ? this.getPlayerById(winnersList[0].playerId) : null;
+    this.processEliminations(mainWinner);
     this.checkForChampion();
     this.callbacks.onStateChange();
 
@@ -1419,12 +1686,14 @@ export class PokerTable {
         sittingOut: p.sittingOut,
         hasActed: p.hasActed,
         needsDiscard: p.needsDiscard,
+        hudStats: p.hudStats,
         lastAction: p.lastAction,
         holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
         revealedHand: revealCards ? p.revealedHand : undefined,
       };
     });
 
+    const rules = this.getEffectiveRules();
     const totalPot = this.pots.reduce((acc, pot) => acc + pot.amount, 0);
     const totalStacks = this.getSeatedPlayers().reduce((acc, p) => acc + p.chips, 0);
     const totalChipsInPlay =
@@ -1435,7 +1704,8 @@ export class PokerTable {
       yourBestHand = evaluateHandForVariant(
         viewer.holeCards,
         this.communityCards,
-        this.settings.variant
+        this.settings.variant,
+        { holeCardsCount: rules.holeCards, deckType: rules.deckType }
       );
     }
 
@@ -1450,8 +1720,14 @@ export class PokerTable {
       settings: this.settings,
       phase: this.phase,
       handNumber: this.handNumber,
+      effectiveSmallBlind: this.getEffectiveSmallBlind(),
+      effectiveBigBlind: this.getEffectiveBigBlind(),
+      effectiveBettingStructure: rules.bettingStructure,
+      isBombPotHand: this.isBombPotHand,
+      spinMultiplier: this.spinMultiplier,
       seats: publicSeats,
       communityCards: this.communityCards,
+      rabbitCards: this.rabbitCards,
       pots: this.pots,
       totalPot,
       totalChipsInPlay,
@@ -1465,6 +1741,7 @@ export class PokerTable {
       turnDeadline: this.turnDeadline,
       winners: this.winners,
       winningCardIds: this.winningCardIds,
+      bountyEvent: this.bountyEvent,
       champion: this.champion,
       actionLog: this.actionLog,
       transactions: this.transactions,
@@ -1477,6 +1754,11 @@ export class PokerTable {
         this.phase === 'WAITING' &&
         !this.champion &&
         this.getEligibleForNextHand().length >= 2,
+      canRabbitHunt:
+        this.phase === 'SHOWDOWN' &&
+        rules.rabbitHuntEnabled &&
+        this.communityCards.length < 5 &&
+        this.rabbitCards.length === 0,
     };
   }
 }

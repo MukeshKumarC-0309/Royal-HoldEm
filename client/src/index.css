@@ -5205,6 +5205,12 @@
 .home-hero-cards--count-4 .home-hero-card--idx-2 { transform: rotate(5deg) translateX(-8px) translateY(0); z-index: 3; }
 .home-hero-cards--count-4 .home-hero-card--idx-3 { transform: rotate(16deg) translateX(-26px) translateY(10px); z-index: 4; }
 
+.home-hero-cards--count-5 .home-hero-card--idx-0 { transform: rotate(-20deg) translateX(34px) translateY(14px); }
+.home-hero-cards--count-5 .home-hero-card--idx-1 { transform: rotate(-10deg) translateX(17px) translateY(4px); z-index: 2; }
+.home-hero-cards--count-5 .home-hero-card--idx-2 { transform: rotate(0deg) translateY(-2px); z-index: 3; }
+.home-hero-cards--count-5 .home-hero-card--idx-3 { transform: rotate(10deg) translateX(-17px) translateY(4px); z-index: 4; }
+.home-hero-cards--count-5 .home-hero-card--idx-4 { transform: rotate(20deg) translateX(-34px) translateY(14px); z-index: 5; }
+
 .home-hero-card {
   filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.72));
 }
@@ -5223,6 +5229,18 @@
 .seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--1 { transform: rotate(-3deg) translateX(8px); }
 .seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--2 { transform: rotate(3deg) translateX(-8px); }
 .seat-cards--opponent.seat-cards--count-4 .seat-card-wrapper--3 { transform: rotate(10deg) translateX(-24px); }
+
+.seat-cards--count-5 .seat-card-wrapper--0 { transform: rotate(-16deg) translateX(30px) translateY(8px); }
+.seat-cards--count-5 .seat-card-wrapper--1 { transform: rotate(-8deg) translateX(15px) translateY(2px); z-index: 2; }
+.seat-cards--count-5 .seat-card-wrapper--2 { transform: rotate(0deg) translateY(-1px); z-index: 3; }
+.seat-cards--count-5 .seat-card-wrapper--3 { transform: rotate(8deg) translateX(-15px) translateY(2px); z-index: 4; }
+.seat-cards--count-5 .seat-card-wrapper--4 { transform: rotate(16deg) translateX(-30px) translateY(8px); z-index: 5; }
+
+.seat-cards--opponent.seat-cards--count-5 .seat-card-wrapper--0 { transform: rotate(-14deg) translateX(32px); }
+.seat-cards--opponent.seat-cards--count-5 .seat-card-wrapper--1 { transform: rotate(-7deg) translateX(16px); }
+.seat-cards--opponent.seat-cards--count-5 .seat-card-wrapper--2 { transform: rotate(0deg); }
+.seat-cards--opponent.seat-cards--count-5 .seat-card-wrapper--3 { transform: rotate(7deg) translateX(-16px); }
+.seat-cards--opponent.seat-cards--count-5 .seat-card-wrapper--4 { transform: rotate(14deg) translateX(-32px); }
 
 /* Crazy Pineapple Interactive Discard Mode */
 .seat-cards--discard-mode {
@@ -5515,6 +5533,10 @@
 .variant-chip--omaha_plo { background: rgba(52, 152, 219, 0.18); color: #8cd3ff; border: 1px solid rgba(52, 152, 219, 0.4); }
 .variant-chip--short_deck { background: rgba(231, 76, 60, 0.2); color: #ffb3ba; border: 1px solid rgba(231, 76, 60, 0.42); }
 .variant-chip--pineapple { background: rgba(242, 208, 121, 0.2); color: #ffe49c; border: 1px solid rgba(242, 208, 121, 0.45); }
+.variant-chip--big_o { background: rgba(168, 85, 247, 0.2); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.45); }
+.variant-chip--allin_or_fold { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+.variant-chip--bomb_pot { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.48); }
+.variant-chip--royal_holdem { background: rgba(34, 211, 238, 0.2); color: #a5f3fc; border: 1px solid rgba(34, 211, 238, 0.48); }
 
 .live-table-card__name {
   font-family: var(--font-display);
@@ -6646,4 +6668,23 @@
   border-color: rgba(34, 211, 238, 0.55) !important;
   color: #67e8f9 !important;
   box-shadow: inset 0 -2px 0 #22d3ee, 0 0 14px rgba(34, 211, 238, 0.16) !important;
+}
+
+@keyframes cyberFloorDrift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 0 64px, 0 64px;
+  }
+}
+
+.cyber-variant-deck--wide {
+  grid-template-columns: repeat(4, minmax(128px, 165px));
+}
+
+@media (max-width: 760px) {
+  .cyber-variant-deck--wide {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+  }
 }

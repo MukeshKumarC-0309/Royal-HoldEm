@@ -82,6 +82,30 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const handleArcadeDelta = useCallback((delta: number, xpGain: number) => {
+    setCareerStats((prev) => {
+      const next: CareerStats = {
+        ...prev,
+        arcadeBankroll: Math.max(0, (prev.arcadeBankroll ?? 10000) + delta),
+        arcadeHandsPlayed: (prev.arcadeHandsPlayed ?? 0) + 1,
+        bonusXp: (prev.bonusXp ?? 0) + xpGain,
+      };
+      saveCareerStats(next);
+      return next;
+    });
+  }, []);
+
+  const handleArcadeTopUp = useCallback(() => {
+    setCareerStats((prev) => {
+      const next: CareerStats = {
+        ...prev,
+        arcadeBankroll: (prev.arcadeBankroll ?? 0) + 5000,
+      };
+      saveCareerStats(next);
+      return next;
+    });
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => {
@@ -338,6 +362,12 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleRabbitHunt = () => {
+    socket.emit('table:rabbitHunt', (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+    });
+  };
+
   const handleSendChat = (text: string, isEmote = false) => {
     socket.emit('chat:send', { text, isEmote });
   };
@@ -383,6 +413,7 @@ export const App: React.FC = () => {
               onDiscard={handleDiscard}
               onStartHand={handleStartHand}
               onResetTournament={handleResetTournament}
+              onRabbitHunt={handleRabbitHunt}
               onSendChat={handleSendChat}
               onSendEmote={handleSendEmote}
               onLeaveRoom={handleLeaveRoom}
@@ -407,6 +438,8 @@ export const App: React.FC = () => {
               onResetPrefs={resetPrefs}
               onResetStats={resetCareerStats}
               onClaimMission={handleClaimMission}
+              onArcadeDelta={handleArcadeDelta}
+              onArcadeTopUp={handleArcadeTopUp}
               onRefreshRooms={handleRefreshRooms}
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}

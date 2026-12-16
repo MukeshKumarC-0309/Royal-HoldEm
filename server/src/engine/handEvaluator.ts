@@ -312,11 +312,19 @@ export function evaluateHand(cards: Card[], shortDeck = false): EvaluatedHand | 
 export function evaluateHandForVariant(
   holeCards: Card[],
   communityCards: Card[],
-  variant: PokerVariant
+  variant: PokerVariant,
+  options?: { holeCardsCount?: number; deckType?: 'standard' | 'short_deck' | 'royal_20' }
 ): EvaluatedHand | null {
   if (holeCards.length < 2) return null;
 
-  if (variant === 'omaha_plo') {
+  const isOmahaFamily =
+    variant === 'omaha_plo' ||
+    variant === 'big_o' ||
+    (options?.holeCardsCount !== undefined && options.holeCardsCount >= 4);
+  const isShortDeck =
+    variant === 'short_deck' || options?.deckType === 'short_deck';
+
+  if (isOmahaFamily) {
     if (communityCards.length < 3) {
       return previewHoleCards(holeCards);
     }
@@ -337,7 +345,7 @@ export function evaluateHandForVariant(
                   communityCards[b2],
                   communityCards[b3],
                 ],
-                false
+                isShortDeck
               );
               if (!best || compareScores(hand.score, best.score) > 0) {
                 best = hand;
@@ -350,5 +358,5 @@ export function evaluateHandForVariant(
     return best;
   }
 
-  return evaluateHand([...holeCards, ...communityCards], variant === 'short_deck');
+  return evaluateHand([...holeCards, ...communityCards], isShortDeck);
 }

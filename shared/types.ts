@@ -5,7 +5,27 @@ export type PokerVariant =
   | 'texas_holdem'
   | 'omaha_plo'
   | 'short_deck'
-  | 'pineapple';
+  | 'pineapple'
+  | 'big_o'
+  | 'allin_or_fold'
+  | 'bomb_pot'
+  | 'royal_holdem';
+
+export type DeckType = 'standard' | 'short_deck' | 'royal_20';
+export type BettingStructure = 'no_limit' | 'pot_limit' | 'all_in_fold';
+export type TableGameMode = 'standard' | 'turbo' | 'bounty' | 'bomb_pot' | 'spin' | 'custom';
+
+export interface CustomGameRules {
+  holeCardsOverride?: 2 | 3 | 4 | 5;
+  deckType?: DeckType;
+  bettingStructure?: BettingStructure;
+  bombPotEveryNHands?: number; // 0 = off, 1 = every hand, 3 = every 3 hands
+  anteMultiplierBB?: number; // e.g., 0, 0.25, 0.5, 1
+  mysteryBountyAmount?: number; // bonus award when knocking out a player
+  turboBlindStepHands?: number; // blinds increase 1.5x every N hands (0 = off)
+  rabbitHuntEnabled?: boolean;
+  spinMultiplierEnabled?: boolean;
+}
 
 export interface VariantInfo {
   id: PokerVariant;
@@ -14,6 +34,8 @@ export interface VariantInfo {
   houseCode: string;
   holeCards: number;
   deckSize: number;
+  deckType: DeckType;
+  bettingStructure: BettingStructure;
   bettingLabel: string;
   tagline: string;
   keyRule: string;
@@ -27,6 +49,8 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     houseCode: 'ROYALE',
     holeCards: 2,
     deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'no_limit',
     bettingLabel: 'No-Limit',
     tagline: 'Classic 2-card No-Limit strategy & bluffs',
     keyRule: 'Best 5 cards using any combination of 2 hole + 5 board cards',
@@ -38,6 +62,8 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     houseCode: 'OMAHA4',
     holeCards: 4,
     deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'pot_limit',
     bettingLabel: 'Pot-Limit',
     tagline: '4 hole cards, massive draws & pot-sized raises',
     keyRule: 'Must use EXACTLY 2 hole cards + 3 board cards • Raises capped at pot',
@@ -49,6 +75,8 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     houseCode: 'DECK6P',
     holeCards: 2,
     deckSize: 36,
+    deckType: 'short_deck',
+    bettingStructure: 'no_limit',
     bettingLabel: 'No-Limit + Ante',
     tagline: '36-card stripped deck (6–A) with explosive equities',
     keyRule: 'Flush beats Full House • A-6-7-8-9 low straight • Every hand has Antes',
@@ -60,9 +88,63 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     houseCode: 'PINE3C',
     holeCards: 3,
     deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'no_limit',
     bettingLabel: 'No-Limit • Discard',
     tagline: 'Dealt 3 hole cards — discard 1 after seeing the Flop',
     keyRule: 'Choose 1 card to discard face-down after the Flop before betting',
+  },
+  big_o: {
+    id: 'big_o',
+    name: 'Big O (5-Card PLO)',
+    shortName: 'Big O 5-Card',
+    houseCode: 'BIGO5C',
+    holeCards: 5,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'pot_limit',
+    bettingLabel: 'Pot-Limit 5-Card',
+    tagline: '5 hole cards per player for colossal wrap draws & coolers',
+    keyRule: 'Must use EXACTLY 2 of your 5 hole cards + 3 board cards • Pot-Limit',
+  },
+  allin_or_fold: {
+    id: 'allin_or_fold',
+    name: 'All-In or Fold',
+    shortName: 'All-In / Fold',
+    houseCode: 'AOFVIP',
+    holeCards: 2,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'all_in_fold',
+    bettingLabel: 'Push or Fold',
+    tagline: 'Hyper-adrenaline format — only two buttons: ALL-IN or FOLD',
+    keyRule: 'Zero min-betting: shove your entire stack or surrender the pot immediately',
+  },
+  bomb_pot: {
+    id: 'bomb_pot',
+    name: 'Bomb Pot Arena',
+    shortName: 'Bomb Pot',
+    houseCode: 'BOMBPOT',
+    holeCards: 2,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'no_limit',
+    bettingLabel: '4×BB Ante • Instant Flop',
+    tagline: 'Every player posts 4×BB ante & skips straight to a multi-way Flop',
+    keyRule: 'No preflop betting — guaranteed multi-way action straight onto the Flop',
+  },
+  royal_holdem: {
+    id: 'royal_holdem',
+    name: 'Royal Flush 20',
+    shortName: 'Royal 20',
+    houseCode: 'ROYAL20',
+    holeCards: 2,
+    deckSize: 20,
+    deckType: 'royal_20',
+    bettingStructure: 'no_limit',
+    bettingLabel: '20-Card VIP Deck',
+    tagline: 'Pure 10-J-Q-K-A Broadway deck where monsters clash every hand',
+    keyRule: 'Only 10 through Ace exist (20 cards) • Straight Flush & Quads hit constantly',
   },
 };
 
@@ -128,6 +210,7 @@ export type TransactionType =
   | 'ALL_IN'
   | 'POT_WIN'
   | 'SIDE_POT_WIN'
+  | 'BOUNTY_WIN'
   | 'UNCALLED_RETURN'
   | 'ELIMINATED';
 
@@ -148,6 +231,15 @@ export interface TransactionRecord {
   note: string;
 }
 
+export interface PlayerHudStats {
+  handsPlayed: number;
+  vpipCount: number;
+  pfrCount: number;
+  aggressionActions: number;
+  knockouts: number;
+  bountiesWon: number;
+}
+
 export interface PlayerPublicState {
   id: string;
   name: string;
@@ -166,6 +258,7 @@ export interface PlayerPublicState {
   sittingOut: boolean;
   hasActed: boolean;
   needsDiscard: boolean;
+  hudStats: PlayerHudStats;
   lastAction?: {
     type: PlayerActionType | 'blind' | 'ante' | 'discard';
     amount?: number;
@@ -205,6 +298,8 @@ export interface TableEmoteEvent {
 export interface RoomSettings {
   name: string;
   variant: PokerVariant;
+  gameMode?: TableGameMode;
+  customRules?: CustomGameRules;
   smallBlind: number;
   bigBlind: number;
   startingChips: number;
@@ -216,6 +311,8 @@ export interface RoomSummary {
   roomId: string;
   name: string;
   variant: PokerVariant;
+  gameMode: TableGameMode;
+  customRules?: CustomGameRules;
   playerCount: number;
   maxPlayers: number;
   smallBlind: number;
@@ -224,13 +321,28 @@ export interface RoomSummary {
   phase: GamePhase;
 }
 
+export interface BountyEvent {
+  id: string;
+  winnerId: string;
+  winnerName: string;
+  victimName: string;
+  amount: number;
+  tier: 'SILVER' | 'GOLD' | 'ROYAL';
+}
+
 export interface TableState {
   roomId: string;
   settings: RoomSettings;
   phase: GamePhase;
   handNumber: number;
+  effectiveSmallBlind: number;
+  effectiveBigBlind: number;
+  effectiveBettingStructure: BettingStructure;
+  isBombPotHand: boolean;
+  spinMultiplier: number;
   seats: (PlayerPublicState | null)[]; // Length 6
   communityCards: Card[];
+  rabbitCards: Card[];
   pots: Pot[];
   totalPot: number;
   totalChipsInPlay: number;
@@ -240,10 +352,11 @@ export interface TableState {
   activeSeatIndex: number; // -1 if nobody's turn
   currentBet: number;
   minRaise: number;
-  maxBetForActive: number | null; // Enforces Pot-Limit cap in PLO
+  maxBetForActive: number | null; // Enforces Pot-Limit cap in PLO/Big-O
   turnDeadline: number | null; // epoch ms
   winners: ShowdownWinner[];
   winningCardIds: string[];
+  bountyEvent: BountyEvent | null;
   champion: {
     playerId: string;
     playerName: string;
@@ -258,6 +371,7 @@ export interface TableState {
   isHost: boolean;
   yourBestHand?: EvaluatedHand | null;
   canStart: boolean;
+  canRabbitHunt: boolean;
 }
 
 export interface CreateRoomPayload {
@@ -265,6 +379,8 @@ export interface CreateRoomPayload {
   avatar: string;
   roomName: string;
   variant: PokerVariant;
+  gameMode?: TableGameMode;
+  customRules?: CustomGameRules;
   smallBlind: number;
   bigBlind: number;
   startingChips: number;

@@ -39,6 +39,7 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
   ALL_IN: 'ALL-IN',
   POT_WIN: 'POT WIN',
   SIDE_POT_WIN: 'SIDE POT',
+  BOUNTY_WIN: 'BOUNTY',
   UNCALLED_RETURN: 'RETURN',
   ELIMINATED: 'BUSTED',
 };

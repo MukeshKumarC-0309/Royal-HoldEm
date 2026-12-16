@@ -17,6 +17,7 @@ interface ActionBarProps {
   onAction: (action: PlayerActionType, amount?: number) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
+  onRabbitHunt: () => void;
 }
 
 export const ActionBar: React.FC<ActionBarProps> = ({
@@ -24,6 +25,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onAction,
   onStartHand,
   onResetTournament,
+  onRabbitHunt,
 }) => {
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const isMyTurn =
@@ -34,7 +36,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     state.phase !== 'DISCARD' &&
     state.phase !== 'SHOWDOWN';
 
-  const isPotLimit = state.settings.variant === 'omaha_plo';
+  const isPotLimit = state.effectiveBettingStructure === 'pot_limit';
+  const isAllInOrFold = state.effectiveBettingStructure === 'all_in_fold';
   const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
   const stackMax = hero ? hero.currentBet + hero.chips : 0;
   const maxTotalBet =
@@ -45,13 +48,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     if (!hero) return 0;
     const raw =
       state.currentBet === 0
-        ? state.settings.bigBlind
+        ? state.effectiveBigBlind
         : state.currentBet + state.minRaise;
     return Math.min(raw, maxTotalBet);
-  }, [hero, state.currentBet, state.minRaise, state.settings.bigBlind, maxTotalBet]);
+  }, [hero, state.currentBet, state.minRaise, state.effectiveBigBlind, maxTotalBet]);
 
-  const canRaise = Boolean(hero && maxTotalBet > state.currentBet && hero.chips > toCall);
-  const stepSize = Math.max(5, state.settings.smallBlind);
+  const canRaise = Boolean(
+    hero && !isAllInOrFold && maxTotalBet > state.currentBet && hero.chips > toCall
+  );
+  const stepSize = Math.max(5, state.effectiveSmallBlind);
   const [betAmount, setBetAmount] = useState<number>(minBetTarget);
 
   useEffect(() => {
@@ -218,6 +223,52 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           ) : (
             <span>Dealing cards from the shoe...</span>
           )}
+        </div>
+        {state.canRabbitHunt && (
+          <button
+            type="button"
+            className="btn-casino btn-casino--gold"
+            onClick={() => {
+              soundEngine.play('click');
+              onRabbitHunt();
+            }}
+          >
+            <Sparkles size={14} />
+            <span>Rabbit Hunt</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (isAllInOrFold) {
+    return (
+      <div className="action-console action-console--active">
+        <div className="console-top-row">
+          {state.yourBestHand && (
+            <div className="hand-strength-pill">
+              <span className="hand-strength-label">HAND</span>
+              <span className="hand-strength-value">{state.yourBestHand.description}</span>
+            </div>
+          )}
+          <span className="text-[11px] font-mono uppercase tracking-widest text-amber-300">
+            All-In or Fold Mode — Push or Surrender
+          </span>
+        </div>
+        <div className="console-buttons">
+          <button className="btn-casino btn-casino--fold" onClick={() => onAction('fold')}>
+            <span className="btn-label">FOLD</span>
+            <kbd className="btn-hotkey">F</kbd>
+          </button>
+          <button
+            className="btn-casino btn-casino--allin"
+            onClick={() => onAction('all-in')}
+            disabled={hero.chips <= 0}
+          >
+            <Flame size={14} />
+            <span className="btn-label">ALL-IN ${stackMax.toLocaleString()}</span>
+            <kbd className="btn-hotkey">A</kbd>
+          </button>
         </div>
       </div>
     );

@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
+import { SpotlightBentoCard } from './DynamicUI';
 import {
   POKER_VARIANTS,
   type PokerVariant,
@@ -24,11 +25,15 @@ interface LiveTablesTabProps {
 }
 
 const FILTER_OPTIONS: { id: 'all' | PokerVariant; label: string }[] = [
-  { id: 'all', label: 'All Variants' },
-  { id: 'texas_holdem', label: "Texas Hold'em" },
-  { id: 'omaha_plo', label: 'Pot-Limit Omaha' },
-  { id: 'short_deck', label: 'Short Deck 6+' },
-  { id: 'pineapple', label: 'Crazy Pineapple' },
+  { id: 'all', label: 'All 8 Modes' },
+  { id: 'texas_holdem', label: "Hold'em" },
+  { id: 'omaha_plo', label: 'Omaha PLO' },
+  { id: 'big_o', label: 'Big O 5-Card' },
+  { id: 'short_deck', label: 'Short Deck' },
+  { id: 'pineapple', label: 'Pineapple' },
+  { id: 'allin_or_fold', label: 'All-In / Fold' },
+  { id: 'bomb_pot', label: 'Bomb Pot' },
+  { id: 'royal_holdem', label: 'Royal 20' },
 ];
 
 export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
@@ -129,17 +134,23 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.04 }}
-              whileHover={{ y: -3 }}
-              className="p-5 rounded-2xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.09] hover:border-cyan-400/45 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.5)] flex flex-col gap-3 transition-colors"
             >
-              <div className="flex items-center justify-between">
-                <span className={`variant-chip variant-chip--${room.variant}`}>
-                  {vInfo.shortName}
-                </span>
-                <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-cyan-300 tracking-widest">
-                  {room.roomId}
-                </span>
-              </div>
+              <SpotlightBentoCard className="p-5 rounded-2xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.09] hover:border-cyan-400/45 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.5)] flex flex-col gap-3 transition-colors h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`variant-chip variant-chip--${room.variant}`}>
+                      {vInfo.shortName}
+                    </span>
+                    {room.gameMode && room.gameMode !== 'standard' && (
+                      <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-amber-200 font-mono text-[9.5px] font-bold uppercase">
+                        {room.gameMode}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-cyan-300 tracking-widest shrink-0">
+                    {room.roomId}
+                  </span>
+                </div>
 
               <div>
                 <h3
@@ -210,6 +221,7 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                   <ArrowRight size={13} />
                 </button>
               </div>
+              </SpotlightBentoCard>
             </motion.div>
           );
         })}

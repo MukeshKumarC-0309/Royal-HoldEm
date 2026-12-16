@@ -1,9 +1,17 @@
 import crypto from 'node:crypto';
-import type { Card, PokerVariant, Rank, Suit } from '../../../shared/types.js';
+import {
+  POKER_VARIANTS,
+  type Card,
+  type DeckType,
+  type PokerVariant,
+  type Rank,
+  type Suit,
+} from '../../../shared/types.js';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 const FULL_RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 const SHORT_DECK_RANKS: Rank[] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
+const ROYAL_20_RANKS: Rank[] = [10, 11, 12, 13, 14];
 
 const RANK_CODES: Record<Rank, string> = {
   2: '2',
@@ -28,8 +36,18 @@ const SUIT_CODES: Record<Suit, string> = {
   clubs: 'c',
 };
 
-export function createDeck(variant: PokerVariant = 'texas_holdem'): Card[] {
-  const ranks = variant === 'short_deck' ? SHORT_DECK_RANKS : FULL_RANKS;
+export function createDeck(
+  variant: PokerVariant = 'texas_holdem',
+  deckTypeOverride?: DeckType
+): Card[] {
+  const effectiveType = deckTypeOverride ?? POKER_VARIANTS[variant]?.deckType ?? 'standard';
+  const ranks =
+    effectiveType === 'royal_20'
+      ? ROYAL_20_RANKS
+      : effectiveType === 'short_deck'
+      ? SHORT_DECK_RANKS
+      : FULL_RANKS;
+
   const deck: Card[] = [];
   for (const suit of SUITS) {
     for (const rank of ranks) {

@@ -326,4 +326,59 @@ describe('PokerTable Engine', () => {
     expect(table.seats[0]?.holeCards.length).toBe(2);
     expect(table.seats[1]?.holeCards.length).toBe(2);
   });
+
+  it('creates a 20-card deck for Royal Flush 20 variant', () => {
+    const deck = createDeck('royal_holdem');
+    expect(deck.length).toBe(20);
+    expect(deck.every((card) => card.rank >= 10)).toBe(true);
+  });
+
+  it('deals 5 hole cards in Big O and enforces exact 2+3 Omaha evaluation', () => {
+    const hand = evaluateHandForVariant(
+      [c('As'), c('Ac'), c('Ks'), c('Qs'), c('2d')],
+      [c('Js'), c('10s'), c('3s'), c('4h'), c('9c')],
+      'big_o'
+    );
+    expect(hand?.category).toBe('Flush');
+  });
+
+  it('enforces Push-or-Fold only in All-In or Fold mode', () => {
+    const table = new PokerTable(
+      'AOF_TEST',
+      { ...defaultSettings, variant: 'allin_or_fold' },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const first = table.seats[table.activeSeatIndex]!;
+    expect(table.handleAction(first.id, 'call').ok).toBe(false);
+    expect(table.handleAction(first.id, 'all-in').ok).toBe(true);
+  });
+
+  it('skips Preflop to Flop in Bomb Pot and supports Rabbit Hunt after early fold', () => {
+    const table = new PokerTable(
+      'BOMB_TEST',
+      { ...defaultSettings, variant: 'bomb_pot' },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    expect(table.phase).toBe('FLOP');
+    expect(table.communityCards.length).toBe(3);
+
+    const active = table.seats[table.activeSeatIndex]!;
+    table.handleAction(active.id, 'fold');
+    expect(table.phase).toBe('SHOWDOWN');
+
+    const rabbit = table.rabbitHunt();
+    expect(rabbit.ok).toBe(true);
+    expect(rabbit.cards?.length).toBe(2);
+    expect(table.rabbitCards.length).toBe(2);
+  });
 });

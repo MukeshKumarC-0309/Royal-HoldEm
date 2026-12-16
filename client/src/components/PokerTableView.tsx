@@ -53,6 +53,7 @@ interface PokerTableViewProps {
   onDiscard: (cardId: string) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
+  onRabbitHunt: () => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
   onSendEmote: (emoji: string, label: string) => void;
   onLeaveRoom: () => void;
@@ -74,6 +75,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onDiscard,
   onStartHand,
   onResetTournament,
+  onRabbitHunt,
   onSendChat,
   onSendEmote,
   onLeaveRoom,
@@ -207,17 +209,27 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               <span>·</span>
               <span>{variantInfo.bettingLabel}</span>
               <span>·</span>
-              <span className="font-mono">
-                ${state.settings.smallBlind}/${state.settings.bigBlind}
+              <span className="font-mono text-emerald-300">
+                ${state.effectiveSmallBlind}/${state.effectiveBigBlind}
               </span>
               <span>·</span>
               <span className="font-mono">Hand #{state.handNumber}</span>
+              {state.spinMultiplier > 1 && (
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-mono text-[10px] font-bold">
+                  {state.spinMultiplier}× SPIN
+                </span>
+              )}
+              {state.isBombPotHand && (
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono text-[10px] font-bold">
+                  BOMB POT
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         <button
-          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-cyan-400/30 transition cursor-pointer"
+          className="hidden sm:inline-flex cyber-btn-ghost cyber-btn-sm"
           onClick={copyRoomCode}
           title="Copy Access Code to invite up to 5 friends"
         >
@@ -237,7 +249,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         <div className="flex items-center gap-1.5">
           {state.isHost && seatedCount < 6 && (
             <button
-              className="h-8 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+              className="cyber-btn-ghost cyber-btn-sm"
               onClick={() => onAddBot()}
               title="Add an AI player to an empty seat (Host only)"
             >
@@ -248,7 +260,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           {isSeated && (
             <button
-              className="h-8 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+              className="cyber-btn-ghost cyber-btn-sm"
               onClick={onStandUp}
               title="Stand up to spectate"
             >
@@ -258,10 +270,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           )}
 
           <button
-            className={`h-8 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`cyber-btn-ghost cyber-btn-sm ${
               drawerOpen && drawerTab === 'ledger'
-                ? 'bg-cyan-400/20 border-cyan-400/50 text-cyan-200'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200'
+                ? 'border-cyan-400/60 text-cyan-200'
+                : ''
             }`}
             onClick={() => openDrawer('ledger')}
             title="Open Audited Transaction Ledger"
@@ -271,10 +283,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </button>
 
           <button
-            className={`h-8 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`cyber-btn-ghost cyber-btn-sm ${
               drawerOpen && drawerTab === 'chat'
-                ? 'bg-cyan-400/20 border-cyan-400/50 text-cyan-200'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200'
+                ? 'border-cyan-400/60 text-cyan-200'
+                : ''
             }`}
             onClick={() => openDrawer('chat')}
           >
@@ -282,9 +294,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             <span className="hidden sm:inline">Chat</span>
           </button>
 
-          <div className="flex items-center h-8 p-0.5 gap-0.5 rounded-full bg-white/[0.05] border border-white/10">
+          <div className="flex items-center h-8 p-0.5 gap-0.5 rounded-lg bg-white/[0.05] border border-white/10">
             <button
-              className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+              className={`w-7 h-7 rounded-md flex items-center justify-center transition cursor-pointer ${
                 rulesOpen ? 'bg-cyan-400/20 text-cyan-300' : 'text-slate-300 hover:bg-white/10'
               }`}
               onClick={() => setRulesOpen((v) => !v)}
@@ -294,7 +306,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             </button>
 
             <button
-              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             >
@@ -302,7 +314,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             </button>
 
             <button
-              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
               onClick={onToggleMute}
               title={prefs.muted ? 'Unmute sounds' : 'Mute sounds'}
             >
@@ -310,7 +322,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             </button>
 
             <button
-              className="w-7 h-7 rounded-full flex items-center justify-center text-cyan-300 hover:bg-cyan-400/15 transition cursor-pointer"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-cyan-300 hover:bg-cyan-400/15 transition cursor-pointer"
               onClick={onOpenSettings}
               title="Table & UI Settings"
             >
@@ -319,7 +331,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </div>
 
           <button
-            className="h-8 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-semibold text-rose-200 flex items-center gap-1.5 transition cursor-pointer"
+            className="cyber-btn-ghost cyber-btn-sm border-rose-500/45 text-rose-200 hover:border-rose-400"
             onClick={onLeaveRoom}
             title="Return to Arena"
           >
@@ -442,10 +454,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       )}
                     </div>
 
-                    {/* 5 Community Card Slots */}
+                    {/* 5 Community Card Slots + Rabbit Hunt Ghosts */}
                     <div className="community-board">
                       {[0, 1, 2, 3, 4].map((slotIdx) => {
                         const card = state.communityCards[slotIdx] ?? null;
+                        const rabbitIdx = slotIdx - state.communityCards.length;
+                        const rabbitCard =
+                          !card && rabbitIdx >= 0 ? state.rabbitCards[rabbitIdx] ?? null : null;
                         const isHighlighted = Boolean(
                           card &&
                             state.phase === 'SHOWDOWN' &&
@@ -459,7 +474,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                         );
 
                         return (
-                          <div key={slotIdx} className="board-slot">
+                          <div key={slotIdx} className="board-slot relative">
                             {card ? (
                               <PlayingCard
                                 key={`${state.handNumber}-${card.id}`}
@@ -470,6 +485,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                                 dealFrom="shoe"
                                 dealDelayMs={slotIdx < 3 ? slotIdx * 130 : 0}
                               />
+                            ) : rabbitCard ? (
+                              <div className="relative opacity-75 ring-1 ring-cyan-400/60 rounded-lg">
+                                <PlayingCard card={rabbitCard} size="lg" />
+                                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/50 text-[8.5px] font-mono font-bold text-cyan-200 tracking-widest">
+                                  RABBIT
+                                </span>
+                              </div>
                             ) : (
                               <div className="board-slot-placeholder" />
                             )}
@@ -477,6 +499,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                         );
                       })}
                     </div>
+
+                    {state.bountyEvent && (
+                      <div className="mt-1 px-3 py-1 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 font-mono text-[11px] font-bold">
+                        💎 {state.bountyEvent.tier} BOUNTY CHEST: {state.bountyEvent.winnerName} KO&apos;d{' '}
+                        {state.bountyEvent.victimName} (+${state.bountyEvent.amount.toLocaleString()})
+                      </div>
+                    )}
 
                     {/* Showdown Golden Sparkle Burst */}
                     {state.phase === 'SHOWDOWN' && state.winners.length > 0 && (
@@ -566,6 +595,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onAction={onAction}
           onStartHand={onStartHand}
           onResetTournament={onResetTournament}
+          onRabbitHunt={onRabbitHunt}
         />
       </footer>
 
