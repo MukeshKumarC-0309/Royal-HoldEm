@@ -6,6 +6,8 @@ import type {
   TableEmoteEvent,
 } from '@shared/types';
 import { ChipStack } from './ChipStack';
+import { CyberAvatar } from './CyberAvatar';
+import { EmoteGlyph } from './EmoteBar';
 import { PlayingCard } from './PlayingCard';
 
 interface PlayerSeatProps {
@@ -113,7 +115,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - remainingRatio);
   const timerColor =
-    remainingRatio > 0.45 ? '#2ecc71' : remainingRatio > 0.22 ? '#f39c12' : '#e74c3c';
+    remainingRatio > 0.45 ? '#22d3ee' : remainingRatio > 0.22 ? '#f59e0b' : '#f43f5e';
 
   const isWinner = Boolean(winnerInfo);
   const hasCards = player.holeCards.length > 0 && !player.eliminated;
@@ -216,7 +218,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
       {/* Floating Live Table Emote Bubble */}
       {activeEmote && (
         <div key={activeEmote.id} className="seat-emote-bubble">
-          <span className="seat-emote-emoji">{activeEmote.emoji}</span>
+          <EmoteGlyph code={activeEmote.emoji} size={15} />
           {activeEmote.label && (
             <span className="seat-emote-label">{activeEmote.label}</span>
           )}
@@ -235,7 +237,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           </button>
         )}
 
-        {/* Avatar Medallion + Countdown Ring */}
+        {/* Vector Emblem Medallion + Countdown Ring */}
         <div className="avatar-medallion">
           {isActive && turnDeadline && (
             <svg className="timer-ring" viewBox="0 0 60 60">
@@ -262,9 +264,11 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
               />
             </svg>
           )}
-          <span className="avatar-emoji">
-            {player.eliminated ? <Skull size={18} className="eliminated-skull" /> : player.avatar}
-          </span>
+          {player.eliminated ? (
+            <Skull size={18} className="text-rose-400" />
+          ) : (
+            <CyberAvatar avatar={player.avatar} size="md" className="border-none bg-transparent shadow-none" />
+          )}
           {player.isBot && !player.eliminated && (
             <span className="bot-badge" title="AI Opponent">
               <Bot size={9} />

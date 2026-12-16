@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Award,
@@ -14,6 +15,7 @@ import {
   Play,
   PlusCircle,
   Settings,
+  Spade,
   Volume2,
   VolumeX,
   X,
@@ -31,10 +33,12 @@ import { computeVipRank, type CareerStats } from '../types/careerStats';
 import type { UserPreferences } from '../types/preferences';
 import { CareerProfileTab } from './CareerProfileTab';
 import { ChipStack } from './ChipStack';
+import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
 import { CustomizeVaultTab } from './CustomizeVaultTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
 import { PlayingCard } from './PlayingCard';
+import { SpatialBackdrop } from './SpatialBackdrop';
 
 type HomeNavTab = 'home' | 'tables' | 'academy' | 'career' | 'vault';
 
@@ -52,8 +56,6 @@ interface LobbyViewProps {
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
 }
-
-const AVATARS = ['🎩', '♠️', '👑', '💎', '🦅', '🔥', '🍸', '🃏'];
 
 const VARIANT_ORDER: PokerVariant[] = [
   'texas_holdem',
@@ -110,7 +112,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     () => localStorage.getItem('royal_holdem_name') || ''
   );
   const [avatar, setAvatar] = useState(
-    () => localStorage.getItem('royal_holdem_avatar') || '🎩'
+    () => localStorage.getItem('royal_holdem_avatar') || 'crest-apex'
   );
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -121,10 +123,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [validating, setValidating] = useState(false);
 
   const [selectedVariant, setSelectedVariant] = useState<PokerVariant>('texas_holdem');
-  const [roomName, setRoomName] = useState('Private Monte Carlo Table');
+  const [roomName, setRoomName] = useState('Monte Carlo Quantum Salon');
   const [presetIdx, setPresetIdx] = useState(1);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
   const [showHostModal, setShowHostModal] = useState(false);
+  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const fullCode = codeChars.join('').toUpperCase();
@@ -247,553 +250,660 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     });
   };
 
-  return (
-    <div className={`poker-home-shell theme-felt--${prefs.feltTheme}`}>
-      {/* Atmospheric Lighting, Ambient Gold Particles & Backlit Felt Backdrop */}
-      <div className="room-spotlight" />
-      <div className="ambient-particles" aria-hidden="true">
-        <span className="gold-mote mote--1" />
-        <span className="gold-mote mote--2" />
-        <span className="gold-mote mote--3" />
-        <span className="gold-mote mote--4" />
-        <span className="gold-mote mote--5" />
-        <span className="gold-mote mote--6" />
-      </div>
-      {activeNav === 'home' && <div className="home-felt-backdrop" />}
-      <div className="room-vignette" />
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setCardTilt({ rx: -py * 14, ry: px * 18 });
+  };
 
-      {/* AAA Persistent Top Navigation Bar */}
-      <header className="home-topbar home-topbar--aaa">
+  const navItems: { id: HomeNavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'home', label: 'Arena', icon: <Home size={14} /> },
+    { id: 'tables', label: 'Live Tables', icon: <Flame size={14} />, badge: rooms.length },
+    { id: 'academy', label: 'Academy', icon: <GraduationCap size={14} /> },
+    { id: 'career', label: 'Career', icon: <Award size={14} /> },
+    { id: 'vault', label: 'Vault', icon: <Palette size={14} /> },
+  ];
+
+  return (
+    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden text-slate-100">
+      <SpatialBackdrop accent={prefs.feltTheme} />
+
+      {/* Spatial Table Horizon Glow behind Hero */}
+      {activeNav === 'home' && (
+        <div
+          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[min(1180px,90vw)] h-[min(520px,60vh)] rounded-full pointer-events-none z-[1] border border-white/[0.06]"
+          style={{
+            background:
+              'radial-gradient(ellipse at 50% 45%, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 55%, transparent 80%)',
+            boxShadow:
+              '0 0 120px rgba(34,211,238,0.09), inset 0 1px 0 rgba(255,255,255,0.08)',
+          }}
+        />
+      )}
+
+      {/* Apple-Style Liquid Glass Header */}
+      <header className="relative z-30 h-16 px-6 flex items-center justify-between gap-4 border-b border-white/[0.07] bg-black/30 backdrop-blur-2xl">
         <button
           type="button"
-          className="lobby-brand brand-click-btn"
           onClick={() => setActiveNav('home')}
+          className="flex items-center gap-3 group cursor-pointer"
         >
-          <div className="lobby-logo-badge lobby-logo-badge--sm">
-            <Crown size={20} />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-white/15 to-white/[0.03] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.18)] group-hover:border-cyan-400/50 transition">
+            <Spade size={17} className="text-cyan-300" />
           </div>
-          <div style={{ textAlign: 'left' }}>
-            <span className="home-brand-title">ROYAL CLUB</span>
-            <span className="home-brand-sub">MONTE CARLO SALON</span>
+          <div className="text-left">
+            <div
+              className="text-sm font-bold tracking-[0.18em] text-white leading-tight"
+              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            >
+              ROYAL<span className="text-cyan-400">//</span>HOLD&apos;EM
+            </div>
+            <div className="text-[10px] font-medium tracking-[0.22em] text-slate-400 uppercase">
+              Spatial Poker Suite
+            </div>
           </div>
         </button>
 
-        {/* Primary 5-Tab Navigation Dock */}
-        <nav className="aaa-primary-nav" aria-label="Primary Navigation">
-          <button
-            type="button"
-            className={`aaa-nav-tab ${activeNav === 'home' ? 'is-active' : ''}`}
-            onClick={() => setActiveNav('home')}
-          >
-            <Home size={15} />
-            <span>Home</span>
-          </button>
-
-          <button
-            type="button"
-            className={`aaa-nav-tab ${activeNav === 'tables' ? 'is-active' : ''}`}
-            onClick={() => {
-              onRefreshRooms();
-              setActiveNav('tables');
-            }}
-          >
-            <Flame size={15} />
-            <span>Live Tables</span>
-            <span className="nav-count-badge">{rooms.length}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`aaa-nav-tab ${activeNav === 'academy' ? 'is-active' : ''}`}
-            onClick={() => setActiveNav('academy')}
-          >
-            <GraduationCap size={15} />
-            <span>Academy</span>
-          </button>
-
-          <button
-            type="button"
-            className={`aaa-nav-tab ${activeNav === 'career' ? 'is-active' : ''}`}
-            onClick={() => setActiveNav('career')}
-          >
-            <Award size={15} />
-            <span>Career</span>
-          </button>
-
-          <button
-            type="button"
-            className={`aaa-nav-tab ${activeNav === 'vault' ? 'is-active' : ''}`}
-            onClick={() => setActiveNav('vault')}
-          >
-            <Palette size={15} />
-            <span>Vault</span>
-          </button>
+        {/* Segmented Apple-Physics Navigation Pill */}
+        <nav
+          className="hidden md:flex items-center p-1 rounded-full bg-white/[0.04] border border-white/[0.09] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          aria-label="Primary Navigation"
+        >
+          {navItems.map((item) => {
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'tables') onRefreshRooms();
+                  setActiveNav(item.id);
+                }}
+                className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="aaa-nav-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-white/[0.11] border border-white/15 shadow-[0_2px_12px_rgba(34,211,238,0.18)]"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-cyan-400/20 text-cyan-300">
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Top-Right Profile & Utility Cluster */}
-        <div className="home-topbar-right">
-          <div className="home-profile-pill">
+        {/* Top-Right Identity & Hardware Control Capsule */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex items-center h-10 pl-1.5 pr-3.5 gap-2.5 rounded-full bg-white/[0.05] border border-white/[0.11] focus-within:border-cyan-400/60 focus-within:shadow-[0_0_0_2px_rgba(34,211,238,0.16)] transition">
             <button
               type="button"
-              className="home-crest-trigger"
               onClick={() => setShowCrestMenu((v) => !v)}
-              title="Change your table crest"
+              title="Select Vector Crest"
+              className="hover:scale-105 transition cursor-pointer"
             >
-              {avatar}
+              <CyberAvatar avatar={avatar} size="sm" />
             </button>
             <input
               type="text"
-              className="home-name-input"
-              placeholder="Enter Username"
+              className="w-32 sm:w-36 bg-transparent border-none outline-none text-xs font-semibold text-white placeholder:text-slate-500"
+              placeholder="Enter Alias"
               value={playerName}
               maxLength={20}
               onChange={(e) => setPlayerName(e.target.value)}
               aria-label="Your display name"
             />
 
-            {showCrestMenu && (
-              <div className="crest-dropdown">
-                {AVATARS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    className={`mini-avatar-btn ${avatar === em ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      setAvatar(em);
-                      setShowCrestMenu(false);
-                    }}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-            )}
+            <AnimatePresence>
+              {showCrestMenu && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                  className="absolute top-12 left-0 z-50 grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[#0b0f18]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)]"
+                >
+                  {PLAYER_EMBLEMS.map((emb) => (
+                    <button
+                      key={emb.id}
+                      type="button"
+                      onClick={() => {
+                        setAvatar(emb.id);
+                        setShowCrestMenu(false);
+                      }}
+                      title={emb.label}
+                      className={`p-1 rounded-xl transition cursor-pointer ${
+                        avatar === emb.id
+                          ? 'bg-cyan-400/20 ring-1 ring-cyan-400'
+                          : 'hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <CyberAvatar avatar={emb.id} size="sm" />
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          <div className="utility-icon-group">
+          <div className="flex items-center h-10 p-1 gap-0.5 rounded-full bg-white/[0.05] border border-white/[0.1] backdrop-blur-xl">
             <button
               type="button"
-              className="utility-icon-btn"
               onClick={onToggleMute}
-              title={prefs.muted ? 'Unmute Casino Sounds' : 'Mute Casino Sounds'}
+              title={prefs.muted ? 'Unmute Audio' : 'Mute Audio'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
-              {prefs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {prefs.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
-
             <button
               type="button"
-              className="utility-icon-btn"
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
-
             <button
               type="button"
-              className="utility-icon-btn utility-icon-btn--accent"
               onClick={onOpenSettings}
-              title="Table & UI Settings"
+              title="System & UI Preferences"
+              className="h-8 px-3 rounded-full flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
             >
-              <Settings size={16} />
-              <span>Settings</span>
+              <Settings size={14} />
+              <span className="hidden sm:inline">Settings</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* =================================================================
-          TAB 1: HOME (CLEAN NON-SCROLLING ICONIC POKER LANDING)
-          ================================================================= */}
-      {activeNav === 'home' && (
-        <>
-          <main className="home-hero-stage">
-            {/* 4 Poker Variant Selector Pills */}
-            <div
-              className="variant-selector-bar"
-              role="tablist"
-              aria-label="Choose Poker Variant"
-            >
-              {VARIANT_ORDER.map((vid) => {
-                const v = POKER_VARIANTS[vid];
-                return (
-                  <button
-                    key={vid}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedVariant === vid}
-                    className={`variant-tab-pill ${selectedVariant === vid ? 'is-active' : ''}`}
-                    onClick={() => setSelectedVariant(vid)}
-                  >
-                    <span className="variant-tab-name">{v.shortName}</span>
-                    <span className="variant-tab-meta">
-                      {v.holeCards} Cards • {v.bettingLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="home-hero-visual">
-              <ChipStack
-                amount={1500}
-                size="md"
-                className="home-hero-chips home-hero-chips--left"
-              />
-              <div className={`home-hero-cards home-hero-cards--count-${heroCards.length}`}>
-                {heroCards.map((card, idx) => (
-                  <div
-                    key={`${selectedVariant}-${card.id}`}
-                    className={`home-hero-card home-hero-card--idx-${idx}`}
-                  >
-                    <PlayingCard card={card} size={heroCards.length >= 4 ? 'md' : 'lg'} />
-                  </div>
-                ))}
+      {/* Main Content Viewports */}
+      <AnimatePresence mode="wait">
+        {activeNav === 'home' && (
+          <motion.div
+            key="home-tab"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="relative z-10 flex-1 flex flex-col justify-between min-h-0"
+          >
+            <main className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center">
+              {/* Sleek Segmented Variant Switcher */}
+              <div
+                className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.09] backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
+                role="tablist"
+                aria-label="Choose Poker Variant"
+              >
+                {VARIANT_ORDER.map((vid) => {
+                  const v = POKER_VARIANTS[vid];
+                  const isSelected = selectedVariant === vid;
+                  return (
+                    <button
+                      key={vid}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedVariant(vid)}
+                      className={`relative px-4 py-2 rounded-xl flex flex-col items-center transition-colors cursor-pointer ${
+                        isSelected ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {isSelected && (
+                        <motion.span
+                          layoutId="variant-selector-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                          className="absolute inset-0 rounded-xl bg-gradient-to-b from-white/[0.14] to-white/[0.05] border border-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.16)]"
+                        />
+                      )}
+                      <span className="relative z-10 text-xs font-bold tracking-wide">
+                        {v.shortName}
+                      </span>
+                      <span className="relative z-10 text-[10px] text-slate-400">
+                        {v.holeCards} Cards · {v.bettingLabel}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <ChipStack
-                amount={2500}
-                size="md"
-                className="home-hero-chips home-hero-chips--right"
+
+              {/* Interactive 3D Pointer-Tilting Card Showcase */}
+              <div
+                onMouseMove={handleHeroMouseMove}
+                onMouseLeave={() => setCardTilt({ rx: 0, ry: 0 })}
+                className="flex items-end justify-center gap-6 py-1 perspective-[1000px]"
+              >
+                <ChipStack amount={1500} size="md" className="hidden sm:inline-flex" />
+
+                <motion.div
+                  animate={{ rotateX: cardTilt.rx, rotateY: cardTilt.ry }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                  className={`flex items-center justify-center home-hero-cards--count-${heroCards.length}`}
+                  style={{ transformStyle: 'preserve-3d' }}
+                >
+                  {heroCards.map((card, idx) => (
+                    <div
+                      key={`${selectedVariant}-${card.id}`}
+                      className={`home-hero-card home-hero-card--idx-${idx}`}
+                    >
+                      <PlayingCard
+                        card={card}
+                        size={heroCards.length >= 4 ? 'md' : 'lg'}
+                      />
+                    </div>
+                  ))}
+                </motion.div>
+
+                <ChipStack amount={2500} size="md" className="hidden sm:inline-flex" />
+              </div>
+
+              {/* Apple-Grade Display Headline */}
+              <div className="flex flex-col items-center gap-2 max-w-2xl">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-mono font-semibold tracking-[0.2em] uppercase bg-cyan-400/10 border border-cyan-400/25 text-cyan-300">
+                  {activeVariantInfo.bettingLabel} · {activeVariantInfo.deckSize}-Card Deck · 6-Max
+                </span>
+                <h1
+                  className="text-4xl sm:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-slate-100 to-slate-400 drop-shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                >
+                  {activeVariantInfo.name}
+                </h1>
+                <p className="text-sm text-slate-400 max-w-lg leading-relaxed">
+                  {activeVariantInfo.keyRule}
+                </p>
+              </div>
+
+              {/* Primary CTAs */}
+              <div className="flex items-center justify-center gap-3.5 flex-wrap">
+                <motion.button
+                  whileHover={{ scale: 1.02, y: -1 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="button"
+                  onClick={handlePlayNow}
+                  disabled={!connected}
+                  className="btn-shimmer h-12 px-8 rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-300 text-slate-950 font-bold text-sm tracking-wide flex items-center gap-2.5 shadow-[0_0_32px_rgba(34,211,238,0.4),inset_0_1px_0_rgba(255,255,255,0.8)] disabled:opacity-40 cursor-pointer"
+                >
+                  <Play size={16} fill="currentColor" />
+                  <span>LAUNCH {activeVariantInfo.shortName.toUpperCase()}</span>
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.02, y: -1 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="button"
+                  onClick={() => setShowHostModal(true)}
+                  disabled={!connected}
+                  className="h-12 px-6 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 hover:border-cyan-400/45 text-white font-semibold text-sm flex items-center gap-2 backdrop-blur-xl transition disabled:opacity-40 cursor-pointer"
+                >
+                  <PlusCircle size={16} className="text-cyan-300" />
+                  <span>Host Private Table</span>
+                </motion.button>
+              </div>
+
+              {/* Sleek Inline Access Code Capsule */}
+              <div className="flex flex-col items-center gap-1.5">
+                <form
+                  onSubmit={handleJoinSubmit}
+                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.1] backdrop-blur-2xl"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold tracking-widest text-cyan-300 pl-1">
+                    <KeyRound size={13} />
+                    <span>CODE</span>
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    {codeChars.map((ch, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          inputRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="text"
+                        maxLength={6}
+                        className={`w-8 h-9 rounded-lg text-center font-mono text-sm font-bold uppercase bg-black/45 border outline-none transition ${
+                          validatedRoom
+                            ? 'border-emerald-400 text-emerald-300'
+                            : codeError
+                            ? 'border-rose-400 text-rose-300'
+                            : 'border-white/15 text-cyan-200 focus:border-cyan-400 focus:bg-cyan-400/10'
+                        }`}
+                        value={ch}
+                        onChange={(e) => handleCodeChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleCodeKeyDown(idx, e)}
+                        aria-label={`Code character ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+                    className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-cyan-400/20 border border-white/15 hover:border-cyan-400/50 text-xs font-semibold text-white flex items-center gap-1.5 transition disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>Join</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </form>
+
+                {(validating || codeError || validatedRoom) && (
+                  <div className="text-xs">
+                    {validating && (
+                      <span className="text-slate-400">Verifying room uplink...</span>
+                    )}
+                    {codeError && (
+                      <span className="inline-flex items-center gap-1 text-rose-300 font-medium">
+                        <XCircle size={13} /> {codeError}
+                      </span>
+                    )}
+                    {validatedRoom && (
+                      <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
+                        <CheckCircle2 size={13} /> {validatedRoom.name} · $
+                        {validatedRoom.smallBlind}/${validatedRoom.bigBlind} (
+                        {validatedRoom.playerCount}/{validatedRoom.maxPlayers} seated)
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </main>
+
+            {/* Bottom Apple Bento Dock */}
+            <footer className="w-[min(1280px,96vw)] mx-auto pb-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                {
+                  id: 'tables' as const,
+                  icon: <Flame size={17} className="text-cyan-300" />,
+                  title: `Live Tables (${rooms.length})`,
+                  desc: 'Active salons & 6-max occupancy',
+                },
+                {
+                  id: 'academy' as const,
+                  icon: <GraduationCap size={17} className="text-indigo-300" />,
+                  title: 'Poker Academy',
+                  desc: 'Practice simulator, rankings & odds',
+                },
+                {
+                  id: 'career' as const,
+                  icon: <Award size={17} className="text-amber-300" />,
+                  title: 'Career & VIP Rank',
+                  desc: `${vipRank.title} · ${careerStats.handsPlayed} hands`,
+                },
+                {
+                  id: 'vault' as const,
+                  icon: <Palette size={17} className="text-emerald-300" />,
+                  title: 'Customization Vault',
+                  desc: 'Spatial felts, rails & 4-color deck',
+                },
+              ].map((card) => (
+                <motion.button
+                  key={card.id}
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.99 }}
+                  type="button"
+                  onClick={() => {
+                    if (card.id === 'tables') onRefreshRooms();
+                    setActiveNav(card.id);
+                  }}
+                  className="group flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/[0.035] hover:bg-white/[0.07] border border-white/[0.08] hover:border-cyan-400/35 backdrop-blur-2xl text-left shadow-[0_10px_30px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] transition cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 group-hover:border-cyan-400/40 transition">
+                    {card.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">
+                      {card.title}
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {card.desc}
+                    </div>
+                  </div>
+                </motion.button>
+              ))}
+            </footer>
+          </motion.div>
+        )}
+
+        {activeNav === 'tables' && (
+          <motion.main
+            key="tables-tab"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <LiveTablesTab
+              rooms={rooms}
+              connected={connected}
+              onRefresh={onRefreshRooms}
+              onJoinRoom={handleJoinDirect}
+              onOpenHostModal={() => setShowHostModal(true)}
+            />
+          </motion.main>
+        )}
+
+        {activeNav === 'academy' && (
+          <motion.main
+            key="academy-tab"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
+              <div>
+                <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
+                  Training &amp; Telemetry
+                </span>
+                <h2
+                  className="text-2xl sm:text-3xl font-bold text-white mt-1"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                >
+                  Poker Academy
+                </h2>
+              </div>
+              <LoungeExplorer
+                feltTheme={prefs.feltTheme}
+                cardBackTheme={prefs.cardBackTheme}
+                onFeltThemeChange={(feltTheme) => onUpdatePrefs({ feltTheme })}
+                onCardBackThemeChange={(cardBackTheme) =>
+                  onUpdatePrefs({ cardBackTheme })
+                }
               />
             </div>
+          </motion.main>
+        )}
 
-            <div className="home-hero-copy">
-              <span className="home-eyebrow">
-                {activeVariantInfo.bettingLabel.toUpperCase()} • {activeVariantInfo.deckSize}-CARD DECK • UP TO 6 PLAYERS
-              </span>
-              <h1 className="home-main-headline">
-                {activeVariantInfo.name.toUpperCase()}
-              </h1>
-              <p className="home-sub-headline">{activeVariantInfo.keyRule}</p>
-            </div>
+        {activeNav === 'career' && (
+          <motion.main
+            key="career-tab"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <CareerProfileTab
+              playerName={resolvedName}
+              avatar={avatar}
+              stats={careerStats}
+              onResetStats={onResetStats}
+            />
+          </motion.main>
+        )}
 
-            <div className="home-primary-actions">
-              <button
-                type="button"
-                className="btn-casino btn-casino--gold btn-shimmer home-play-btn"
-                onClick={handlePlayNow}
-                disabled={!connected}
-              >
-                <Play size={18} fill="currentColor" />
-                <span>PLAY {activeVariantInfo.shortName.toUpperCase()}</span>
-              </button>
+        {activeNav === 'vault' && (
+          <motion.main
+            key="vault-tab"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
+          >
+            <CustomizeVaultTab
+              prefs={prefs}
+              onChange={onUpdatePrefs}
+              onReset={onResetPrefs}
+            />
+          </motion.main>
+        )}
+      </AnimatePresence>
 
-              <button
-                type="button"
-                className="btn-casino home-host-btn"
-                onClick={() => setShowHostModal(true)}
-                disabled={!connected}
-              >
-                <PlusCircle size={17} />
-                <span>HOST PRIVATE TABLE</span>
-              </button>
-            </div>
+      {/* Glassmorphic Host Private Table Modal */}
+      <AnimatePresence>
+        {showHostModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-md flex items-center justify-center p-5"
+            onClick={() => setShowHostModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[min(520px,95vw)] rounded-3xl p-6 bg-[#0b0f18]/95 border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+            >
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-2.5">
+                  <Crown size={18} className="text-cyan-300" />
+                  <h2
+                    className="text-lg font-bold text-white"
+                    style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                  >
+                    Host Private Table
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHostModal(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
 
-            <div className="home-code-panel">
-              <form className="home-code-form" onSubmit={handleJoinSubmit}>
-                <span className="home-code-label">
-                  <KeyRound size={14} className="gold-icon" />
-                  <span>JOIN WITH CODE</span>
-                </span>
+              <form className="flex flex-col gap-4" onSubmit={handleCreate}>
+                <div>
+                  <label className="block text-[11px] font-mono font-semibold tracking-wider text-slate-400 uppercase mb-2">
+                    Poker Variant
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {VARIANT_ORDER.map((vid) => {
+                      const v = POKER_VARIANTS[vid];
+                      return (
+                        <button
+                          key={vid}
+                          type="button"
+                          onClick={() => setSelectedVariant(vid)}
+                          className={`p-3 rounded-xl text-left border transition cursor-pointer ${
+                            selectedVariant === vid
+                              ? 'bg-cyan-400/15 border-cyan-400/60 text-white'
+                              : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{v.name}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {v.holeCards} Cards · {v.bettingLabel}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                <div className="otp-code-grid otp-code-grid--compact">
-                  {codeChars.map((ch, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => {
-                        inputRefs.current[idx] = el;
-                      }}
-                      type="text"
-                      inputMode="text"
-                      maxLength={6}
-                      className={`otp-box otp-box--compact ${
-                        validatedRoom ? 'is-valid' : ''
-                      } ${codeError ? 'is-invalid' : ''}`}
-                      value={ch}
-                      onChange={(e) => handleCodeChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleCodeKeyDown(idx, e)}
-                      aria-label={`Code character ${idx + 1}`}
-                    />
-                  ))}
+                <div>
+                  <label
+                    htmlFor="table-name-input"
+                    className="block text-[11px] font-mono font-semibold tracking-wider text-slate-400 uppercase mb-1.5"
+                  >
+                    Table Designation
+                  </label>
+                  <input
+                    id="table-name-input"
+                    type="text"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white outline-none focus:border-cyan-400 transition"
+                    value={roomName}
+                    maxLength={32}
+                    onChange={(e) => setRoomName(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono font-semibold tracking-wider text-slate-400 uppercase mb-2">
+                    Stakes &amp; Bankroll
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {STAKE_PRESETS.map((p, idx) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => setPresetIdx(idx)}
+                        className={`p-3 rounded-xl text-left border transition cursor-pointer ${
+                          presetIdx === idx
+                            ? 'bg-cyan-400/15 border-cyan-400/60'
+                            : 'bg-white/[0.04] border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold text-slate-400">
+                          {p.label}
+                        </div>
+                        <div className="font-mono text-sm font-bold text-cyan-300 mt-0.5">
+                          ${p.sb} / ${p.bb}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Stack ${p.stack.toLocaleString()}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[11px] font-mono font-semibold tracking-wider text-slate-400 uppercase mb-1.5">
+                    <span>Action Shot Clock</span>
+                    <span className="text-cyan-300">{turnTimeoutSec}s</span>
+                  </div>
+                  <input
+                    type="range"
+                    className="w-full accent-cyan-400 cursor-pointer"
+                    min={15}
+                    max={45}
+                    step={5}
+                    value={turnTimeoutSec}
+                    onChange={(e) => setTurnTimeoutSec(Number(e.target.value))}
+                  />
                 </div>
 
                 <button
                   type="submit"
-                  className="btn-casino btn-casino--gold btn-sm"
-                  disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+                  disabled={!connected}
+                  className="btn-shimmer mt-1 h-11 rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(34,211,238,0.35)] cursor-pointer disabled:opacity-40"
                 >
-                  <span>Join</span>
-                  <ArrowRight size={14} />
+                  <Crown size={15} />
+                  <span>Generate Code &amp; Launch Table</span>
                 </button>
               </form>
-
-              {(validating || codeError || validatedRoom) && (
-                <div className="home-code-feedback">
-                  {validating && (
-                    <span className="feedback-muted">Verifying access code...</span>
-                  )}
-                  {codeError && (
-                    <span className="feedback-error">
-                      <XCircle size={13} /> {codeError}
-                    </span>
-                  )}
-                  {validatedRoom && (
-                    <span className="feedback-valid">
-                      <CheckCircle2 size={13} /> {validatedRoom.name} • $
-                      {validatedRoom.smallBlind}/${validatedRoom.bigBlind} (
-                      {validatedRoom.playerCount}/{validatedRoom.maxPlayers} seated)
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </main>
-
-          {/* Bottom 4-Card Quick Tab Switcher Dock */}
-          <footer className="home-feature-dock">
-            <button
-              type="button"
-              className="feature-dock-card"
-              onClick={() => {
-                onRefreshRooms();
-                setActiveNav('tables');
-              }}
-            >
-              <div className="feature-dock-icon">
-                <Flame size={18} />
-              </div>
-              <div className="feature-dock-text">
-                <span className="feature-dock-title">
-                  Live Tables ({rooms.length})
-                </span>
-                <span className="feature-dock-desc">
-                  Browse active salons &amp; open seats
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="feature-dock-card"
-              onClick={() => setActiveNav('academy')}
-            >
-              <div className="feature-dock-icon">
-                <GraduationCap size={18} />
-              </div>
-              <div className="feature-dock-text">
-                <span className="feature-dock-title">Poker Academy</span>
-                <span className="feature-dock-desc">
-                  Warm-up table, hand rankings &amp; odds
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="feature-dock-card"
-              onClick={() => setActiveNav('career')}
-            >
-              <div className="feature-dock-icon">
-                <Award size={18} />
-              </div>
-              <div className="feature-dock-text">
-                <span className="feature-dock-title">Career &amp; VIP</span>
-                <span className="feature-dock-desc">
-                  {vipRank.title} • {careerStats.handsPlayed} hands
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="feature-dock-card"
-              onClick={() => setActiveNav('vault')}
-            >
-              <div className="feature-dock-icon">
-                <Palette size={18} />
-              </div>
-              <div className="feature-dock-text">
-                <span className="feature-dock-title">Customization Vault</span>
-                <span className="feature-dock-desc">
-                  Felt themes, rail finishes &amp; 4-color deck
-                </span>
-              </div>
-            </button>
-          </footer>
-        </>
-      )}
-
-      {/* =================================================================
-          TAB 2: LIVE TABLES BROWSER
-          ================================================================= */}
-      {activeNav === 'tables' && (
-        <main className="aaa-tab-viewport">
-          <LiveTablesTab
-            rooms={rooms}
-            connected={connected}
-            onRefresh={onRefreshRooms}
-            onJoinRoom={handleJoinDirect}
-            onOpenHostModal={() => setShowHostModal(true)}
-          />
-        </main>
-      )}
-
-      {/* =================================================================
-          TAB 3: POKER ACADEMY (WARM-UP, HAND RANKINGS, ODDS)
-          ================================================================= */}
-      {activeNav === 'academy' && (
-        <main className="aaa-tab-viewport">
-          <div className="tab-page-shell">
-            <div className="tab-page-header">
-              <div>
-                <span className="section-eyebrow">
-                  <GraduationCap size={13} className="gold-icon" /> POKER ACADEMY
-                </span>
-                <h2 className="tab-page-title">Practice, Hand Rankings &amp; Live Odds</h2>
-                <p className="tab-page-sub">
-                  Sharpen your reads with instant practice hands, 5-card rankings, and real-time draw probabilities.
-                </p>
-              </div>
-            </div>
-            <LoungeExplorer
-              feltTheme={prefs.feltTheme}
-              cardBackTheme={prefs.cardBackTheme}
-              onFeltThemeChange={(feltTheme) => onUpdatePrefs({ feltTheme })}
-              onCardBackThemeChange={(cardBackTheme) => onUpdatePrefs({ cardBackTheme })}
-            />
-          </div>
-        </main>
-      )}
-
-      {/* =================================================================
-          TAB 4: CAREER, VIP RANK & ACHIEVEMENTS
-          ================================================================= */}
-      {activeNav === 'career' && (
-        <main className="aaa-tab-viewport">
-          <CareerProfileTab
-            playerName={resolvedName}
-            avatar={avatar}
-            stats={careerStats}
-            onResetStats={onResetStats}
-          />
-        </main>
-      )}
-
-      {/* =================================================================
-          TAB 5: CUSTOMIZATION VAULT
-          ================================================================= */}
-      {activeNav === 'vault' && (
-        <main className="aaa-tab-viewport">
-          <CustomizeVaultTab
-            prefs={prefs}
-            onChange={onUpdatePrefs}
-            onReset={onResetPrefs}
-          />
-        </main>
-      )}
-
-      {/* Glassmorphic Host Private Table Modal */}
-      {showHostModal && (
-        <div className="modal-backdrop" onClick={() => setShowHostModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="lobby-card-header" style={{ marginBottom: 0 }}>
-                <Crown size={18} className="gold-icon" />
-                <h2>Host Private Table</h2>
-              </div>
-              <button
-                type="button"
-                className="drawer-close"
-                onClick={() => setShowHostModal(false)}
-                aria-label="Close modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form className="create-form" onSubmit={handleCreate}>
-              <div className="form-group">
-                <label>Poker Variant</label>
-                <div className="stakes-grid">
-                  {VARIANT_ORDER.map((vid) => {
-                    const v = POKER_VARIANTS[vid];
-                    return (
-                      <button
-                        key={vid}
-                        type="button"
-                        className={`stake-card ${selectedVariant === vid ? 'is-selected' : ''}`}
-                        onClick={() => setSelectedVariant(vid)}
-                      >
-                        <span className="stake-card-name">{v.name}</span>
-                        <span className="stake-card-stack">
-                          {v.holeCards} Cards • {v.bettingLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="table-name-input">Private Table Name</label>
-                <input
-                  id="table-name-input"
-                  type="text"
-                  className="casino-input"
-                  value={roomName}
-                  maxLength={32}
-                  onChange={(e) => setRoomName(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Stakes &amp; Starting Bankroll</label>
-                <div className="stakes-grid">
-                  {STAKE_PRESETS.map((p, idx) => (
-                    <button
-                      key={p.label}
-                      type="button"
-                      className={`stake-card ${presetIdx === idx ? 'is-selected' : ''}`}
-                      onClick={() => setPresetIdx(idx)}
-                    >
-                      <span className="stake-card-name">{p.label}</span>
-                      <span className="stake-card-blinds">
-                        ${p.sb} / ${p.bb}
-                      </span>
-                      <span className="stake-card-stack">
-                        Bankroll ${p.stack.toLocaleString()}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Action Shot Clock ({turnTimeoutSec}s)</label>
-                <input
-                  type="range"
-                  className="bet-slider"
-                  style={{ width: '100%' }}
-                  min={15}
-                  max={45}
-                  step={5}
-                  value={turnTimeoutSec}
-                  onChange={(e) => setTurnTimeoutSec(Number(e.target.value))}
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn-casino btn-casino--gold btn-shimmer create-submit-btn"
-                disabled={!connected}
-              >
-                <Crown size={16} />
-                <span>Generate Access Code &amp; Open Table</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

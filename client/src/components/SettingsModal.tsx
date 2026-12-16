@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Eye,
   Palette,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_PREFERENCES,
+  type RailTheme,
   type UserPreferences,
 } from '../types/preferences';
 import { soundEngine } from '../utils/soundEngine';
@@ -31,10 +33,16 @@ const FELT_OPTIONS: { id: FeltTheme; name: string; color: string }[] = [
   { id: 'obsidian', name: 'Obsidian', color: '#1e2430' },
 ];
 
+const RAIL_OPTIONS: { id: RailTheme; name: string; color: string }[] = [
+  { id: 'espresso', name: 'Espresso', color: '#3b2419' },
+  { id: 'mahogany', name: 'Mahogany', color: '#5c2314' },
+  { id: 'carbon', name: 'Carbon', color: '#181d26' },
+];
+
 const CARDBACK_OPTIONS: { id: CardBackTheme; name: string; color: string }[] = [
-  { id: 'crimson', name: 'Royal Crimson', color: '#8b1425' },
-  { id: 'midnight', name: 'Obsidian Gold', color: '#151b28' },
-  { id: 'emerald', name: 'Emerald Gold', color: '#0f4c32' },
+  { id: 'crimson', name: 'Crimson Foil', color: '#8b1425' },
+  { id: 'midnight', name: 'Cyber Carbon', color: '#151b28' },
+  { id: 'emerald', name: 'Emerald Matrix', color: '#0f4c32' },
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -44,8 +52,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onReset,
   onClose,
 }) => {
-  if (!open) return null;
-
   const isDefault =
     JSON.stringify(prefs) === JSON.stringify(DEFAULT_PREFERENCES);
 
@@ -57,234 +63,274 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal-card settings-modal-card"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div className="lobby-card-header" style={{ marginBottom: 0 }}>
-            <Settings size={18} className="gold-icon" />
-            <h2>Table &amp; UI Settings</h2>
-          </div>
-          <button
-            type="button"
-            className="drawer-close"
-            onClick={onClose}
-            aria-label="Close settings"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-5"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-[min(560px,95vw)] max-h-[88vh] flex flex-col rounded-3xl p-6 bg-[#0b0f18]/95 border border-white/15 shadow-[0_32px_90px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
           >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="settings-sections">
-          {/* Section 1: Table & Deck Appearance */}
-          <div className="settings-group">
-            <div className="settings-group-title">
-              <Palette size={13} className="gold-icon" />
-              <span>TABLE &amp; DECK APPEARANCE</span>
-            </div>
-
-            <div className="settings-row-block">
-              <span className="settings-label">Baize Felt Theme</span>
-              <div className="settings-pill-grid settings-pill-grid--4">
-                {FELT_OPTIONS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`settings-swatch-btn ${
-                      prefs.feltTheme === f.id ? 'is-selected' : ''
-                    }`}
-                    onClick={() => onChange({ feltTheme: f.id })}
-                  >
-                    <span
-                      className="swatch-dot"
-                      style={{ background: f.color }}
-                    />
-                    <span>{f.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="settings-row-block">
-              <span className="settings-label">Card Back Pattern</span>
-              <div className="settings-pill-grid settings-pill-grid--3">
-                {CARDBACK_OPTIONS.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    className={`settings-swatch-btn ${
-                      prefs.cardBackTheme === b.id ? 'is-selected' : ''
-                    }`}
-                    onClick={() => onChange({ cardBackTheme: b.id })}
-                  >
-                    <span
-                      className="swatch-dot"
-                      style={{ background: b.color }}
-                    />
-                    <span>{b.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">4-Color Pro Deck</span>
-                <span className="settings-desc">
-                  Green Clubs (♣) &amp; Blue Diamonds (♦) for instant flush reads
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.fourColorDeck}
-                className={`toggle-switch ${prefs.fourColorDeck ? 'is-on' : ''}`}
-                onClick={() => onChange({ fourColorDeck: !prefs.fourColorDeck })}
-              >
-                <span className="toggle-thumb" />
-              </button>
-            </div>
-          </div>
-
-          {/* Section 2: Audio & Motion */}
-          <div className="settings-group">
-            <div className="settings-group-title">
-              <Sparkles size={13} className="gold-icon" />
-              <span>AUDIO &amp; ANIMATIONS</span>
-            </div>
-
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">Casino Sound Effects</span>
-                <span className="settings-desc">
-                  Card flicks, clay chip clinks, wood check taps &amp; showdown chimes
-                </span>
-              </div>
-              <div className="settings-audio-controls">
-                <button
-                  type="button"
-                  className="topbar-btn"
-                  onClick={testAudio}
-                  title="Play test chip sound"
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <Settings size={18} className="text-cyan-300" />
+                <h2
+                  className="text-lg font-bold text-white"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
                 >
-                  {prefs.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                  <span>Test</span>
-                </button>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={!prefs.muted}
-                  className={`toggle-switch ${!prefs.muted ? 'is-on' : ''}`}
-                  onClick={() => onChange({ muted: !prefs.muted })}
-                >
-                  <span className="toggle-thumb" />
-                </button>
-              </div>
-            </div>
-
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">Reduced Motion</span>
-                <span className="settings-desc">
-                  Faster, minimal card dealing &amp; transition animations
-                </span>
+                  System &amp; Table Preferences
+                </h2>
               </div>
               <button
                 type="button"
-                role="switch"
-                aria-checked={prefs.reducedMotion}
-                className={`toggle-switch ${prefs.reducedMotion ? 'is-on' : ''}`}
-                onClick={() => onChange({ reducedMotion: !prefs.reducedMotion })}
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Close settings"
               >
-                <span className="toggle-thumb" />
+                <X size={18} />
               </button>
             </div>
-          </div>
 
-          {/* Section 3: HUD & Table Overlays */}
-          <div className="settings-group">
-            <div className="settings-group-title">
-              <Eye size={13} className="gold-icon" />
-              <span>IN-GAME HUD OVERLAYS</span>
+            <div className="overflow-y-auto flex flex-col gap-4 pr-1">
+              {/* Table & Deck */}
+              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-3.5">
+                <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">
+                  <Palette size={13} /> Table &amp; Deck Surface
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-white mb-2">
+                    Baize Felt Theme
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {FELT_OPTIONS.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => onChange({ feltTheme: f.id })}
+                        className={`flex items-center justify-center gap-2 py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          prefs.feltTheme === f.id
+                            ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="w-3.5 h-3.5 rounded-full border border-white/50" style={{ background: f.color }} />
+                        <span>{f.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-white mb-2">
+                    Rail Finish
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {RAIL_OPTIONS.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => onChange({ railTheme: r.id })}
+                        className={`flex items-center justify-center gap-2 py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          prefs.railTheme === r.id
+                            ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="w-3.5 h-3.5 rounded-full border border-white/50" style={{ background: r.color }} />
+                        <span>{r.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-white mb-2">
+                    Card Back Pattern
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {CARDBACK_OPTIONS.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => onChange({ cardBackTheme: b.id })}
+                        className={`flex items-center justify-center gap-2 py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          prefs.cardBackTheme === b.id
+                            ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="w-3.5 h-3.5 rounded-full border border-white/50" style={{ background: b.color }} />
+                        <span>{b.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pt-1">
+                  <div>
+                    <div className="text-xs font-semibold text-white">4-Color Pro Deck</div>
+                    <div className="text-[11px] text-slate-400">
+                      Green Clubs &amp; Blue Diamonds for instant flush reads
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.fourColorDeck}
+                    className={`toggle-switch ${prefs.fourColorDeck ? 'is-on' : ''}`}
+                    onClick={() => onChange({ fourColorDeck: !prefs.fourColorDeck })}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Audio & Animations */}
+              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-3">
+                <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">
+                  <Sparkles size={13} /> Audio &amp; Motion
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Sound Effects</div>
+                    <div className="text-[11px] text-slate-400">
+                      Card flicks, chip clinks &amp; showdown chimes
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={testAudio}
+                      className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      {prefs.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                      <span>Test</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!prefs.muted}
+                      className={`toggle-switch ${!prefs.muted ? 'is-on' : ''}`}
+                      onClick={() => onChange({ muted: !prefs.muted })}
+                    >
+                      <span className="toggle-thumb" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Reduced Motion</div>
+                    <div className="text-[11px] text-slate-400">
+                      Minimal card dealing &amp; transition motion
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.reducedMotion}
+                    className={`toggle-switch ${prefs.reducedMotion ? 'is-on' : ''}`}
+                    onClick={() => onChange({ reducedMotion: !prefs.reducedMotion })}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+              </div>
+
+              {/* HUD Overlays */}
+              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-3">
+                <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">
+                  <Eye size={13} /> In-Game HUD Overlays
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Live Bankroll Counter</div>
+                    <div className="text-[11px] text-slate-400">
+                      Floating stack leaderboard at the table
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.showBankrollHud}
+                    className={`toggle-switch ${prefs.showBankrollHud ? 'is-on' : ''}`}
+                    onClick={() => onChange({ showBankrollHud: !prefs.showBankrollHud })}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Table Intel &amp; Pot Odds HUD</div>
+                    <div className="text-[11px] text-slate-400">
+                      Live pot odds %, biggest pot &amp; quick felt switch
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.showIntelHud}
+                    className={`toggle-switch ${prefs.showIntelHud ? 'is-on' : ''}`}
+                    onClick={() => onChange({ showIntelHud: !prefs.showIntelHud })}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Keyboard Hotkey Hints</div>
+                    <div className="text-[11px] text-slate-400">
+                      Display F / C / R / A keycaps on action controls
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.showHotkeys}
+                    className={`toggle-switch ${prefs.showHotkeys ? 'is-on' : ''}`}
+                    onClick={() => onChange({ showHotkeys: !prefs.showHotkeys })}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">Live Bankroll Counter</span>
-                <span className="settings-desc">
-                  Floating leaderboard showing every player&apos;s live stack
-                </span>
-              </div>
+            <div className="flex items-center justify-between mt-5 pt-4 border-t border-white/10">
               <button
                 type="button"
-                role="switch"
-                aria-checked={prefs.showBankrollHud}
-                className={`toggle-switch ${prefs.showBankrollHud ? 'is-on' : ''}`}
-                onClick={() => onChange({ showBankrollHud: !prefs.showBankrollHud })}
+                onClick={onReset}
+                disabled={isDefault}
+                className="h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition disabled:opacity-40 cursor-pointer"
               >
-                <span className="toggle-thumb" />
+                <RotateCcw size={13} />
+                <span>Reset Defaults</span>
               </button>
-            </div>
-
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">Table Intel &amp; Pot Odds HUD</span>
-                <span className="settings-desc">
-                  Live pot odds percentage, biggest pot &amp; quick felt switcher
-                </span>
-              </div>
               <button
                 type="button"
-                role="switch"
-                aria-checked={prefs.showIntelHud}
-                className={`toggle-switch ${prefs.showIntelHud ? 'is-on' : ''}`}
-                onClick={() => onChange({ showIntelHud: !prefs.showIntelHud })}
+                onClick={onClose}
+                className="h-9 px-6 rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 font-bold text-xs cursor-pointer"
               >
-                <span className="toggle-thumb" />
+                Done
               </button>
             </div>
-
-            <div className="settings-toggle-row">
-              <div>
-                <span className="settings-label">Keyboard Hotkey Badges</span>
-                <span className="settings-desc">
-                  Display F / C / R / A shortcut hints on action buttons
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.showHotkeys}
-                className={`toggle-switch ${prefs.showHotkeys ? 'is-on' : ''}`}
-                onClick={() => onChange({ showHotkeys: !prefs.showHotkeys })}
-              >
-                <span className="toggle-thumb" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="settings-footer">
-          <button
-            type="button"
-            className="topbar-btn"
-            onClick={onReset}
-            disabled={isDefault}
-          >
-            <RotateCcw size={13} />
-            <span>Reset Defaults</span>
-          </button>
-          <button
-            type="button"
-            className="btn-casino btn-casino--gold btn-sm"
-            onClick={onClose}
-          >
-            <span>Done</span>
-          </button>
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

@@ -127,7 +127,7 @@ function quickEvaluatePractice(cards: Card[]): { made: string; draw?: string } {
   }
   const freqs = Array.from(counts.values()).sort((a, b) => b - a);
   const maxSuit = Math.max(...Array.from(suitCounts.values()));
-  const draw = cards.length < 7 && maxSuit === 4 ? 'Flush Draw (9 outs • ~35%)' : undefined;
+  const draw = cards.length < 7 && maxSuit === 4 ? 'Flush Draw (9 outs · ~35%)' : undefined;
 
   if (freqs[0] === 4) return { made: 'Four of a Kind!', draw };
   if (freqs[0] === 3 && freqs[1] >= 2) return { made: 'Full House!', draw };
@@ -173,66 +173,67 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
   const turnToRiverPct = Math.min(99, Math.round((outs / 46) * 100));
 
   return (
-    <section className="lobby-card lounge-explorer-card lounge-explorer-card--full">
-      <div className="explorer-header">
-        <div className="explorer-tabs">
-          <button
-            className={`explorer-tab ${subTab === 'practice' ? 'is-active' : ''}`}
-            onClick={() => setSubTab('practice')}
-          >
-            <Dices size={14} />
-            <span>Warm-Up Table</span>
-          </button>
-          <button
-            className={`explorer-tab ${subTab === 'rankings' ? 'is-active' : ''}`}
-            onClick={() => setSubTab('rankings')}
-          >
-            <BookOpen size={14} />
-            <span>Hand Rankings</span>
-          </button>
-          <button
-            className={`explorer-tab ${subTab === 'themes' ? 'is-active' : ''}`}
-            onClick={() => setSubTab('themes')}
-          >
-            <Palette size={14} />
-            <span>Table &amp; Deck Studio</span>
-          </button>
-          <button
-            className={`explorer-tab ${subTab === 'odds' ? 'is-active' : ''}`}
-            onClick={() => setSubTab('odds')}
-          >
-            <Calculator size={14} />
-            <span>Odds &amp; Strategy</span>
-          </button>
+    <section className="p-5 sm:p-6 rounded-3xl bg-white/[0.035] border border-white/[0.09] backdrop-blur-2xl flex flex-col gap-5 shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
+      <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+        <div className="flex gap-2 flex-wrap">
+          {[
+            { id: 'practice' as const, label: 'Warm-Up Simulator', icon: <Dices size={14} /> },
+            { id: 'rankings' as const, label: 'Hand Rankings', icon: <BookOpen size={14} /> },
+            { id: 'odds' as const, label: 'Odds & Strategy', icon: <Calculator size={14} /> },
+            { id: 'themes' as const, label: 'Quick Studio', icon: <Palette size={14} /> },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                subTab === tab.id
+                  ? 'bg-cyan-400/15 border-cyan-400/50 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.14)]'
+                  : 'bg-white/[0.03] border-transparent text-slate-400 hover:text-white hover:bg-white/[0.07]'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {subTab === 'practice' && (
-        <div className="practice-trainer practice-trainer--full">
-          <div className="practice-top">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <span className="practice-label">WARM-UP HAND #{handsDealt} • LIVE READ</span>
-              <div className="practice-readout-row">
-                <span className="practice-readout">{evaluation.made}</span>
+              <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">
+                Practice Hand #{handsDealt} · Live Telemetry
+              </span>
+              <div className="flex items-center gap-3 flex-wrap mt-1">
+                <span
+                  className="text-xl font-bold text-white"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                >
+                  {evaluation.made}
+                </span>
                 {evaluation.draw && (
-                  <span className="practice-draw-pill">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-400/15 border border-cyan-400/40 text-cyan-200">
                     <Sparkles size={12} /> {evaluation.draw}
                   </span>
                 )}
               </div>
             </div>
-            <div className="practice-controls">
+            <div className="flex gap-2">
               {revealedBoard < 5 && (
                 <button
-                  className="topbar-btn"
+                  type="button"
                   onClick={() => setRevealedBoard((v) => Math.min(5, v + 1))}
+                  className="h-9 px-3.5 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition cursor-pointer"
                 >
-                  <span>Deal {revealedBoard === 3 ? 'Turn' : 'River'}</span>
+                  Deal {revealedBoard === 3 ? 'Turn' : 'River'}
                 </button>
               )}
               <button
-                className="btn-casino btn-casino--gold btn-sm"
+                type="button"
                 onClick={handleDealNewPractice}
+                className="h-9 px-4 rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw size={13} />
                 <span>Deal New Hand</span>
@@ -241,20 +242,22 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
           </div>
 
           <div className={`practice-table-strip practice-table-strip--lg theme-felt--${feltTheme}`}>
-            <div className="practice-group">
-              <span className="practice-group-label">YOUR HOLE CARDS</span>
-              <div className="practice-cards">
+            <div className="flex flex-col items-center gap-2.5">
+              <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-200/80 uppercase">
+                Your Hole Cards
+              </span>
+              <div className="flex gap-2.5">
                 {practice.hole.map((c, i) => (
                   <PlayingCard key={`h-${handsDealt}-${c.id}`} card={c} size="md" dealDelayMs={i * 70} />
                 ))}
               </div>
             </div>
-            <div className="practice-divider" />
-            <div className="practice-group">
-              <span className="practice-group-label">
-                COMMUNITY BOARD ({revealedBoard === 3 ? 'FLOP' : revealedBoard === 4 ? 'TURN' : 'RIVER'})
+            <div className="hidden md:block w-px h-24 bg-white/15" />
+            <div className="flex flex-col items-center gap-2.5">
+              <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-200/80 uppercase">
+                Community Board ({revealedBoard === 3 ? 'Flop' : revealedBoard === 4 ? 'Turn' : 'River'})
               </span>
-              <div className="practice-cards">
+              <div className="flex gap-2.5 flex-wrap justify-center">
                 {practice.board.map((c, i) => (
                   <PlayingCard
                     key={`b-${handsDealt}-${c.id}-${i < revealedBoard}`}
@@ -270,29 +273,41 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
       )}
 
       {subTab === 'rankings' && (
-        <div className="rankings-explorer rankings-explorer--full">
-          <div className="rankings-pills">
+        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
             {HAND_RANKINGS.map((h, idx) => (
               <button
                 key={h.name}
-                className={`ranking-pill ${selectedHandIdx === idx ? 'is-active' : ''}`}
+                type="button"
                 onClick={() => setSelectedHandIdx(idx)}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left border transition cursor-pointer ${
+                  selectedHandIdx === idx
+                    ? 'bg-cyan-400/15 border-cyan-400/55 text-cyan-200'
+                    : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:border-white/25'
+                }`}
               >
-                <span className="ranking-num">#{idx + 1}</span>
+                <span className="font-mono text-[10px] text-slate-500">#{idx + 1}</span>
                 <span>{h.name}</span>
               </button>
             ))}
           </div>
 
-          <div className="ranking-showcase">
-            <div className="ranking-showcase-meta">
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-cyan-950/35 to-black/60 border border-white/10 flex flex-col justify-between gap-5">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
               <div>
-                <h3 className="ranking-showcase-title">{selectedHand.name}</h3>
-                <p className="ranking-showcase-desc">{selectedHand.desc}</p>
+                <h3
+                  className="text-xl font-bold text-white"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                >
+                  {selectedHand.name}
+                </h3>
+                <p className="text-xs text-slate-300 mt-1">{selectedHand.desc}</p>
               </div>
-              <span className="ranking-odds-badge">7-Card Odds: {selectedHand.odds}</span>
+              <span className="font-mono text-xs px-3 py-1 rounded-full bg-black/50 border border-cyan-400/35 text-cyan-300">
+                7-Card Odds: {selectedHand.odds}
+              </span>
             </div>
-            <div className="ranking-cards-row">
+            <div className="flex items-center justify-center gap-2.5 flex-wrap">
               {selectedHand.cards.map((card, i) => (
                 <PlayingCard
                   key={`${selectedHand.name}-${card.id}`}
@@ -307,47 +322,61 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
       )}
 
       {subTab === 'themes' && (
-        <div className="theme-studio theme-studio--full">
-          <div className="theme-controls-col">
-            <div className="theme-section">
-              <span className="practice-group-label">CASINO BAIZE FELT COLOR</span>
-              <div className="theme-swatches">
+        <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-5">
+          <div className="flex flex-col gap-4">
+            <div>
+              <span className="block font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase mb-2">
+                Baize Felt Color
+              </span>
+              <div className="flex gap-2 flex-wrap">
                 {(
                   [
-                    { id: 'emerald', name: 'Monte Carlo Emerald', color: '#11583a' },
-                    { id: 'sapphire', name: 'Bellagio Sapphire', color: '#133e6e' },
+                    { id: 'emerald', name: 'Quantum Emerald', color: '#11583a' },
+                    { id: 'sapphire', name: 'Cyber Sapphire', color: '#133e6e' },
                     { id: 'crimson', name: 'VIP Burgundy', color: '#6b1526' },
-                    { id: 'obsidian', name: 'Midnight Velvet', color: '#1e2430' },
+                    { id: 'obsidian', name: 'Stealth Obsidian', color: '#1e2430' },
                   ] as const
                 ).map((t) => (
                   <button
                     key={t.id}
-                    className={`theme-swatch ${feltTheme === t.id ? 'is-selected' : ''}`}
+                    type="button"
                     onClick={() => onFeltThemeChange(t.id)}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                      feltTheme === t.id
+                        ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300'
+                    }`}
                   >
-                    <span className="swatch-dot" style={{ background: t.color }} />
+                    <span className="w-4 h-4 rounded-full border border-white/50" style={{ background: t.color }} />
                     <span>{t.name}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="theme-section">
-              <span className="practice-group-label">DECK CARD BACK DESIGN</span>
-              <div className="theme-swatches">
+            <div>
+              <span className="block font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase mb-2">
+                Deck Card Back
+              </span>
+              <div className="flex gap-2 flex-wrap">
                 {(
                   [
                     { id: 'crimson', name: 'Royal Crimson', color: '#8b1425' },
-                    { id: 'midnight', name: 'Obsidian Gold', color: '#151b28' },
-                    { id: 'emerald', name: 'Emerald Filigree', color: '#0f4c32' },
+                    { id: 'midnight', name: 'Cyber Carbon', color: '#151b28' },
+                    { id: 'emerald', name: 'Emerald Matrix', color: '#0f4c32' },
                   ] as const
                 ).map((b) => (
                   <button
                     key={b.id}
-                    className={`theme-swatch ${cardBackTheme === b.id ? 'is-selected' : ''}`}
+                    type="button"
                     onClick={() => onCardBackThemeChange(b.id)}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                      cardBackTheme === b.id
+                        ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300'
+                    }`}
                   >
-                    <span className="swatch-dot" style={{ background: b.color }} />
+                    <span className="w-4 h-4 rounded-full border border-white/50" style={{ background: b.color }} />
                     <span>{b.name}</span>
                   </button>
                 ))}
@@ -355,10 +384,11 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
             </div>
           </div>
 
-          {/* Live Theme Preview Felt */}
           <div className={`theme-live-preview theme-felt--${feltTheme}`}>
-            <span className="practice-group-label">LIVE TABLE PREVIEW</span>
-            <div className="practice-cards">
+            <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-200 uppercase">
+              Live Table Preview
+            </span>
+            <div className="flex gap-2.5">
               <PlayingCard card={null} size="md" />
               <PlayingCard card={mk(14, 'spades')} size="md" />
               <PlayingCard card={mk(13, 'hearts')} size="md" />
@@ -368,16 +398,21 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
       )}
 
       {subTab === 'odds' && (
-        <div className="odds-studio">
-          <div className="outs-calc-card">
-            <div className="outs-calc-header">
+        <div className="flex flex-col gap-4">
+          <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <span className="practice-group-label">INTERACTIVE OUTS CALCULATOR</span>
-                <div className="outs-calc-title">
+                <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">
+                  Interactive Outs Calculator
+                </span>
+                <div
+                  className="text-xl font-bold text-white mt-0.5"
+                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                >
                   {outs} Outs Remaining
                 </div>
               </div>
-              <div className="outs-presets">
+              <div className="flex gap-1.5 flex-wrap">
                 {[
                   { label: 'Gutshot (4)', v: 4 },
                   { label: 'OESD (8)', v: 8 },
@@ -386,8 +421,13 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
                 ].map((p) => (
                   <button
                     key={p.label}
-                    className={`quick-bet-btn ${outs === p.v ? 'is-selected' : ''}`}
+                    type="button"
                     onClick={() => setOuts(p.v)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      outs === p.v
+                        ? 'bg-cyan-400/20 border-cyan-400/60 text-cyan-200'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                    }`}
                   >
                     {p.label}
                   </button>
@@ -397,44 +437,65 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
 
             <input
               type="range"
-              className="bet-slider"
-              style={{ width: '100%' }}
+              className="w-full accent-cyan-400 cursor-pointer"
               min={1}
               max={20}
               value={outs}
               onChange={(e) => setOuts(Number(e.target.value))}
             />
 
-            <div className="outs-results-grid">
-              <div className="outs-stat-box">
-                <span className="outs-stat-label">FLOP → RIVER (2 CARDS)</span>
-                <span className="outs-stat-val">{flopToRiverPct}%</span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.08]">
+                <div className="font-mono text-[10px] text-slate-400 uppercase">
+                  Flop → River (2 Cards)
+                </div>
+                <div className="font-mono text-xl font-bold text-cyan-300 mt-1">
+                  {flopToRiverPct}%
+                </div>
               </div>
-              <div className="outs-stat-box">
-                <span className="outs-stat-label">TURN → RIVER (1 CARD)</span>
-                <span className="outs-stat-val">{turnToRiverPct}%</span>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.08]">
+                <div className="font-mono text-[10px] text-slate-400 uppercase">
+                  Turn → River (1 Card)
+                </div>
+                <div className="font-mono text-xl font-bold text-white mt-1">
+                  {turnToRiverPct}%
+                </div>
               </div>
-              <div className="outs-stat-box">
-                <span className="outs-stat-label">RULE OF 4 / 2 ESTIMATE</span>
-                <span className="outs-stat-val">
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.08]">
+                <div className="font-mono text-[10px] text-slate-400 uppercase">
+                  Rule of 4 / 2
+                </div>
+                <div className="font-mono text-xl font-bold text-emerald-300 mt-1">
                   ~{Math.min(99, outs * 4)}% / ~{outs * 2}%
-                </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="strategy-tiers-grid">
-            <div className="tier-box">
-              <span className="tier-badge tier-badge--gold">TIER 1 • MONSTERS</span>
-              <p>AA, KK, QQ, JJ, AKs — Raise &amp; 3-bet for value from any seat.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+              <span className="font-mono text-[10px] font-bold text-amber-300 uppercase">
+                Tier 1 · Premium
+              </span>
+              <p className="text-xs text-slate-300 mt-1.5">
+                AA, KK, QQ, JJ, AKs — Raise &amp; 3-bet for value from any seat.
+              </p>
             </div>
-            <div className="tier-box">
-              <span className="tier-badge tier-badge--green">TIER 2 • STRONG</span>
-              <p>TT, 99, AQs, AJs, KQs, AKo — Open-raise strong, play aggressively in position.</p>
+            <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+              <span className="font-mono text-[10px] font-bold text-emerald-300 uppercase">
+                Tier 2 · Strong
+              </span>
+              <p className="text-xs text-slate-300 mt-1.5">
+                TT, 99, AQs, AJs, KQs, AKo — Open-raise strong, leverage position.
+              </p>
             </div>
-            <div className="tier-box">
-              <span className="tier-badge tier-badge--blue">TIER 3 • SPECULATIVE</span>
-              <p>88–22, JTs, T9s, 98s — Great implied odds on the Button &amp; Cutoff.</p>
+            <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+              <span className="font-mono text-[10px] font-bold text-cyan-300 uppercase">
+                Tier 3 · Speculative
+              </span>
+              <p className="text-xs text-slate-300 mt-1.5">
+                88–22, JTs, T9s, 98s — High implied odds on Button &amp; Cutoff.
+              </p>
             </div>
           </div>
         </div>

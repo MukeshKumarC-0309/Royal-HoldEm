@@ -3,6 +3,7 @@ import {
   Bot,
   Check,
   Copy,
+  Crown,
   HelpCircle,
   LogOut,
   Maximize2,
@@ -10,6 +11,8 @@ import {
   Minimize2,
   ReceiptText,
   Settings,
+  Spade,
+  Trophy,
   UserMinus,
   Volume2,
   VolumeX,
@@ -29,6 +32,7 @@ import { EmoteBar } from './EmoteBar';
 import type { FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
+import { SpatialBackdrop } from './SpatialBackdrop';
 import { TableDrawer, type DrawerTab } from './TableDrawer';
 import { TableInsightsHUD } from './TableInsightsHUD';
 import type { UserPreferences } from '../types/preferences';
@@ -153,7 +157,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       title: `Split / Side Pots Awarded`,
       subtitle: unique
         .map((w) => `${w.playerName} (+$${w.amountWon.toLocaleString()})`)
-        .join('  •  '),
+        .join('  ·  '),
     };
   }, [state.phase, state.winners.length, winnerByPlayerId]);
 
@@ -181,127 +185,146 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
   return (
     <div
-      className={`casino-room theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme}`}
+      className={`relative w-full h-full flex flex-col overflow-hidden theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme}`}
     >
-      {/* Overhead Chandelier Lighting & Vignette */}
-      <div className="room-spotlight" />
-      <div className="room-vignette" />
+      <SpatialBackdrop accent={prefs.feltTheme} />
 
       {/* Top Glass Header */}
-      <header className="table-topbar">
-        <div className="topbar-left">
-          <div className="brand-crest">♠</div>
-          <div className="table-meta">
-            <h1 className="table-title">{state.settings.name}</h1>
-            <div className="table-subtitle">
-              <span className="variant-topbar-pill">{variantInfo.name}</span>
-              <span className="dot">•</span>
+      <header className="relative z-30 h-[60px] px-5 flex items-center justify-between gap-3 bg-black/40 border-b border-white/[0.08] backdrop-blur-2xl">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white/[0.07] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.18)]">
+            <Spade size={16} className="text-cyan-300" />
+          </div>
+          <div>
+            <h1
+              className="text-sm font-bold text-white tracking-wide leading-tight"
+              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            >
+              {state.settings.name}
+            </h1>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <span className="font-semibold text-cyan-300">{variantInfo.name}</span>
+              <span>·</span>
               <span>{variantInfo.bettingLabel}</span>
-              <span className="dot">•</span>
-              <span>
-                Blinds ${state.settings.smallBlind}/${state.settings.bigBlind}
+              <span>·</span>
+              <span className="font-mono">
+                ${state.settings.smallBlind}/${state.settings.bigBlind}
               </span>
-              <span className="dot">•</span>
-              <span>Hand #{state.handNumber}</span>
+              <span>·</span>
+              <span className="font-mono">Hand #{state.handNumber}</span>
             </div>
           </div>
         </div>
 
-        <div className="topbar-center">
-          <button
-            className="room-code-pill"
-            onClick={copyRoomCode}
-            title="Copy Access Code to invite up to 5 friends"
-          >
-            <span className="room-code-label">ACCESS CODE</span>
-            <span className="room-code-value">{state.roomId}</span>
-            {copied ? <Check size={14} className="copied-icon" /> : <Copy size={14} />}
-          </button>
-        </div>
+        <button
+          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-cyan-400/30 transition cursor-pointer"
+          onClick={copyRoomCode}
+          title="Copy Access Code to invite up to 5 friends"
+        >
+          <span className="text-[10px] font-mono font-bold tracking-[0.14em] text-slate-400">
+            CODE
+          </span>
+          <span className="font-mono text-xs font-bold tracking-[0.16em] text-cyan-300">
+            {state.roomId}
+          </span>
+          {copied ? (
+            <Check size={13} className="text-emerald-400" />
+          ) : (
+            <Copy size={13} className="text-slate-400" />
+          )}
+        </button>
 
-        <div className="topbar-right">
+        <div className="flex items-center gap-1.5">
           {state.isHost && seatedCount < 6 && (
             <button
-              className="topbar-btn"
+              className="h-8 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
               onClick={() => onAddBot()}
               title="Add an AI player to an empty seat (Host only)"
             >
-              <Bot size={15} />
-              <span>Add Bot</span>
+              <Bot size={14} className="text-cyan-300" />
+              <span className="hidden md:inline">Add Bot</span>
             </button>
           )}
 
           {isSeated && (
             <button
-              className="topbar-btn"
+              className="h-8 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
               onClick={onStandUp}
               title="Stand up to spectate"
             >
-              <UserMinus size={15} />
-              <span>Stand</span>
+              <UserMinus size={14} />
+              <span className="hidden md:inline">Stand</span>
             </button>
           )}
 
           <button
-            className={`topbar-btn ${
-              drawerOpen && drawerTab === 'ledger' ? 'is-active' : ''
+            className={`h-8 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+              drawerOpen && drawerTab === 'ledger'
+                ? 'bg-cyan-400/20 border-cyan-400/50 text-cyan-200'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200'
             }`}
             onClick={() => openDrawer('ledger')}
             title="Open Audited Transaction Ledger"
           >
-            <ReceiptText size={15} />
-            <span>Ledger ({state.transactions.length})</span>
+            <ReceiptText size={14} />
+            <span className="hidden sm:inline">Ledger ({state.transactions.length})</span>
           </button>
 
           <button
-            className={`topbar-btn ${
-              drawerOpen && drawerTab === 'chat' ? 'is-active' : ''
+            className={`h-8 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+              drawerOpen && drawerTab === 'chat'
+                ? 'bg-cyan-400/20 border-cyan-400/50 text-cyan-200'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200'
             }`}
             onClick={() => openDrawer('chat')}
           >
-            <MessageSquare size={15} />
-            <span>Chat</span>
+            <MessageSquare size={14} />
+            <span className="hidden sm:inline">Chat</span>
           </button>
 
-          <button
-            className={`topbar-btn topbar-btn--icon ${rulesOpen ? 'is-active' : ''}`}
-            onClick={() => setRulesOpen((v) => !v)}
-            title={`${variantInfo.name} Rules`}
-          >
-            <HelpCircle size={16} />
-          </button>
+          <div className="flex items-center h-8 p-0.5 gap-0.5 rounded-full bg-white/[0.05] border border-white/10">
+            <button
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                rulesOpen ? 'bg-cyan-400/20 text-cyan-300' : 'text-slate-300 hover:bg-white/10'
+              }`}
+              onClick={() => setRulesOpen((v) => !v)}
+              title={`${variantInfo.name} Rules`}
+            >
+              <HelpCircle size={14} />
+            </button>
+
+            <button
+              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            >
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+
+            <button
+              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
+              onClick={onToggleMute}
+              title={prefs.muted ? 'Unmute sounds' : 'Mute sounds'}
+            >
+              {prefs.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            </button>
+
+            <button
+              className="w-7 h-7 rounded-full flex items-center justify-center text-cyan-300 hover:bg-cyan-400/15 transition cursor-pointer"
+              onClick={onOpenSettings}
+              title="Table & UI Settings"
+            >
+              <Settings size={14} />
+            </button>
+          </div>
 
           <button
-            className="topbar-btn topbar-btn--icon"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-          >
-            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
-
-          <button
-            className="topbar-btn topbar-btn--icon"
-            onClick={onToggleMute}
-            title={prefs.muted ? 'Unmute casino sounds' : 'Mute casino sounds'}
-          >
-            {prefs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-
-          <button
-            className="topbar-btn topbar-btn--icon"
-            onClick={onOpenSettings}
-            title="Table & UI Settings"
-          >
-            <Settings size={16} />
-          </button>
-
-          <button
-            className="topbar-btn topbar-btn--danger"
+            className="h-8 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-semibold text-rose-200 flex items-center gap-1.5 transition cursor-pointer"
             onClick={onLeaveRoom}
-            title="Return to Lobby"
+            title="Return to Arena"
           >
-            <LogOut size={15} />
-            <span>Lobby</span>
+            <LogOut size={13} />
+            <span className="hidden sm:inline">Exit</span>
           </button>
         </div>
       </header>
@@ -320,24 +343,25 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
       {/* Variant Rules Popover */}
       {rulesOpen && (
-        <div className="variant-rules-popover">
-          <div className="variant-rules-popover__top">
+        <div className="fixed top-[68px] right-64 z-42 w-80 p-4 rounded-2xl bg-[#0b0f18]/95 border border-cyan-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
             <span className={`variant-chip variant-chip--${variantInfo.id}`}>
               {variantInfo.name}
             </span>
-            <span className="variant-rules-meta">
-              {variantInfo.holeCards} Hole Cards • {variantInfo.deckSize}-Card Deck
+            <span className="font-mono text-[10.5px] text-slate-400">
+              {variantInfo.holeCards} Hole · {variantInfo.deckSize}-Card Deck
             </span>
           </div>
-          <p className="variant-rules-text">{variantInfo.keyRule}</p>
-          <p className="variant-rules-sub">{variantInfo.tagline}</p>
+          <p className="text-xs font-semibold text-white leading-relaxed">
+            {variantInfo.keyRule}
+          </p>
+          <p className="text-[11px] text-slate-400">{variantInfo.tagline}</p>
         </div>
       )}
 
       {/* Main Table Stage */}
       <main className="table-stage">
         <div className="poker-table-container">
-          {/* Physical Oval Casino Table */}
           <div className="poker-table-outer-shadow" />
           <div className={`poker-table-rail theme-rail--${prefs.railTheme}`}>
             <div className="cupholder cupholder--tl" />
@@ -345,17 +369,14 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             <div className="cupholder cupholder--bl" />
             <div className="cupholder cupholder--br" />
 
-            {/* Mahogany Wood Racetrack */}
             <div className="poker-table-racetrack">
-              {/* Brushed Brass Inner Trim */}
               <div className="poker-table-brass-rim">
-                {/* Luxury Emerald Casino Baize Felt */}
                 <div className="poker-table-felt">
                   <div className="felt-texture" />
                   <div className="felt-spotlight" />
                   <div className="felt-betting-line" />
 
-                  {/* Realistic Dealer Deck Shoe + Chip Tray + Burn Pile at top of felt */}
+                  {/* Dealer Deck Shoe + Chip Tray + Burn Pile */}
                   <div className="dealer-station">
                     <div className="dealer-chip-rack" title="House Chip Tray">
                       <span className="rack-tube rack-tube--red" />
@@ -375,7 +396,11 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                           <div
                             key={i}
                             className="burn-card"
-                            style={{ transform: `translate(${i * 3}px, ${-i * 2}px) rotate(${-10 + i * 6}deg)` }}
+                            style={{
+                              transform: `translate(${i * 3}px, ${-i * 2}px) rotate(${
+                                -10 + i * 6
+                              }deg)`,
+                            }}
                           />
                         ))}
                       </div>
@@ -384,9 +409,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
                   {/* Embossed Center Felt Watermark */}
                   <div className="felt-watermark">
-                    <span className="watermark-brand">ROYAL CLUB</span>
+                    <span className="watermark-brand">ROYAL // HOLD&apos;EM</span>
                     <span className="watermark-sub">
-                      {variantInfo.name.toUpperCase()} • {variantInfo.bettingLabel.toUpperCase()} • ${state.settings.smallBlind}/${state.settings.bigBlind}
+                      {variantInfo.name.toUpperCase()} · {variantInfo.bettingLabel.toUpperCase()} · $
+                      {state.settings.smallBlind}/${state.settings.bigBlind}
                     </span>
                   </div>
 
@@ -467,19 +493,21 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                     {/* Showdown or Champion Banner */}
                     {state.champion ? (
                       <div className="showdown-banner showdown-banner--champion">
-                        <div className="showdown-banner__title">
-                          👑 {state.champion.playerName} WINS THE TABLE!
+                        <div className="showdown-banner__title flex items-center justify-center gap-2">
+                          <Crown size={15} className="text-amber-300" />
+                          <span>{state.champion.playerName} WINS THE TABLE</span>
                         </div>
                         <div className="showdown-banner__sub">
-                          All opponents eliminated • Final Stack $
+                          All opponents eliminated · Final Stack $
                           {state.champion.chips.toLocaleString()}
                         </div>
                       </div>
                     ) : (
                       showdownSummary && (
                         <div className="showdown-banner">
-                          <div className="showdown-banner__title">
-                            🏆 {showdownSummary.title}
+                          <div className="showdown-banner__title flex items-center justify-center gap-2">
+                            <Trophy size={14} className="text-cyan-300" />
+                            <span>{showdownSummary.title}</span>
                           </div>
                           <div className="showdown-banner__sub">
                             {showdownSummary.subtitle}
