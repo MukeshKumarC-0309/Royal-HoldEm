@@ -341,18 +341,6 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
       </header>
 
-      {/* Live Bankroll & Chip Counter HUD (Top-Left) */}
-      {prefs.showBankrollHud && <BankrollHUD state={state} />}
-
-      {/* Live Table Intel, Pot Odds & Felt Switcher HUD (Top-Right) */}
-      {prefs.showIntelHud && (
-        <TableInsightsHUD
-          state={state}
-          feltTheme={prefs.feltTheme}
-          onFeltThemeChange={onFeltThemeChange}
-        />
-      )}
-
       {/* Variant Rules Popover */}
       {rulesOpen && (
         <div className="fixed top-[68px] right-64 z-42 w-80 p-4 rounded-2xl bg-[#0b0f18]/95 border border-cyan-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl flex flex-col gap-2">
@@ -371,9 +359,16 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
       )}
 
-      {/* Main Table Stage */}
+      {/* Main 3-Zone Table Stage: Non-Overlapping HUD Sidebars + Centered Poker Oval */}
       <main className="table-stage">
-        <div className="poker-table-container">
+        {prefs.showBankrollHud && (
+          <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
+            <BankrollHUD state={state} />
+          </aside>
+        )}
+
+        <div className="table-stage-center">
+          <div className="poker-table-container">
           <div className="poker-table-outer-shadow" />
           <div className={`poker-table-rail theme-rail--${prefs.railTheme}`}>
             <div className="cupholder cupholder--tl" />
@@ -582,7 +577,18 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onDiscardCard={onDiscard}
             />
           ))}
+          </div>
         </div>
+
+        {prefs.showIntelHud && (
+          <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
+            <TableInsightsHUD
+              state={state}
+              feltTheme={prefs.feltTheme}
+              onFeltThemeChange={onFeltThemeChange}
+            />
+          </aside>
+        )}
       </main>
 
       {/* Floating Custom Emote Dock */}

@@ -713,7 +713,7 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
       {/* GAME 1: JACKS OR BETTER VIDEO POKER */}
       {game === 'video_poker' && (
         <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5">
-          <SpotlightBentoCard className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col items-center justify-between gap-5">
+          <SpotlightBentoCard className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col items-center justify-center gap-5 h-full">
             <div className="w-full flex items-center justify-between">
               <span className="text-xs font-mono uppercase tracking-widest text-cyan-300">
                 Jacks or Better · 5-Card Draw

@@ -214,17 +214,28 @@
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 36px 54px 28px;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px 18px;
   min-height: 0;
+}
+
+.table-stage-center {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 44px;
 }
 
 .poker-table-container {
   position: relative;
-  width: min(1040px, 86vw);
-  height: min(510px, 60vh);
-  min-width: 660px;
-  min-height: 360px;
+  width: min(860px, 100%);
+  height: min(465px, 57vh);
+  min-width: 540px;
+  min-height: 330px;
 }
 
 /* Deep floor shadow under the casino table */
@@ -3448,14 +3459,14 @@
    ========================================================================== */
 
 .table-stage {
-  padding: 28px 36px 22px;
+  padding: 16px 20px 18px;
 }
 
 .poker-table-container {
-  width: min(1420px, 88vw);
-  height: min(620px, 66vh);
-  min-width: 720px;
-  min-height: 390px;
+  width: min(940px, 100%);
+  height: min(510px, 59vh);
+  min-width: 560px;
+  min-height: 340px;
 }
 
 .lobby-container {
@@ -6409,11 +6420,12 @@
 .cyber-nav-rail {
   display: inline-flex;
   align-items: stretch;
-  height: 44px;
-  padding: 0 4px;
-  background: rgba(8, 12, 22, 0.75);
+  height: 38px;
+  padding: 0 3px;
+  gap: 1px;
+  background: rgba(8, 12, 22, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
   backdrop-filter: blur(20px);
 }
 
@@ -6421,10 +6433,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 15px;
-  font-size: 12px;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
   color: rgba(148, 163, 184, 0.85);
   transition: color 0.16s ease;
   cursor: pointer;
@@ -6468,8 +6481,8 @@
 /* Tactile Holographic Variant Selector Cards */
 .cyber-variant-deck {
   display: grid;
-  grid-template-columns: repeat(4, minmax(135px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(126px, 1fr));
+  gap: 8px;
   width: min(680px, 95vw);
 }
 
@@ -6484,10 +6497,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 10px 13px;
+  gap: 2px;
+  padding: 7px 11px;
+  min-width: 0;
   text-align: left;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
   background: rgba(11, 16, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px);
@@ -6547,6 +6561,10 @@
 .cyber-variant-sub {
   font-size: 10px;
   color: rgba(148, 163, 184, 0.8);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Extraordinary Chamfered Action Triggers for Live Table */
@@ -6680,7 +6698,7 @@
 }
 
 .cyber-variant-deck--wide {
-  grid-template-columns: repeat(4, minmax(128px, 165px));
+  grid-template-columns: repeat(4, minmax(126px, 158px));
 }
 
 @media (max-width: 760px) {

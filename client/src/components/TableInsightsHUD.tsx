@@ -80,7 +80,7 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   const eliminatedCount = state.seats.filter((s) => s?.eliminated).length;
 
   return (
-    <div className="fixed top-[72px] right-4 z-28 w-60 rounded-2xl bg-[#0a0e17]/84 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden">
+    <div className="w-full rounded-2xl bg-[#0a0e17]/84 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[58vh] overflow-y-auto">
       <button
         className="w-full flex items-center justify-between px-3 py-2.5 bg-white/[0.04] border-b border-white/[0.08] text-[10.5px] font-mono font-bold tracking-[0.14em] text-cyan-300 cursor-pointer"
         onClick={() => setCollapsed((v) => !v)}
