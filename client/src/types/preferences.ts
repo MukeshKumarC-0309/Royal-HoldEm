@@ -1,7 +1,10 @@
 import type { CardBackTheme, FeltTheme } from '../components/LoungeExplorer';
 
+export type RailTheme = 'espresso' | 'mahogany' | 'carbon';
+
 export interface UserPreferences {
   feltTheme: FeltTheme;
+  railTheme: RailTheme;
   cardBackTheme: CardBackTheme;
   fourColorDeck: boolean;
   muted: boolean;
@@ -13,6 +16,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   feltTheme: 'emerald',
+  railTheme: 'espresso',
   cardBackTheme: 'crimson',
   fourColorDeck: false,
   muted: false,
@@ -28,7 +32,6 @@ export function loadPreferences(): UserPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      // Migrate legacy theme keys if present
       const legacyFelt = localStorage.getItem('royal_holdem_felt') as FeltTheme | null;
       const legacyBack = localStorage.getItem('royal_holdem_cardback') as CardBackTheme | null;
       return {

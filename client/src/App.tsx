@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ChatMessage,
   CreateRoomPayload,
   PlayerActionType,
+  RoomSummary,
   TableEmoteEvent,
   TableState,
 } from '@shared/types';
@@ -11,6 +12,12 @@ import { LobbyView } from './components/LobbyView';
 import { PokerTableView } from './components/PokerTableView';
 import { SettingsModal } from './components/SettingsModal';
 import { socket } from './socket';
+import {
+  DEFAULT_CAREER_STATS,
+  loadCareerStats,
+  saveCareerStats,
+  type CareerStats,
+} from './types/careerStats';
 import {
   DEFAULT_PREFERENCES,
   loadPreferences,
@@ -23,6 +30,7 @@ export const App: React.FC = () => {
   const [bootLoading, setBootLoading] = useState(true);
   const [tableTransitionMsg, setTableTransitionMsg] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
+  const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [tableState, setTableState] = useState<TableState | null>(null);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [activeEmotes, setActiveEmotes] = useState<Record<number, TableEmoteEvent>>({});
@@ -34,6 +42,10 @@ export const App: React.FC = () => {
     soundEngine.muted = loaded.muted;
     return loaded;
   });
+
+  const [careerStats, setCareerStats] = useState<CareerStats>(() => loadCareerStats());
+  const recordedHandKeyRef = useRef<string>('');
+  const recordedChampKeyRef = useRef<string>('');
 
   const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
     setPrefs((prev) => {
@@ -50,6 +62,11 @@ export const App: React.FC = () => {
     setPrefs(DEFAULT_PREFERENCES);
   }, []);
 
+  const resetCareerStats = useCallback(() => {
+    saveCareerStats(DEFAULT_CAREER_STATS);
+    setCareerStats(DEFAULT_CAREER_STATS);
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => {
@@ -57,9 +74,77 @@ export const App: React.FC = () => {
     }, 3400);
   }, []);
 
+  // Automatically record Career Stats when Hero finishes a hand at SHOWDOWN
   useEffect(() => {
-    const onConnect = () => setConnected(true);
+    if (!tableState || tableState.phase !== 'SHOWDOWN' || tableState.handNumber <= 0) return;
+    if (tableState.yourSeatIndex < 0 || !tableState.yourPlayerId) return;
+
+    const handKey = `${tableState.roomId}-${tableState.handNumber}`;
+    if (recordedHandKeyRef.current !== handKey) {
+      recordedHandKeyRef.current = handKey;
+      const myWins = tableState.winners.filter((w) => w.playerId === tableState.yourPlayerId);
+      const amountWon = myWins.reduce((s, w) => s + w.amountWon, 0);
+      const won = amountWon > 0;
+      const handDesc =
+        myWins[0]?.hand?.description ??
+        tableState.yourBestHand?.description ??
+        (won ? 'Uncontested Pot' : 'Completed Hand');
+
+      setCareerStats((prev) => {
+        const variants = prev.variantsPlayed.includes(tableState.settings.variant)
+          ? prev.variantsPlayed
+          : [...prev.variantsPlayed, tableState.settings.variant];
+
+        const next: CareerStats = {
+          ...prev,
+          handsPlayed: prev.handsPlayed + 1,
+          handsWon: prev.handsWon + (won ? 1 : 0),
+          biggestPotWon: Math.max(prev.biggestPotWon, amountWon),
+          totalWonAmount: prev.totalWonAmount + amountWon,
+          showdownsWon: prev.showdownsWon + (won && myWins[0]?.hand ? 1 : 0),
+          variantsPlayed: variants,
+          recentHands: [
+            {
+              id: `${handKey}-${Date.now()}`,
+              timestamp: Date.now(),
+              variant: tableState.settings.variant,
+              handNumber: tableState.handNumber,
+              won,
+              amountWon,
+              handDescription: handDesc,
+            },
+            ...prev.recentHands,
+          ].slice(0, 25),
+        };
+        saveCareerStats(next);
+        return next;
+      });
+    }
+
+    // Track Table Champion crown
+    if (
+      tableState.champion &&
+      tableState.champion.playerId === tableState.yourPlayerId
+    ) {
+      const champKey = `${tableState.roomId}-${tableState.handNumber}-champ`;
+      if (recordedChampKeyRef.current !== champKey) {
+        recordedChampKeyRef.current = champKey;
+        setCareerStats((prev) => {
+          const next = { ...prev, tablesWon: prev.tablesWon + 1 };
+          saveCareerStats(next);
+          return next;
+        });
+      }
+    }
+  }, [tableState]);
+
+  useEffect(() => {
+    const onConnect = () => {
+      setConnected(true);
+      socket.emit('rooms:fetch');
+    };
     const onDisconnect = () => setConnected(false);
+    const onRoomsList = (list: RoomSummary[]) => setRooms(list);
     const onTableState = (next: TableState) => setTableState(next);
     const onChatHistory = (history: ChatMessage[]) => setChat(history);
     const onChatMessage = (msg: ChatMessage) =>
@@ -79,15 +164,21 @@ export const App: React.FC = () => {
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('rooms:list', onRoomsList);
     socket.on('table:state', onTableState);
     socket.on('chat:history', onChatHistory);
     socket.on('chat:message', onChatMessage);
     socket.on('table:sound', onSound);
     socket.on('table:emote', onEmote);
 
+    if (socket.connected) {
+      socket.emit('rooms:fetch');
+    }
+
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('rooms:list', onRoomsList);
       socket.off('table:state', onTableState);
       socket.off('chat:history', onChatHistory);
       socket.off('chat:message', onChatMessage);
@@ -99,6 +190,10 @@ export const App: React.FC = () => {
   const handleToggleMute = () => {
     updatePrefs({ muted: !prefs.muted });
   };
+
+  const handleRefreshRooms = useCallback(() => {
+    socket.emit('rooms:fetch');
+  }, []);
 
   const handleCreateRoom = (payload: CreateRoomPayload) => {
     setTableTransitionMsg('Preparing your private table & access code...');
@@ -133,6 +228,7 @@ export const App: React.FC = () => {
     setTableState(null);
     setChat([]);
     setActiveEmotes({});
+    socket.emit('rooms:fetch');
   };
 
   const handleTakeSeat = (seatIndex: number) => {
@@ -249,13 +345,15 @@ export const App: React.FC = () => {
       ) : (
         <LobbyView
           connected={connected}
-          feltTheme={prefs.feltTheme}
-          cardBackTheme={prefs.cardBackTheme}
-          muted={prefs.muted}
+          rooms={rooms}
+          prefs={prefs}
+          careerStats={careerStats}
+          onUpdatePrefs={updatePrefs}
+          onResetPrefs={resetPrefs}
+          onResetStats={resetCareerStats}
+          onRefreshRooms={handleRefreshRooms}
           onToggleMute={handleToggleMute}
           onOpenSettings={() => setSettingsOpen(true)}
-          onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
-          onCardBackThemeChange={(cardBackTheme) => updatePrefs({ cardBackTheme })}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
         />

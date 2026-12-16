@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Calculator,
+  Award,
   CheckCircle2,
   Crown,
-  Dices,
+  Flame,
+  GraduationCap,
+  Home,
   KeyRound,
   Maximize2,
   Minimize2,
@@ -27,24 +27,28 @@ import {
   type RoomSummary,
 } from '@shared/types';
 import { socket } from '../socket';
+import { computeVipRank, type CareerStats } from '../types/careerStats';
+import type { UserPreferences } from '../types/preferences';
+import { CareerProfileTab } from './CareerProfileTab';
 import { ChipStack } from './ChipStack';
-import {
-  LoungeExplorer,
-  type CardBackTheme,
-  type FeltTheme,
-  type LoungeTab,
-} from './LoungeExplorer';
+import { CustomizeVaultTab } from './CustomizeVaultTab';
+import { LiveTablesTab } from './LiveTablesTab';
+import { LoungeExplorer } from './LoungeExplorer';
 import { PlayingCard } from './PlayingCard';
+
+type HomeNavTab = 'home' | 'tables' | 'academy' | 'career' | 'vault';
 
 interface LobbyViewProps {
   connected: boolean;
-  feltTheme: FeltTheme;
-  cardBackTheme: CardBackTheme;
-  muted: boolean;
+  rooms: RoomSummary[];
+  prefs: UserPreferences;
+  careerStats: CareerStats;
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onResetPrefs: () => void;
+  onResetStats: () => void;
+  onRefreshRooms: () => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
-  onFeltThemeChange: (t: FeltTheme) => void;
-  onCardBackThemeChange: (t: CardBackTheme) => void;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
 }
@@ -89,16 +93,19 @@ const STAKE_PRESETS = [
 
 export const LobbyView: React.FC<LobbyViewProps> = ({
   connected,
-  feltTheme,
-  cardBackTheme,
-  muted,
+  rooms,
+  prefs,
+  careerStats,
+  onUpdatePrefs,
+  onResetPrefs,
+  onResetStats,
+  onRefreshRooms,
   onToggleMute,
   onOpenSettings,
-  onFeltThemeChange,
-  onCardBackThemeChange,
   onCreateRoom,
   onJoinRoom,
 }) => {
+  const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
   const [playerName, setPlayerName] = useState(
     () => localStorage.getItem('royal_holdem_name') || ''
   );
@@ -118,14 +125,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [presetIdx, setPresetIdx] = useState(1);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
   const [showHostModal, setShowHostModal] = useState(false);
-  const [loungeModalTab, setLoungeModalTab] = useState<LoungeTab | null>(null);
-
-  const activeVariantInfo = POKER_VARIANTS[selectedVariant];
-  const heroCards = VARIANT_HERO_CARDS[selectedVariant];
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const fullCode = codeChars.join('').toUpperCase();
   const resolvedName = playerName.trim() || 'High Roller';
+  const activeVariantInfo = POKER_VARIANTS[selectedVariant];
+  const heroCards = VARIANT_HERO_CARDS[selectedVariant];
+  const vipRank = computeVipRank(careerStats);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -216,9 +222,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     onJoinRoom(fullCode, resolvedName, avatar);
   };
 
-  const handlePlayNow = () => {
+  const handleJoinDirect = (roomId: string) => {
     saveProfile();
-    onJoinRoom(activeVariantInfo.houseCode, resolvedName, avatar);
+    onJoinRoom(roomId, resolvedName, avatar);
+  };
+
+  const handlePlayNow = () => {
+    handleJoinDirect(activeVariantInfo.houseCode);
   };
 
   const handleCreate = (e: React.FormEvent) => {
@@ -238,24 +248,89 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   };
 
   return (
-    <div className={`poker-home-shell theme-felt--${feltTheme}`}>
-      {/* Atmospheric Casino Room + Subtle Backlit Felt Oval Backdrop */}
+    <div className={`poker-home-shell theme-felt--${prefs.feltTheme}`}>
+      {/* Atmospheric Lighting, Ambient Gold Particles & Backlit Felt Backdrop */}
       <div className="room-spotlight" />
-      <div className="home-felt-backdrop" />
+      <div className="ambient-particles" aria-hidden="true">
+        <span className="gold-mote mote--1" />
+        <span className="gold-mote mote--2" />
+        <span className="gold-mote mote--3" />
+        <span className="gold-mote mote--4" />
+        <span className="gold-mote mote--5" />
+        <span className="gold-mote mote--6" />
+      </div>
+      {activeNav === 'home' && <div className="home-felt-backdrop" />}
       <div className="room-vignette" />
 
-      {/* Top Minimal Casino Header */}
-      <header className="home-topbar">
-        <div className="lobby-brand">
+      {/* AAA Persistent Top Navigation Bar */}
+      <header className="home-topbar home-topbar--aaa">
+        <button
+          type="button"
+          className="lobby-brand brand-click-btn"
+          onClick={() => setActiveNav('home')}
+        >
           <div className="lobby-logo-badge lobby-logo-badge--sm">
             <Crown size={20} />
           </div>
-          <div>
+          <div style={{ textAlign: 'left' }}>
             <span className="home-brand-title">ROYAL CLUB</span>
             <span className="home-brand-sub">MONTE CARLO SALON</span>
           </div>
-        </div>
+        </button>
 
+        {/* Primary 5-Tab Navigation Dock */}
+        <nav className="aaa-primary-nav" aria-label="Primary Navigation">
+          <button
+            type="button"
+            className={`aaa-nav-tab ${activeNav === 'home' ? 'is-active' : ''}`}
+            onClick={() => setActiveNav('home')}
+          >
+            <Home size={15} />
+            <span>Home</span>
+          </button>
+
+          <button
+            type="button"
+            className={`aaa-nav-tab ${activeNav === 'tables' ? 'is-active' : ''}`}
+            onClick={() => {
+              onRefreshRooms();
+              setActiveNav('tables');
+            }}
+          >
+            <Flame size={15} />
+            <span>Live Tables</span>
+            <span className="nav-count-badge">{rooms.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`aaa-nav-tab ${activeNav === 'academy' ? 'is-active' : ''}`}
+            onClick={() => setActiveNav('academy')}
+          >
+            <GraduationCap size={15} />
+            <span>Academy</span>
+          </button>
+
+          <button
+            type="button"
+            className={`aaa-nav-tab ${activeNav === 'career' ? 'is-active' : ''}`}
+            onClick={() => setActiveNav('career')}
+          >
+            <Award size={15} />
+            <span>Career</span>
+          </button>
+
+          <button
+            type="button"
+            className={`aaa-nav-tab ${activeNav === 'vault' ? 'is-active' : ''}`}
+            onClick={() => setActiveNav('vault')}
+          >
+            <Palette size={15} />
+            <span>Vault</span>
+          </button>
+        </nav>
+
+        {/* Top-Right Profile & Utility Cluster */}
         <div className="home-topbar-right">
           <div className="home-profile-pill">
             <button
@@ -300,9 +375,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               type="button"
               className="utility-icon-btn"
               onClick={onToggleMute}
-              title={muted ? 'Unmute Casino Sounds' : 'Mute Casino Sounds'}
+              title={prefs.muted ? 'Unmute Casino Sounds' : 'Mute Casino Sounds'}
             >
-              {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {prefs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
 
             <button
@@ -327,224 +402,294 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </header>
 
-      {/* Iconic Poker Centerpiece */}
-      <main className="home-hero-stage">
-        {/* 4 Poker Variant Selector Pills */}
-        <div className="variant-selector-bar" role="tablist" aria-label="Choose Poker Variant">
-          {VARIANT_ORDER.map((vid) => {
-            const v = POKER_VARIANTS[vid];
-            return (
-              <button
-                key={vid}
-                type="button"
-                role="tab"
-                aria-selected={selectedVariant === vid}
-                className={`variant-tab-pill ${selectedVariant === vid ? 'is-active' : ''}`}
-                onClick={() => setSelectedVariant(vid)}
-              >
-                <span className="variant-tab-name">{v.shortName}</span>
-                <span className="variant-tab-meta">
-                  {v.holeCards} Cards • {v.bettingLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="home-hero-visual">
-          <ChipStack amount={1500} size="md" className="home-hero-chips home-hero-chips--left" />
-          <div className={`home-hero-cards home-hero-cards--count-${heroCards.length}`}>
-            {heroCards.map((card, idx) => (
-              <div
-                key={`${selectedVariant}-${card.id}`}
-                className={`home-hero-card home-hero-card--idx-${idx}`}
-              >
-                <PlayingCard card={card} size={heroCards.length >= 4 ? 'md' : 'lg'} />
-              </div>
-            ))}
-          </div>
-          <ChipStack amount={2500} size="md" className="home-hero-chips home-hero-chips--right" />
-        </div>
-
-        <div className="home-hero-copy">
-          <span className="home-eyebrow">
-            {activeVariantInfo.bettingLabel.toUpperCase()} • {activeVariantInfo.deckSize}-CARD DECK • UP TO 6 PLAYERS
-          </span>
-          <h1 className="home-main-headline">{activeVariantInfo.name.toUpperCase()}</h1>
-          <p className="home-sub-headline">{activeVariantInfo.keyRule}</p>
-        </div>
-
-        <div className="home-primary-actions">
-          <button
-            type="button"
-            className="btn-casino btn-casino--gold home-play-btn"
-            onClick={handlePlayNow}
-            disabled={!connected}
-          >
-            <Play size={18} fill="currentColor" />
-            <span>PLAY {activeVariantInfo.shortName.toUpperCase()}</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn-casino home-host-btn"
-            onClick={() => setShowHostModal(true)}
-            disabled={!connected}
-          >
-            <PlusCircle size={17} />
-            <span>HOST PRIVATE TABLE</span>
-          </button>
-        </div>
-
-        <div className="home-code-panel">
-          <form className="home-code-form" onSubmit={handleJoinSubmit}>
-            <span className="home-code-label">
-              <KeyRound size={14} className="gold-icon" />
-              <span>JOIN WITH CODE</span>
-            </span>
-
-            <div className="otp-code-grid otp-code-grid--compact">
-              {codeChars.map((ch, idx) => (
-                <input
-                  key={idx}
-                  ref={(el) => {
-                    inputRefs.current[idx] = el;
-                  }}
-                  type="text"
-                  inputMode="text"
-                  maxLength={6}
-                  className={`otp-box otp-box--compact ${validatedRoom ? 'is-valid' : ''} ${
-                    codeError ? 'is-invalid' : ''
-                  }`}
-                  value={ch}
-                  onChange={(e) => handleCodeChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleCodeKeyDown(idx, e)}
-                  aria-label={`Code character ${idx + 1}`}
-                />
-              ))}
+      {/* =================================================================
+          TAB 1: HOME (CLEAN NON-SCROLLING ICONIC POKER LANDING)
+          ================================================================= */}
+      {activeNav === 'home' && (
+        <>
+          <main className="home-hero-stage">
+            {/* 4 Poker Variant Selector Pills */}
+            <div
+              className="variant-selector-bar"
+              role="tablist"
+              aria-label="Choose Poker Variant"
+            >
+              {VARIANT_ORDER.map((vid) => {
+                const v = POKER_VARIANTS[vid];
+                return (
+                  <button
+                    key={vid}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedVariant === vid}
+                    className={`variant-tab-pill ${selectedVariant === vid ? 'is-active' : ''}`}
+                    onClick={() => setSelectedVariant(vid)}
+                  >
+                    <span className="variant-tab-name">{v.shortName}</span>
+                    <span className="variant-tab-meta">
+                      {v.holeCards} Cards • {v.bettingLabel}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+
+            <div className="home-hero-visual">
+              <ChipStack
+                amount={1500}
+                size="md"
+                className="home-hero-chips home-hero-chips--left"
+              />
+              <div className={`home-hero-cards home-hero-cards--count-${heroCards.length}`}>
+                {heroCards.map((card, idx) => (
+                  <div
+                    key={`${selectedVariant}-${card.id}`}
+                    className={`home-hero-card home-hero-card--idx-${idx}`}
+                  >
+                    <PlayingCard card={card} size={heroCards.length >= 4 ? 'md' : 'lg'} />
+                  </div>
+                ))}
+              </div>
+              <ChipStack
+                amount={2500}
+                size="md"
+                className="home-hero-chips home-hero-chips--right"
+              />
+            </div>
+
+            <div className="home-hero-copy">
+              <span className="home-eyebrow">
+                {activeVariantInfo.bettingLabel.toUpperCase()} • {activeVariantInfo.deckSize}-CARD DECK • UP TO 6 PLAYERS
+              </span>
+              <h1 className="home-main-headline">
+                {activeVariantInfo.name.toUpperCase()}
+              </h1>
+              <p className="home-sub-headline">{activeVariantInfo.keyRule}</p>
+            </div>
+
+            <div className="home-primary-actions">
+              <button
+                type="button"
+                className="btn-casino btn-casino--gold btn-shimmer home-play-btn"
+                onClick={handlePlayNow}
+                disabled={!connected}
+              >
+                <Play size={18} fill="currentColor" />
+                <span>PLAY {activeVariantInfo.shortName.toUpperCase()}</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-casino home-host-btn"
+                onClick={() => setShowHostModal(true)}
+                disabled={!connected}
+              >
+                <PlusCircle size={17} />
+                <span>HOST PRIVATE TABLE</span>
+              </button>
+            </div>
+
+            <div className="home-code-panel">
+              <form className="home-code-form" onSubmit={handleJoinSubmit}>
+                <span className="home-code-label">
+                  <KeyRound size={14} className="gold-icon" />
+                  <span>JOIN WITH CODE</span>
+                </span>
+
+                <div className="otp-code-grid otp-code-grid--compact">
+                  {codeChars.map((ch, idx) => (
+                    <input
+                      key={idx}
+                      ref={(el) => {
+                        inputRefs.current[idx] = el;
+                      }}
+                      type="text"
+                      inputMode="text"
+                      maxLength={6}
+                      className={`otp-box otp-box--compact ${
+                        validatedRoom ? 'is-valid' : ''
+                      } ${codeError ? 'is-invalid' : ''}`}
+                      value={ch}
+                      onChange={(e) => handleCodeChange(idx, e.target.value)}
+                      onKeyDown={(e) => handleCodeKeyDown(idx, e)}
+                      aria-label={`Code character ${idx + 1}`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn-casino btn-casino--gold btn-sm"
+                  disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+                >
+                  <span>Join</span>
+                  <ArrowRight size={14} />
+                </button>
+              </form>
+
+              {(validating || codeError || validatedRoom) && (
+                <div className="home-code-feedback">
+                  {validating && (
+                    <span className="feedback-muted">Verifying access code...</span>
+                  )}
+                  {codeError && (
+                    <span className="feedback-error">
+                      <XCircle size={13} /> {codeError}
+                    </span>
+                  )}
+                  {validatedRoom && (
+                    <span className="feedback-valid">
+                      <CheckCircle2 size={13} /> {validatedRoom.name} • $
+                      {validatedRoom.smallBlind}/${validatedRoom.bigBlind} (
+                      {validatedRoom.playerCount}/{validatedRoom.maxPlayers} seated)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </main>
+
+          {/* Bottom 4-Card Quick Tab Switcher Dock */}
+          <footer className="home-feature-dock">
+            <button
+              type="button"
+              className="feature-dock-card"
+              onClick={() => {
+                onRefreshRooms();
+                setActiveNav('tables');
+              }}
+            >
+              <div className="feature-dock-icon">
+                <Flame size={18} />
+              </div>
+              <div className="feature-dock-text">
+                <span className="feature-dock-title">
+                  Live Tables ({rooms.length})
+                </span>
+                <span className="feature-dock-desc">
+                  Browse active salons &amp; open seats
+                </span>
+              </div>
+            </button>
 
             <button
-              type="submit"
-              className="btn-casino btn-casino--gold btn-sm"
-              disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+              type="button"
+              className="feature-dock-card"
+              onClick={() => setActiveNav('academy')}
             >
-              <span>Join</span>
-              <ArrowRight size={14} />
+              <div className="feature-dock-icon">
+                <GraduationCap size={18} />
+              </div>
+              <div className="feature-dock-text">
+                <span className="feature-dock-title">Poker Academy</span>
+                <span className="feature-dock-desc">
+                  Warm-up table, hand rankings &amp; odds
+                </span>
+              </div>
             </button>
-          </form>
 
-          {(validating || codeError || validatedRoom) && (
-            <div className="home-code-feedback">
-              {validating && <span className="feedback-muted">Verifying access code...</span>}
-              {codeError && (
-                <span className="feedback-error">
-                  <XCircle size={13} /> {codeError}
+            <button
+              type="button"
+              className="feature-dock-card"
+              onClick={() => setActiveNav('career')}
+            >
+              <div className="feature-dock-icon">
+                <Award size={18} />
+              </div>
+              <div className="feature-dock-text">
+                <span className="feature-dock-title">Career &amp; VIP</span>
+                <span className="feature-dock-desc">
+                  {vipRank.title} • {careerStats.handsPlayed} hands
                 </span>
-              )}
-              {validatedRoom && (
-                <span className="feedback-valid">
-                  <CheckCircle2 size={13} /> {validatedRoom.name} • $
-                  {validatedRoom.smallBlind}/${validatedRoom.bigBlind} ({validatedRoom.playerCount}/
-                  {validatedRoom.maxPlayers} seated)
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="feature-dock-card"
+              onClick={() => setActiveNav('vault')}
+            >
+              <div className="feature-dock-icon">
+                <Palette size={18} />
+              </div>
+              <div className="feature-dock-text">
+                <span className="feature-dock-title">Customization Vault</span>
+                <span className="feature-dock-desc">
+                  Felt themes, rail finishes &amp; 4-color deck
                 </span>
-              )}
-            </div>
-          )}
-        </div>
-      </main>
+              </div>
+            </button>
+          </footer>
+        </>
+      )}
 
-      {/* Bottom 4-Card Casino Feature Dock */}
-      <footer className="home-feature-dock">
-        <button
-          type="button"
-          className="feature-dock-card"
-          onClick={() => setLoungeModalTab('practice')}
-        >
-          <div className="feature-dock-icon">
-            <Dices size={18} />
-          </div>
-          <div className="feature-dock-text">
-            <span className="feature-dock-title">Warm-Up Table</span>
-            <span className="feature-dock-desc">Deal practice flops &amp; live draw reads</span>
-          </div>
-        </button>
+      {/* =================================================================
+          TAB 2: LIVE TABLES BROWSER
+          ================================================================= */}
+      {activeNav === 'tables' && (
+        <main className="aaa-tab-viewport">
+          <LiveTablesTab
+            rooms={rooms}
+            connected={connected}
+            onRefresh={onRefreshRooms}
+            onJoinRoom={handleJoinDirect}
+            onOpenHostModal={() => setShowHostModal(true)}
+          />
+        </main>
+      )}
 
-        <button
-          type="button"
-          className="feature-dock-card"
-          onClick={() => setLoungeModalTab('rankings')}
-        >
-          <div className="feature-dock-icon">
-            <BookOpen size={18} />
-          </div>
-          <div className="feature-dock-text">
-            <span className="feature-dock-title">Hand Rankings</span>
-            <span className="feature-dock-desc">Visual 5-card guide &amp; 7-card odds</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className="feature-dock-card"
-          onClick={() => setLoungeModalTab('themes')}
-        >
-          <div className="feature-dock-icon">
-            <Palette size={18} />
-          </div>
-          <div className="feature-dock-text">
-            <span className="feature-dock-title">Table &amp; Deck Studio</span>
-            <span className="feature-dock-desc">Customize baize felt &amp; card backs</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className="feature-dock-card"
-          onClick={() => setLoungeModalTab('odds')}
-        >
-          <div className="feature-dock-icon">
-            <Calculator size={18} />
-          </div>
-          <div className="feature-dock-text">
-            <span className="feature-dock-title">Odds &amp; Strategy</span>
-            <span className="feature-dock-desc">Interactive Outs calculator &amp; tiers</span>
-          </div>
-        </button>
-      </footer>
-
-      {/* Lounge & Tools Overlay Modal */}
-      {loungeModalTab && (
-        <div className="modal-backdrop" onClick={() => setLoungeModalTab(null)}>
-          <div className="lounge-modal-shell" onClick={(e) => e.stopPropagation()}>
-            <div className="lounge-modal-bar">
-              <button
-                type="button"
-                className="topbar-btn"
-                onClick={() => setLoungeModalTab(null)}
-              >
-                <ArrowLeft size={15} />
-                <span>Back to Home</span>
-              </button>
-              <button
-                type="button"
-                className="drawer-close"
-                onClick={() => setLoungeModalTab(null)}
-                aria-label="Close lounge"
-              >
-                <X size={18} />
-              </button>
+      {/* =================================================================
+          TAB 3: POKER ACADEMY (WARM-UP, HAND RANKINGS, ODDS)
+          ================================================================= */}
+      {activeNav === 'academy' && (
+        <main className="aaa-tab-viewport">
+          <div className="tab-page-shell">
+            <div className="tab-page-header">
+              <div>
+                <span className="section-eyebrow">
+                  <GraduationCap size={13} className="gold-icon" /> POKER ACADEMY
+                </span>
+                <h2 className="tab-page-title">Practice, Hand Rankings &amp; Live Odds</h2>
+                <p className="tab-page-sub">
+                  Sharpen your reads with instant practice hands, 5-card rankings, and real-time draw probabilities.
+                </p>
+              </div>
             </div>
             <LoungeExplorer
-              key={loungeModalTab}
-              initialTab={loungeModalTab}
-              feltTheme={feltTheme}
-              cardBackTheme={cardBackTheme}
-              onFeltThemeChange={onFeltThemeChange}
-              onCardBackThemeChange={onCardBackThemeChange}
+              feltTheme={prefs.feltTheme}
+              cardBackTheme={prefs.cardBackTheme}
+              onFeltThemeChange={(feltTheme) => onUpdatePrefs({ feltTheme })}
+              onCardBackThemeChange={(cardBackTheme) => onUpdatePrefs({ cardBackTheme })}
             />
           </div>
-        </div>
+        </main>
+      )}
+
+      {/* =================================================================
+          TAB 4: CAREER, VIP RANK & ACHIEVEMENTS
+          ================================================================= */}
+      {activeNav === 'career' && (
+        <main className="aaa-tab-viewport">
+          <CareerProfileTab
+            playerName={resolvedName}
+            avatar={avatar}
+            stats={careerStats}
+            onResetStats={onResetStats}
+          />
+        </main>
+      )}
+
+      {/* =================================================================
+          TAB 5: CUSTOMIZATION VAULT
+          ================================================================= */}
+      {activeNav === 'vault' && (
+        <main className="aaa-tab-viewport">
+          <CustomizeVaultTab
+            prefs={prefs}
+            onChange={onUpdatePrefs}
+            onReset={onResetPrefs}
+          />
+        </main>
       )}
 
       {/* Glassmorphic Host Private Table Modal */}
@@ -639,7 +784,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
               <button
                 type="submit"
-                className="btn-casino btn-casino--gold create-submit-btn"
+                className="btn-casino btn-casino--gold btn-shimmer create-submit-btn"
                 disabled={!connected}
               >
                 <Crown size={16} />

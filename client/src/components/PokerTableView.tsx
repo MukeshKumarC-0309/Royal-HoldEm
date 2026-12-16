@@ -3,6 +3,7 @@ import {
   Bot,
   Check,
   Copy,
+  HelpCircle,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -77,6 +78,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('ledger');
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -262,6 +264,14 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </button>
 
           <button
+            className={`topbar-btn topbar-btn--icon ${rulesOpen ? 'is-active' : ''}`}
+            onClick={() => setRulesOpen((v) => !v)}
+            title={`${variantInfo.name} Rules`}
+          >
+            <HelpCircle size={16} />
+          </button>
+
+          <button
             className="topbar-btn topbar-btn--icon"
             onClick={toggleFullscreen}
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
@@ -308,12 +318,28 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         />
       )}
 
+      {/* Variant Rules Popover */}
+      {rulesOpen && (
+        <div className="variant-rules-popover">
+          <div className="variant-rules-popover__top">
+            <span className={`variant-chip variant-chip--${variantInfo.id}`}>
+              {variantInfo.name}
+            </span>
+            <span className="variant-rules-meta">
+              {variantInfo.holeCards} Hole Cards • {variantInfo.deckSize}-Card Deck
+            </span>
+          </div>
+          <p className="variant-rules-text">{variantInfo.keyRule}</p>
+          <p className="variant-rules-sub">{variantInfo.tagline}</p>
+        </div>
+      )}
+
       {/* Main Table Stage */}
       <main className="table-stage">
         <div className="poker-table-container">
           {/* Physical Oval Casino Table */}
           <div className="poker-table-outer-shadow" />
-          <div className="poker-table-rail">
+          <div className={`poker-table-rail theme-rail--${prefs.railTheme}`}>
             <div className="cupholder cupholder--tl" />
             <div className="cupholder cupholder--tr" />
             <div className="cupholder cupholder--bl" />
@@ -425,6 +451,18 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                         );
                       })}
                     </div>
+
+                    {/* Showdown Golden Sparkle Burst */}
+                    {state.phase === 'SHOWDOWN' && state.winners.length > 0 && (
+                      <div className="showdown-fx-burst" aria-hidden="true">
+                        <span className="fx-spark fx-spark--1" />
+                        <span className="fx-spark fx-spark--2" />
+                        <span className="fx-spark fx-spark--3" />
+                        <span className="fx-spark fx-spark--4" />
+                        <span className="fx-spark fx-spark--5" />
+                        <span className="fx-spark fx-spark--6" />
+                      </div>
+                    )}
 
                     {/* Showdown or Champion Banner */}
                     {state.champion ? (
