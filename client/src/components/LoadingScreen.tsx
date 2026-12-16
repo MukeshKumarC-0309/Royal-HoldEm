@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Spade } from 'lucide-react';
+import { Cpu, Lock, Radio, Spade } from 'lucide-react';
 import { SuitIcon } from './PlayingCard';
 
 interface LoadingScreenProps {
@@ -10,24 +10,24 @@ interface LoadingScreenProps {
 }
 
 const LOADING_STEPS = [
-  'Initializing cryptographic 52-card engine',
-  'Calibrating spatial felt & glass shaders',
-  'Syncing real-time ledger & elimination protocol',
-  'Establishing live dealer uplink',
+  'Seeding cryptographic 52-card shuffle',
+  'Rendering spatial baize & glass shaders',
+  'Verifying zero-trust ledger & elimination rules',
+  'Opening 6-max real-time dealer uplink',
 ];
 
 const ROYAL_FLUSH = [
-  { rank: '10', suit: 'spades' as const, x: -74, y: 12, rot: -16 },
-  { rank: 'J', suit: 'spades' as const, x: -38, y: 4, rot: -8 },
-  { rank: 'Q', suit: 'spades' as const, x: 0, y: 0, rot: 0 },
-  { rank: 'K', suit: 'spades' as const, x: 38, y: 4, rot: 8 },
-  { rank: 'A', suit: 'spades' as const, x: 74, y: 12, rot: 16 },
+  { rank: '10', suit: 'spades' as const, x: -84, y: 14, rot: -16, flipAt: 16 },
+  { rank: 'J', suit: 'spades' as const, x: -42, y: 5, rot: -8, flipAt: 32 },
+  { rank: 'Q', suit: 'spades' as const, x: 0, y: 0, rot: 0, flipAt: 48 },
+  { rank: 'K', suit: 'spades' as const, x: 42, y: 5, rot: 8, flipAt: 64 },
+  { rank: 'A', suit: 'spades' as const, x: 84, y: 14, rot: 16, flipAt: 80 },
 ];
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   message,
   onComplete,
-  durationMs = 1950,
+  durationMs = 2300,
 }) => {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
@@ -39,7 +39,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     const tick = (now: number) => {
       const elapsed = now - start;
       const ratio = Math.min(1, elapsed / durationMs);
-      const eased = 1 - Math.pow(1 - ratio, 2.3);
+      const eased = 1 - Math.pow(1 - ratio, 2.1);
       setProgress(Math.round(eased * 100));
 
       if (ratio < 1) {
@@ -48,7 +48,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         setFading(true);
         setTimeout(() => {
           onComplete?.();
-        }, 420);
+        }, 450);
       }
     };
 
@@ -63,104 +63,181 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 
   return (
     <motion.div
-      initial={{ opacity: 1 }}
-      animate={{ opacity: fading ? 0 : 1 }}
-      transition={{ duration: 0.42, ease: 'easeOut' }}
-      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#040509] ${
+      initial={{ opacity: 1, scale: 1 }}
+      animate={{
+        opacity: fading ? 0 : 1,
+        scale: fading ? 1.04 : 1,
+        filter: fading ? 'blur(8px)' : 'blur(0px)',
+      }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#03050a] overflow-hidden ${
         fading ? 'pointer-events-none' : ''
       }`}
     >
-      {/* Spatial Cyan + Indigo Aura */}
+      {/* Spatial Cyan + Indigo Atmospheric Glow */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(50% 45% at 50% 42%, rgba(34,211,238,0.13) 0%, rgba(99,102,241,0.08) 45%, transparent 78%)',
+            'radial-gradient(55% 48% at 50% 42%, rgba(34,211,238,0.16) 0%, rgba(99,102,241,0.09) 45%, transparent 78%)',
         }}
       />
 
-      {/* Concentric Cyber Orbital Rings */}
-      <div className="absolute w-[420px] h-[420px] rounded-full border border-cyan-400/10 animate-[spin_28s_linear_infinite] pointer-events-none">
-        <div className="absolute -top-1 left-1/2 w-2 h-2 rounded-full bg-cyan-400/70 shadow-[0_0_12px_#22d3ee]" />
+      {/* Precision Micro-Dot Grid */}
+      <div
+        className="absolute inset-0 opacity-25 pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(148,163,184,0.45) 1px, transparent 1px)',
+          backgroundSize: '26px 26px',
+          maskImage: 'radial-gradient(ellipse 65% 60% at 50% 45%, black 20%, transparent 80%)',
+          WebkitMaskImage:
+            'radial-gradient(ellipse 65% 60% at 50% 45%, black 20%, transparent 80%)',
+        }}
+      />
+
+      {/* Dual Counter-Rotating Orbital Telemetry Rings */}
+      <div className="absolute w-[460px] h-[460px] rounded-full border border-cyan-400/12 animate-[spin_26s_linear_infinite] pointer-events-none">
+        <div className="absolute -top-1 left-1/2 w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_14px_#22d3ee]" />
+        <div className="absolute -bottom-1 left-1/2 w-1.5 h-1.5 rounded-full bg-indigo-400 shadow-[0_0_10px_#818cf8]" />
       </div>
-      <div className="absolute w-[310px] h-[310px] rounded-full border border-white/[0.06] animate-[spin_18s_linear_infinite_reverse] pointer-events-none" />
+      <div className="absolute w-[330px] h-[330px] rounded-full border border-dashed border-white/[0.08] animate-[spin_18s_linear_infinite_reverse] pointer-events-none" />
 
-      <div className="relative z-10 flex flex-col items-center gap-8 w-[min(440px,88vw)]">
-        {/* 5-Card Royal Flush Spatial Fan */}
-        <div className="relative h-32 w-64 flex items-center justify-center">
-          {ROYAL_FLUSH.map((c, idx) => (
-            <motion.div
-              key={c.rank}
-              initial={{ opacity: 0, y: 28, scale: 0.75, rotate: 0, x: 0 }}
-              animate={{
-                opacity: 1,
-                y: c.y,
-                x: c.x,
-                rotate: c.rot,
-                scale: 1,
-              }}
-              transition={{
-                type: 'spring',
-                stiffness: 220,
-                damping: 20,
-                delay: idx * 0.08,
-              }}
-              className="absolute w-[72px] h-[102px] rounded-xl bg-gradient-to-br from-[#ffffff] via-[#f8fafc] to-[#e2e8f0] border border-cyan-300/40 shadow-[0_18px_40px_rgba(0,0,0,0.85),0_0_20px_rgba(34,211,238,0.16)] flex items-center justify-center text-[#090d16]"
-            >
-              <div className="absolute top-1.5 left-1.5 flex flex-col items-center leading-none">
-                <span className="text-[12px] font-extrabold tracking-tight font-mono">
-                  {c.rank}
-                </span>
-                <SuitIcon suit={c.suit} className="w-2.5 h-2.5 mt-0.5" />
-              </div>
-
-              <div
-                className={`flex items-center justify-center ${
-                  c.rank === 'A'
-                    ? 'w-9 h-9 rounded-full border border-cyan-500/40 bg-cyan-500/10'
-                    : ''
-                }`}
+      <div className="relative z-10 flex flex-col items-center gap-8 w-[min(480px,90vw)]">
+        {/* 5-Card Royal Flush Sequential 3D Deal & Flip Choreography */}
+        <div
+          className="relative h-36 w-72 flex items-center justify-center"
+          style={{ perspective: '1100px' }}
+        >
+          {ROYAL_FLUSH.map((c, idx) => {
+            const isFlipped = progress >= c.flipAt;
+            return (
+              <motion.div
+                key={c.rank}
+                initial={{ opacity: 0, y: -40, scale: 0.6, x: 0, rotate: 0 }}
+                animate={{
+                  opacity: 1,
+                  y: isFlipped ? c.y - 4 : c.y + 4,
+                  x: c.x,
+                  rotate: c.rot,
+                  scale: 1,
+                }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 240,
+                  damping: 20,
+                  delay: idx * 0.07,
+                }}
+                className="absolute w-[74px] h-[106px]"
+                style={{ transformStyle: 'preserve-3d' }}
               >
-                <SuitIcon suit={c.suit} className="w-6 h-6" />
-              </div>
+                <motion.div
+                  animate={{ rotateY: isFlipped ? 0 : 180 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                  className="relative w-full h-full"
+                  style={{ transformStyle: 'preserve-3d' }}
+                >
+                  {/* Card Back (Visible before sequential flip) */}
+                  <div
+                    className="absolute inset-0 rounded-xl p-1 bg-slate-100 shadow-[0_14px_34px_rgba(0,0,0,0.8)]"
+                    style={{
+                      backfaceVisibility: 'hidden',
+                      transform: 'rotateY(180deg)',
+                    }}
+                  >
+                    <div className="w-full h-full rounded-lg bg-gradient-to-br from-[#121a2d] to-[#060911] border border-cyan-400/50 flex items-center justify-center">
+                      <div className="w-6 h-6 rounded-full border border-cyan-400/60 flex items-center justify-center">
+                        <SuitIcon suit="spades" className="w-3 h-3 text-cyan-300" />
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="absolute bottom-1.5 right-1.5 flex flex-col items-center leading-none rotate-180">
-                <span className="text-[12px] font-extrabold tracking-tight font-mono">
-                  {c.rank}
-                </span>
-                <SuitIcon suit={c.suit} className="w-2.5 h-2.5 mt-0.5" />
-              </div>
-            </motion.div>
-          ))}
+                  {/* Card Front (Reveals with cyan aura when flipped) */}
+                  <div
+                    className={`absolute inset-0 rounded-xl bg-gradient-to-br from-[#ffffff] via-[#f8fafc] to-[#e2e8f0] border flex items-center justify-center text-[#090d16] transition-shadow duration-300 ${
+                      isFlipped
+                        ? 'border-cyan-300/65 shadow-[0_18px_40px_rgba(0,0,0,0.85),0_0_24px_rgba(34,211,238,0.28)]'
+                        : 'border-white/20'
+                    }`}
+                    style={{ backfaceVisibility: 'hidden' }}
+                  >
+                    <div className="absolute top-1.5 left-1.5 flex flex-col items-center leading-none">
+                      <span className="text-[12px] font-extrabold tracking-tight font-mono">
+                        {c.rank}
+                      </span>
+                      <SuitIcon suit={c.suit} className="w-2.5 h-2.5 mt-0.5" />
+                    </div>
+
+                    <div
+                      className={`flex items-center justify-center ${
+                        c.rank === 'A'
+                          ? 'w-10 h-10 rounded-full border border-cyan-500/45 bg-cyan-500/10'
+                          : ''
+                      }`}
+                    >
+                      <SuitIcon suit={c.suit} className="w-6 h-6" />
+                    </div>
+
+                    <div className="absolute bottom-1.5 right-1.5 flex flex-col items-center leading-none rotate-180">
+                      <span className="text-[12px] font-extrabold tracking-tight font-mono">
+                        {c.rank}
+                      </span>
+                      <SuitIcon suit={c.suit} className="w-2.5 h-2.5 mt-0.5" />
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            );
+          })}
         </div>
 
         {/* Sleek Brand Lockup */}
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/15 backdrop-blur-xl flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.22)]">
+          <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-cyan-400/30 backdrop-blur-xl flex items-center justify-center shadow-[0_0_28px_rgba(34,211,238,0.25)]">
             <Spade size={20} className="text-cyan-300" />
           </div>
           <h1
             className="text-3xl sm:text-4xl font-bold tracking-[0.22em] text-white"
             style={{ fontFamily: "'Space Grotesk', sans-serif" }}
           >
-            ROYAL<span className="text-cyan-400">//</span>HOLD&apos;EM
+            ROYAL CLUB
           </h1>
-          <p className="text-[11px] font-semibold tracking-[0.28em] text-slate-400 uppercase">
-            Spatial Multiplayer Poker Engine
+          <p className="text-[11px] font-mono font-semibold tracking-[0.26em] text-cyan-300/80 uppercase">
+            Spatial Poker Arena · 6-Max
           </p>
         </div>
 
-        {/* Minimal Apple-Style Progress Capsule */}
-        <div className="w-full flex flex-col gap-2.5">
-          <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden border border-white/[0.08]">
+        {/* Telemetry Progress Bar & Status Badges */}
+        <div className="w-full flex flex-col gap-3">
+          <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden border border-white/[0.09]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 shadow-[0_0_16px_rgba(34,211,238,0.8)] transition-[width] duration-75"
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 shadow-[0_0_18px_rgba(34,211,238,0.85)] transition-[width] duration-75"
               style={{ width: `${progress}%` }}
             />
           </div>
+
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="truncate">{message || LOADING_STEPS[stepIndex]}</span>
             <span className="font-mono font-bold text-cyan-300">{progress}%</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {[
+              { icon: <Lock size={11} />, label: 'RNG SHUFFLE', active: progress >= 20 },
+              { icon: <Cpu size={11} />, label: '4 VARIANTS', active: progress >= 55 },
+              { icon: <Radio size={11} />, label: 'LIVE UPLINK', active: progress >= 85 },
+            ].map((pill) => (
+              <div
+                key={pill.label}
+                className={`flex items-center justify-center gap-1.5 py-1.5 rounded-xl border text-[10px] font-mono font-semibold transition-all duration-300 ${
+                  pill.active
+                    ? 'bg-cyan-400/10 border-cyan-400/35 text-cyan-200'
+                    : 'bg-white/[0.02] border-white/[0.06] text-slate-600'
+                }`}
+              >
+                {pill.icon}
+                <span>{pill.label}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>

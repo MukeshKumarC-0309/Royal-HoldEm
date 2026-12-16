@@ -6268,3 +6268,8 @@
 .seat-emote-label {
   color: #e0f2fe;
 }
+
+/* Explicit 13-Column Utility for 13x13 Starting Hand Matrix */
+.grid-cols-13 {
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+}

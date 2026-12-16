@@ -89,9 +89,13 @@ io.on('connection', (socket) => {
           maxPlayers: 6,
         });
 
-        const joinRes = roomManager.joinRoom(socket.id, roomId, playerName, payload.avatar || '🎩');
+        const joinRes = roomManager.joinRoom(socket.id, roomId, playerName, payload.avatar || 'crest-apex');
         if (joinRes.ok) {
           roomManager.takeSeat(socket.id, 0);
+          const botTotal = Math.max(0, Math.min(5, Math.floor(payload.botCount || 0)));
+          for (let b = 0; b < botTotal; b++) {
+            roomManager.addBot(socket.id);
+          }
         }
         cb?.({ ok: true, roomId });
       } catch (err) {

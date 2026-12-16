@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type {
   ChatMessage,
   CreateRoomPayload,
@@ -28,7 +29,6 @@ import { soundEngine, type SoundKind } from './utils/soundEngine';
 
 export const App: React.FC = () => {
   const [bootLoading, setBootLoading] = useState(true);
-  const [tableTransitionMsg, setTableTransitionMsg] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [tableState, setTableState] = useState<TableState | null>(null);
@@ -73,6 +73,25 @@ export const App: React.FC = () => {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3400);
   }, []);
+
+  // Dynamic Browser Tab Title (alerts when it's your turn!)
+  useEffect(() => {
+    if (!tableState) {
+      document.title = 'Royal Club — Live Poker Arena';
+      return;
+    }
+    const isMyTurn =
+      tableState.yourSeatIndex >= 0 &&
+      tableState.activeSeatIndex === tableState.yourSeatIndex &&
+      tableState.phase !== 'WAITING' &&
+      tableState.phase !== 'SHOWDOWN';
+
+    if (isMyTurn) {
+      document.title = `[YOUR TURN] ${tableState.settings.name} — Royal Club`;
+    } else {
+      document.title = `${tableState.settings.name} ($${tableState.settings.smallBlind}/$${tableState.settings.bigBlind}) — Royal Club`;
+    }
+  }, [tableState]);
 
   // Automatically record Career Stats when Hero finishes a hand at SHOWDOWN
   useEffect(() => {
@@ -121,7 +140,6 @@ export const App: React.FC = () => {
       });
     }
 
-    // Track Table Champion crown
     if (
       tableState.champion &&
       tableState.champion.playerId === tableState.yourPlayerId
@@ -196,28 +214,28 @@ export const App: React.FC = () => {
   }, []);
 
   const handleCreateRoom = (payload: CreateRoomPayload) => {
-    setTableTransitionMsg('Preparing your private table & access code...');
     socket.emit(
       'room:create',
       payload,
       (res: { ok: boolean; error?: string }) => {
-        if (!res.ok) {
-          setTableTransitionMsg(null);
-          if (res.error) showToast(res.error);
+        if (!res.ok && res.error) {
+          showToast(res.error);
+        } else {
+          soundEngine.play('deal');
         }
       }
     );
   };
 
   const handleJoinRoom = (roomId: string, playerName: string, avatar: string) => {
-    setTableTransitionMsg(`Unlocking table ${roomId}...`);
     socket.emit(
       'room:join',
       { roomId, playerName, avatar },
       (res: { ok: boolean; error?: string }) => {
-        if (!res.ok) {
-          setTableTransitionMsg(null);
-          if (res.error) showToast(res.error);
+        if (!res.ok && res.error) {
+          showToast(res.error);
+        } else {
+          soundEngine.play('deal');
         }
       }
     );
@@ -315,49 +333,73 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className={`app-theme-root theme-cardback--${prefs.cardBackTheme} ${
+      style={{ perspective: '1800px' }}
+      className={`app-theme-root bg-[#040509] theme-cardback--${prefs.cardBackTheme} ${
         prefs.fourColorDeck ? 'deck-4color' : ''
       } ${prefs.reducedMotion ? 'pref-reduced-motion' : ''} ${
         !prefs.showHotkeys ? 'pref-hide-hotkeys' : ''
       }`}
     >
-      {tableState ? (
-        <PokerTableView
-          state={tableState}
-          chat={chat}
-          activeEmotes={activeEmotes}
-          prefs={prefs}
-          onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
-          onToggleMute={handleToggleMute}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onTakeSeat={handleTakeSeat}
-          onStandUp={handleStandUp}
-          onAddBot={handleAddBot}
-          onRemoveBot={handleRemoveBot}
-          onAction={handleAction}
-          onDiscard={handleDiscard}
-          onStartHand={handleStartHand}
-          onResetTournament={handleResetTournament}
-          onSendChat={handleSendChat}
-          onSendEmote={handleSendEmote}
-          onLeaveRoom={handleLeaveRoom}
-        />
-      ) : (
-        <LobbyView
-          connected={connected}
-          rooms={rooms}
-          prefs={prefs}
-          careerStats={careerStats}
-          onUpdatePrefs={updatePrefs}
-          onResetPrefs={resetPrefs}
-          onResetStats={resetCareerStats}
-          onRefreshRooms={handleRefreshRooms}
-          onToggleMute={handleToggleMute}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onCreateRoom={handleCreateRoom}
-          onJoinRoom={handleJoinRoom}
-        />
-      )}
+      {/* True 3D Card-Flip Screen Transition between Arena Lobby and Live Poker Table */}
+      <AnimatePresence mode="wait">
+        {tableState ? (
+          <motion.div
+            key={`table-${tableState.roomId}`}
+            initial={{ rotateY: -90, opacity: 0, scale: 0.92 }}
+            animate={{ rotateY: 0, opacity: 1, scale: 1 }}
+            exit={{ rotateY: 90, opacity: 0, scale: 0.92 }}
+            transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformStyle: 'preserve-3d' }}
+            className="w-full h-full"
+          >
+            <PokerTableView
+              state={tableState}
+              chat={chat}
+              activeEmotes={activeEmotes}
+              prefs={prefs}
+              onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
+              onToggleMute={handleToggleMute}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onTakeSeat={handleTakeSeat}
+              onStandUp={handleStandUp}
+              onAddBot={handleAddBot}
+              onRemoveBot={handleRemoveBot}
+              onAction={handleAction}
+              onDiscard={handleDiscard}
+              onStartHand={handleStartHand}
+              onResetTournament={handleResetTournament}
+              onSendChat={handleSendChat}
+              onSendEmote={handleSendEmote}
+              onLeaveRoom={handleLeaveRoom}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="arena-lobby"
+            initial={{ rotateY: 90, opacity: 0, scale: 0.92 }}
+            animate={{ rotateY: 0, opacity: 1, scale: 1 }}
+            exit={{ rotateY: -90, opacity: 0, scale: 0.92 }}
+            transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformStyle: 'preserve-3d' }}
+            className="w-full h-full"
+          >
+            <LobbyView
+              connected={connected}
+              rooms={rooms}
+              prefs={prefs}
+              careerStats={careerStats}
+              onUpdatePrefs={updatePrefs}
+              onResetPrefs={resetPrefs}
+              onResetStats={resetCareerStats}
+              onRefreshRooms={handleRefreshRooms}
+              onToggleMute={handleToggleMute}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onCreateRoom={handleCreateRoom}
+              onJoinRoom={handleJoinRoom}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <SettingsModal
         open={settingsOpen}
@@ -369,16 +411,8 @@ export const App: React.FC = () => {
 
       {bootLoading && (
         <LoadingScreen
-          durationMs={1850}
+          durationMs={2200}
           onComplete={() => setBootLoading(false)}
-        />
-      )}
-
-      {tableTransitionMsg && (
-        <LoadingScreen
-          message={tableTransitionMsg}
-          durationMs={950}
-          onComplete={() => setTableTransitionMsg(null)}
         />
       )}
 

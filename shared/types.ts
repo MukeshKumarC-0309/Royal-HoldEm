@@ -269,6 +269,7 @@ export interface CreateRoomPayload {
   bigBlind: number;
   startingChips: number;
   turnTimeoutSec: number;
+  botCount?: number;
 }
 
 export interface JoinRoomPayload {

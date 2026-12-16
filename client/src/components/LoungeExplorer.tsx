@@ -3,6 +3,7 @@ import {
   BookOpen,
   Calculator,
   Dices,
+  Grid3X3,
   Palette,
   RefreshCw,
   Sparkles,
@@ -12,7 +13,7 @@ import { PlayingCard } from './PlayingCard';
 
 export type FeltTheme = 'emerald' | 'sapphire' | 'crimson' | 'obsidian';
 export type CardBackTheme = 'crimson' | 'midnight' | 'emerald';
-export type LoungeTab = 'practice' | 'rankings' | 'themes' | 'odds';
+export type LoungeTab = 'practice' | 'rankings' | 'matrix' | 'themes' | 'odds';
 
 interface LoungeExplorerProps {
   feltTheme: FeltTheme;
@@ -98,6 +99,71 @@ const HAND_RANKINGS: HandExample[] = [
   },
 ];
 
+const MATRIX_RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+const PREMIUM_SET = new Set(['AA', 'KK', 'QQ', 'JJ', 'AKs', 'AKo', 'AQs']);
+const STRONG_SET = new Set([
+  'TT', '99', '88', 'AQo', 'AJs', 'ATs', 'KQs', 'KJs', 'QJs', 'JTs', 'KQo',
+]);
+const PLAYABLE_SET = new Set([
+  '77', '66', '55', '44', '33', '22', 'AJo', 'ATo', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+  'KTs', 'K9s', 'QTs', 'Q9s', 'J9s', 'T9s', '98s', '87s', '76s', '65s', '54s', 'KJo', 'QJo',
+]);
+const STEAL_SET = new Set([
+  'KTo', 'QTo', 'JTo', 'A9o', 'A8o', 'K8s', 'K7s', 'K6s', 'K5s', 'Q8s', 'J8s', 'T8s', '97s', '86s', '75s',
+]);
+
+function getMatrixCellInfo(row: number, col: number): {
+  label: string;
+  tier: 'premium' | 'strong' | 'playable' | 'steal' | 'fold';
+  advice: string;
+  equity: string;
+} {
+  const r1 = MATRIX_RANKS[row];
+  const r2 = MATRIX_RANKS[col];
+  const isPair = row === col;
+  const isSuited = col > row;
+  const label = isPair ? `${r1}${r2}` : isSuited ? `${r1}${r2}s` : `${r2}${r1}o`;
+
+  if (PREMIUM_SET.has(label)) {
+    return {
+      label,
+      tier: 'premium',
+      advice: 'Raise / 3-Bet for value from any position (UTG to Button).',
+      equity: '66%–85%',
+    };
+  }
+  if (STRONG_SET.has(label)) {
+    return {
+      label,
+      tier: 'strong',
+      advice: 'Open-raise standard from early/middle seat; call 3-bets in position.',
+      equity: '57%–65%',
+    };
+  }
+  if (PLAYABLE_SET.has(label)) {
+    return {
+      label,
+      tier: 'playable',
+      advice: 'Strong implied-odds hand. Open from Middle, Cutoff, or Button.',
+      equity: '49%–56%',
+    };
+  }
+  if (STEAL_SET.has(label)) {
+    return {
+      label,
+      tier: 'steal',
+      advice: 'Steal blinds from Cutoff / Button when folded to you.',
+      equity: '44%–50%',
+    };
+  }
+  return {
+    label,
+    tier: 'fold',
+    advice: 'Disciplined fold pre-flop in most 6-max configurations.',
+    equity: '32%–43%',
+  };
+}
+
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 const RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
@@ -154,6 +220,7 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
     setSubTab(initialTab);
   }, [initialTab]);
   const [selectedHandIdx, setSelectedHandIdx] = useState(0);
+  const [selectedMatrixCell, setSelectedMatrixCell] = useState(() => getMatrixCellInfo(0, 0));
   const [practice, setPractice] = useState(() => dealPracticeCards());
   const [revealedBoard, setRevealedBoard] = useState(3);
   const [handsDealt, setHandsDealt] = useState(1);
@@ -178,6 +245,7 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
         <div className="flex gap-2 flex-wrap">
           {[
             { id: 'practice' as const, label: 'Warm-Up Simulator', icon: <Dices size={14} /> },
+            { id: 'matrix' as const, label: '13×13 Hand Matrix', icon: <Grid3X3 size={14} /> },
             { id: 'rankings' as const, label: 'Hand Rankings', icon: <BookOpen size={14} /> },
             { id: 'odds' as const, label: 'Odds & Strategy', icon: <Calculator size={14} /> },
             { id: 'themes' as const, label: 'Quick Studio', icon: <Palette size={14} /> },
@@ -267,6 +335,81 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
                   />
                 ))}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'matrix' && (
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+          <div className="grid grid-cols-13 gap-1 p-2.5 rounded-2xl bg-black/45 border border-white/10">
+            {MATRIX_RANKS.map((_, r) =>
+              MATRIX_RANKS.map((__, c) => {
+                const cell = getMatrixCellInfo(r, c);
+                const isSelected = selectedMatrixCell.label === cell.label;
+                const tierCls =
+                  cell.tier === 'premium'
+                    ? 'bg-cyan-400/30 border-cyan-300/60 text-white'
+                    : cell.tier === 'strong'
+                    ? 'bg-emerald-500/25 border-emerald-400/45 text-emerald-100'
+                    : cell.tier === 'playable'
+                    ? 'bg-indigo-500/20 border-indigo-400/35 text-indigo-100'
+                    : cell.tier === 'steal'
+                    ? 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+                    : 'bg-white/[0.03] border-white/[0.05] text-slate-500';
+                return (
+                  <button
+                    key={cell.label}
+                    type="button"
+                    onClick={() => setSelectedMatrixCell(cell)}
+                    onMouseEnter={() => setSelectedMatrixCell(cell)}
+                    className={`aspect-square rounded-md border font-mono text-[10px] font-bold flex items-center justify-center transition cursor-pointer ${tierCls} ${
+                      isSelected ? 'ring-2 ring-white scale-110 z-10' : 'hover:scale-105'
+                    }`}
+                  >
+                    {cell.label}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="font-mono text-[10px] text-cyan-300 uppercase tracking-widest">
+                  Selected Combo
+                </span>
+                <h3
+                  className="text-3xl font-bold text-white mt-0.5 font-mono"
+                >
+                  {selectedMatrixCell.label}
+                </h3>
+              </div>
+              <span className="px-3 py-1 rounded-full font-mono text-xs font-bold uppercase bg-cyan-400/15 border border-cyan-400/40 text-cyan-200">
+                {selectedMatrixCell.tier}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.07]">
+              <div className="font-mono text-[10px] text-slate-400 uppercase">
+                Pre-Flop Equity vs Random Hand
+              </div>
+              <div className="font-mono text-xl font-bold text-emerald-300 mt-0.5">
+                {selectedMatrixCell.equity}
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {selectedMatrixCell.advice}
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10 text-[10px] font-mono">
+              <span className="px-2 py-0.5 rounded bg-cyan-400/25 text-cyan-200">Premium</span>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200">Strong</span>
+              <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200">Playable</span>
+              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-200">Steal</span>
+              <span className="px-2 py-0.5 rounded bg-white/[0.04] text-slate-500">Fold</span>
             </div>
           </div>
         </div>

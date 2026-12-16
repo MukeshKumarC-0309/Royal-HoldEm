@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minimize2,
   Palette,
+  Pencil,
   Play,
   PlusCircle,
   Settings,
@@ -41,6 +42,7 @@ import { PlayingCard } from './PlayingCard';
 import { SpatialBackdrop } from './SpatialBackdrop';
 
 type HomeNavTab = 'home' | 'tables' | 'academy' | 'career' | 'vault';
+const TAB_ORDER: HomeNavTab[] = ['home', 'tables', 'academy', 'career', 'vault'];
 
 interface LobbyViewProps {
   connected: boolean;
@@ -56,6 +58,8 @@ interface LobbyViewProps {
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
 }
+
+const AVATARS = ['🎩', '♠️', '👑', '💎', '🦅', '🔥', '🍸', '🃏'];
 
 const VARIANT_ORDER: PokerVariant[] = [
   'texas_holdem',
@@ -93,6 +97,34 @@ const STAKE_PRESETS = [
   { label: 'VIP Salon', sb: 100, bb: 200, stack: 10000 },
 ];
 
+const BOT_FILL_OPTIONS = [
+  { count: 0, label: '0 Bots (Friends)' },
+  { count: 1, label: '1 Bot (Heads-Up)' },
+  { count: 3, label: '3 Bots (4-Max)' },
+  { count: 5, label: '5 Bots (Full 6-Max)' },
+];
+
+const tabFlipVariants = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir * 64,
+    rotateY: dir * 16,
+    scale: 0.96,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    rotateY: 0,
+    scale: 1,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -64,
+    rotateY: dir * -16,
+    scale: 0.96,
+  }),
+};
+
 export const LobbyView: React.FC<LobbyViewProps> = ({
   connected,
   rooms,
@@ -108,6 +140,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
+  const [navDir, setNavDir] = useState<number>(1);
   const [playerName, setPlayerName] = useState(
     () => localStorage.getItem('royal_holdem_name') || ''
   );
@@ -126,6 +159,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [roomName, setRoomName] = useState('Monte Carlo Quantum Salon');
   const [presetIdx, setPresetIdx] = useState(1);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
+  const [botCount, setBotCount] = useState(3);
   const [showHostModal, setShowHostModal] = useState(false);
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
 
@@ -135,6 +169,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const activeVariantInfo = POKER_VARIANTS[selectedVariant];
   const heroCards = VARIANT_HERO_CARDS[selectedVariant];
   const vipRank = computeVipRank(careerStats);
+
+  const switchNav = (nextTab: HomeNavTab) => {
+    if (nextTab === activeNav) return;
+    if (nextTab === 'tables') onRefreshRooms();
+    const curIdx = TAB_ORDER.indexOf(activeNav);
+    const nextIdx = TAB_ORDER.indexOf(nextTab);
+    setNavDir(nextIdx >= curIdx ? 1 : -1);
+    setActiveNav(nextTab);
+  };
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -247,6 +290,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       bigBlind: preset.bb,
       startingChips: preset.stack,
       turnTimeoutSec,
+      botCount,
     });
   };
 
@@ -259,14 +303,20 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const navItems: { id: HomeNavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'home', label: 'Arena', icon: <Home size={14} /> },
-    { id: 'tables', label: 'Live Tables', icon: <Flame size={14} />, badge: rooms.length },
+    { id: 'tables', label: 'Tables', icon: <Flame size={14} />, badge: rooms.length },
     { id: 'academy', label: 'Academy', icon: <GraduationCap size={14} /> },
     { id: 'career', label: 'Career', icon: <Award size={14} /> },
     { id: 'vault', label: 'Vault', icon: <Palette size={14} /> },
   ];
 
+  // Keep unused AVATARS lint-free if referenced later
+  void AVATARS;
+
   return (
-    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden text-slate-100">
+    <div
+      className="relative w-full h-full flex flex-col justify-between overflow-hidden text-slate-100"
+      style={{ perspective: '1400px' }}
+    >
       <SpatialBackdrop accent={prefs.feltTheme} />
 
       {/* Spatial Table Horizon Glow behind Hero */}
@@ -282,32 +332,33 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         />
       )}
 
-      {/* Apple-Style Liquid Glass Header */}
-      <header className="relative z-30 h-16 px-6 flex items-center justify-between gap-4 border-b border-white/[0.07] bg-black/30 backdrop-blur-2xl">
+      {/* Precision Balanced 3-Zone Apple Header */}
+      <header className="relative z-30 h-[66px] px-5 lg:px-8 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/[0.08] bg-black/35 backdrop-blur-2xl">
+        {/* Left: Brand Lockup */}
         <button
           type="button"
-          onClick={() => setActiveNav('home')}
-          className="flex items-center gap-3 group cursor-pointer"
+          onClick={() => switchNav('home')}
+          className="flex items-center gap-3 justify-self-start group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-white/15 to-white/[0.03] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.18)] group-hover:border-cyan-400/50 transition">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-white/15 to-white/[0.03] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.2)] group-hover:border-cyan-400/50 transition">
             <Spade size={17} className="text-cyan-300" />
           </div>
-          <div className="text-left">
+          <div className="text-left hidden sm:block">
             <div
               className="text-sm font-bold tracking-[0.18em] text-white leading-tight"
               style={{ fontFamily: "'Space Grotesk', sans-serif" }}
             >
-              ROYAL<span className="text-cyan-400">//</span>HOLD&apos;EM
+              ROYAL CLUB
             </div>
-            <div className="text-[10px] font-medium tracking-[0.22em] text-slate-400 uppercase">
-              Spatial Poker Suite
+            <div className="text-[9.5px] font-mono font-medium tracking-[0.22em] text-cyan-300/75 uppercase">
+              Spatial Poker
             </div>
           </div>
         </button>
 
-        {/* Segmented Apple-Physics Navigation Pill */}
+        {/* Center: Segmented Navigation Pill */}
         <nav
-          className="hidden md:flex items-center p-1 rounded-full bg-white/[0.04] border border-white/[0.09] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          className="hidden md:flex items-center p-1 rounded-full bg-white/[0.045] border border-white/[0.09] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] justify-self-center"
           aria-label="Primary Navigation"
         >
           {navItems.map((item) => {
@@ -316,10 +367,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  if (item.id === 'tables') onRefreshRooms();
-                  setActiveNav(item.id);
-                }}
+                onClick={() => switchNav(item.id)}
                 className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -328,7 +376,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   <motion.span
                     layoutId="aaa-nav-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-white/[0.11] border border-white/15 shadow-[0_2px_12px_rgba(34,211,238,0.18)]"
+                    className="absolute inset-0 rounded-full bg-white/[0.12] border border-white/15 shadow-[0_2px_12px_rgba(34,211,238,0.2)]"
                   />
                 )}
                 <span className="relative z-10 flex items-center gap-1.5">
@@ -345,66 +393,43 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           })}
         </nav>
 
-        {/* Top-Right Identity & Hardware Control Capsule */}
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex items-center h-10 pl-1.5 pr-3.5 gap-2.5 rounded-full bg-white/[0.05] border border-white/[0.11] focus-within:border-cyan-400/60 focus-within:shadow-[0_0_0_2px_rgba(34,211,238,0.16)] transition">
-            <button
-              type="button"
-              onClick={() => setShowCrestMenu((v) => !v)}
-              title="Select Vector Crest"
-              className="hover:scale-105 transition cursor-pointer"
-            >
-              <CyberAvatar avatar={avatar} size="sm" />
-            </button>
+        {/* Right: Single Unified Identity & Control Capsule (Cleanly Aligned) */}
+        <div className="relative justify-self-end flex items-center h-10 p-1 pl-1.5 rounded-full bg-white/[0.045] border border-white/[0.11] backdrop-blur-2xl shadow-[0_6px_24px_rgba(0,0,0,0.4)] focus-within:border-cyan-400/55 transition">
+          {/* Crest Selector Button */}
+          <button
+            type="button"
+            onClick={() => setShowCrestMenu((v) => !v)}
+            title="Select Vector Crest"
+            className="hover:scale-105 transition cursor-pointer shrink-0"
+          >
+            <CyberAvatar avatar={avatar} size="sm" />
+          </button>
+
+          {/* Clean Inline Namebar */}
+          <div className="flex items-center gap-1.5 pl-2.5 pr-2">
             <input
               type="text"
-              className="w-32 sm:w-36 bg-transparent border-none outline-none text-xs font-semibold text-white placeholder:text-slate-500"
-              placeholder="Enter Alias"
+              className="w-24 sm:w-28 focus:w-36 bg-transparent border-none outline-none text-xs font-semibold text-white placeholder:text-slate-500 transition-[width] duration-200"
+              placeholder="Your Alias"
               value={playerName}
               maxLength={20}
               onChange={(e) => setPlayerName(e.target.value)}
               aria-label="Your display name"
             />
-
-            <AnimatePresence>
-              {showCrestMenu && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.95 }}
-                  className="absolute top-12 left-0 z-50 grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[#0b0f18]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)]"
-                >
-                  {PLAYER_EMBLEMS.map((emb) => (
-                    <button
-                      key={emb.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar(emb.id);
-                        setShowCrestMenu(false);
-                      }}
-                      title={emb.label}
-                      className={`p-1 rounded-xl transition cursor-pointer ${
-                        avatar === emb.id
-                          ? 'bg-cyan-400/20 ring-1 ring-cyan-400'
-                          : 'hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <CyberAvatar avatar={emb.id} size="sm" />
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <Pencil size={11} className="text-slate-500 shrink-0 pointer-events-none" />
           </div>
 
-          <div className="flex items-center h-10 p-1 gap-0.5 rounded-full bg-white/[0.05] border border-white/[0.1] backdrop-blur-xl">
+          <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
+
+          {/* Integrated Hardware Controls */}
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={onToggleMute}
               title={prefs.muted ? 'Unmute Audio' : 'Mute Audio'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
-              {prefs.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              {prefs.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
             <button
               type="button"
@@ -412,33 +437,67 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
-              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
             <button
               type="button"
               onClick={onOpenSettings}
               title="System & UI Preferences"
-              className="h-8 px-3 rounded-full flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
+              className="h-8 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
             >
-              <Settings size={14} />
-              <span className="hidden sm:inline">Settings</span>
+              <Settings size={13} />
+              <span className="hidden xl:inline">Settings</span>
             </button>
           </div>
+
+          {/* Vector Crest Popover */}
+          <AnimatePresence>
+            {showCrestMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                className="absolute top-12 left-0 z-50 grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[#0b0f18]/96 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)]"
+              >
+                {PLAYER_EMBLEMS.map((emb) => (
+                  <button
+                    key={emb.id}
+                    type="button"
+                    onClick={() => {
+                      setAvatar(emb.id);
+                      setShowCrestMenu(false);
+                    }}
+                    title={emb.label}
+                    className={`p-1 rounded-xl transition cursor-pointer ${
+                      avatar === emb.id
+                        ? 'bg-cyan-400/20 ring-1 ring-cyan-400'
+                        : 'hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <CyberAvatar avatar={emb.id} size="sm" />
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
-      {/* Main Content Viewports */}
-      <AnimatePresence mode="wait">
+      {/* Directional 3D Card-Flip Tab Transitions */}
+      <AnimatePresence mode="wait" custom={navDir}>
         {activeNav === 'home' && (
           <motion.div
             key="home-tab"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 flex flex-col justify-between min-h-0"
           >
-            <main className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center">
+            <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
               {/* Sleek Segmented Variant Switcher */}
               <div
                 className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.09] backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
@@ -477,51 +536,71 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 })}
               </div>
 
-              {/* Interactive 3D Pointer-Tilting Card Showcase */}
+              {/* Interactive 3D Pointer-Tilting + Variant-Flipping Card Showcase */}
               <div
                 onMouseMove={handleHeroMouseMove}
                 onMouseLeave={() => setCardTilt({ rx: 0, ry: 0 })}
-                className="flex items-end justify-center gap-6 py-1 perspective-[1000px]"
+                className="flex items-end justify-center gap-6 py-1"
+                style={{ perspective: '1100px' }}
               >
                 <ChipStack amount={1500} size="md" className="hidden sm:inline-flex" />
 
-                <motion.div
-                  animate={{ rotateX: cardTilt.rx, rotateY: cardTilt.ry }}
-                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-                  className={`flex items-center justify-center home-hero-cards--count-${heroCards.length}`}
-                  style={{ transformStyle: 'preserve-3d' }}
-                >
-                  {heroCards.map((card, idx) => (
-                    <div
-                      key={`${selectedVariant}-${card.id}`}
-                      className={`home-hero-card home-hero-card--idx-${idx}`}
-                    >
-                      <PlayingCard
-                        card={card}
-                        size={heroCards.length >= 4 ? 'md' : 'lg'}
-                      />
-                    </div>
-                  ))}
-                </motion.div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={selectedVariant}
+                    initial={{ rotateY: 160, opacity: 0, scale: 0.85 }}
+                    animate={{
+                      rotateY: cardTilt.ry,
+                      rotateX: cardTilt.rx,
+                      opacity: 1,
+                      scale: 1,
+                    }}
+                    exit={{ rotateY: -160, opacity: 0, scale: 0.85 }}
+                    transition={{ type: 'spring', stiffness: 240, damping: 22 }}
+                    className={`flex items-center justify-center home-hero-cards--count-${heroCards.length}`}
+                    style={{ transformStyle: 'preserve-3d' }}
+                  >
+                    {heroCards.map((card, idx) => (
+                      <div
+                        key={`${selectedVariant}-${card.id}`}
+                        className={`home-hero-card home-hero-card--idx-${idx}`}
+                      >
+                        <PlayingCard
+                          card={card}
+                          size={heroCards.length >= 4 ? 'md' : 'lg'}
+                        />
+                      </div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
 
                 <ChipStack amount={2500} size="md" className="hidden sm:inline-flex" />
               </div>
 
               {/* Apple-Grade Display Headline */}
-              <div className="flex flex-col items-center gap-2 max-w-2xl">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-mono font-semibold tracking-[0.2em] uppercase bg-cyan-400/10 border border-cyan-400/25 text-cyan-300">
-                  {activeVariantInfo.bettingLabel} · {activeVariantInfo.deckSize}-Card Deck · 6-Max
-                </span>
-                <h1
-                  className="text-4xl sm:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-slate-100 to-slate-400 drop-shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
-                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={selectedVariant}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.18 }}
+                  className="flex flex-col items-center gap-2 max-w-2xl"
                 >
-                  {activeVariantInfo.name}
-                </h1>
-                <p className="text-sm text-slate-400 max-w-lg leading-relaxed">
-                  {activeVariantInfo.keyRule}
-                </p>
-              </div>
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-mono font-semibold tracking-[0.2em] uppercase bg-cyan-400/10 border border-cyan-400/25 text-cyan-300">
+                    {activeVariantInfo.bettingLabel} · {activeVariantInfo.deckSize}-Card Deck · 6-Max
+                  </span>
+                  <h1
+                    className="text-4xl sm:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-slate-100 to-slate-400 drop-shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+                    style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                  >
+                    {activeVariantInfo.name}
+                  </h1>
+                  <p className="text-sm text-slate-400 max-w-lg leading-relaxed">
+                    {activeVariantInfo.keyRule}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
 
               {/* Primary CTAs */}
               <div className="flex items-center justify-center gap-3.5 flex-wrap">
@@ -631,7 +710,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   id: 'academy' as const,
                   icon: <GraduationCap size={17} className="text-indigo-300" />,
                   title: 'Poker Academy',
-                  desc: 'Practice simulator, rankings & odds',
+                  desc: '13×13 range matrix, warm-up & odds',
                 },
                 {
                   id: 'career' as const,
@@ -651,10 +730,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   whileHover={{ y: -3 }}
                   whileTap={{ scale: 0.99 }}
                   type="button"
-                  onClick={() => {
-                    if (card.id === 'tables') onRefreshRooms();
-                    setActiveNav(card.id);
-                  }}
+                  onClick={() => switchNav(card.id)}
                   className="group flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/[0.035] hover:bg-white/[0.07] border border-white/[0.08] hover:border-cyan-400/35 backdrop-blur-2xl text-left shadow-[0_10px_30px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] transition cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 group-hover:border-cyan-400/40 transition">
@@ -677,10 +753,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         {activeNav === 'tables' && (
           <motion.main
             key="tables-tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
             <LiveTablesTab
@@ -696,10 +775,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         {activeNav === 'academy' && (
           <motion.main
             key="academy-tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
             <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
@@ -729,10 +811,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         {activeNav === 'career' && (
           <motion.main
             key="career-tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
             <CareerProfileTab
@@ -747,10 +832,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         {activeNav === 'vault' && (
           <motion.main
             key="vault-tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
+            custom={navDir}
+            variants={tabFlipVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
             <CustomizeVaultTab
@@ -762,7 +850,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Glassmorphic Host Private Table Modal */}
+      {/* Glassmorphic Host Private Table Modal with Bot Auto-Fill */}
       <AnimatePresence>
         {showHostModal && (
           <motion.div
@@ -773,12 +861,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             onClick={() => setShowHostModal(false)}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              initial={{ opacity: 0, scale: 0.92, rotateX: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0 }}
+              exit={{ opacity: 0, scale: 0.94, rotateX: -8 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-[min(520px,95vw)] rounded-3xl p-6 bg-[#0b0f18]/95 border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+              className="w-[min(540px,95vw)] max-h-[90vh] overflow-y-auto rounded-3xl p-6 bg-[#0b0f18]/96 border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
             >
               <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-2.5">
@@ -870,6 +958,28 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         <div className="text-[11px] text-slate-400">
                           Stack ${p.stack.toLocaleString()}
                         </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono font-semibold tracking-wider text-slate-400 uppercase mb-2">
+                    AI Bot Auto-Fill
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {BOT_FILL_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.count}
+                        type="button"
+                        onClick={() => setBotCount(opt.count)}
+                        className={`py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                          botCount === opt.count
+                            ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {opt.label}
                       </button>
                     ))}
                   </div>
