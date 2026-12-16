@@ -533,6 +533,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </header>
 
+      {/* Compact Mobile Hardware Nav Rail */}
+      <nav className="md:hidden relative z-20 px-3 py-2 flex items-center gap-1.5 overflow-x-auto bg-black/55 border-b border-white/[0.08]" aria-label="Mobile Navigation">
+        {navItems.map((item) => {
+          const isActive = activeNav === item.id;
+          return (
+            <button
+              key={`mob-${item.id}`}
+              type="button"
+              onClick={() => switchNav(item.id)}
+              className={`cyber-nav-tab shrink-0 ${isActive ? 'is-active' : ''}`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Directional 3D Card-Flip Tab Transitions */}
       <AnimatePresence mode="wait" custom={navDir}>
         {activeNav === 'home' && (

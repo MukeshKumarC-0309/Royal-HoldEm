@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  ArrowDown,
+  ArrowUp,
   Coins,
   Crown,
   Flame,
+  Layers,
   RefreshCw,
   Shield,
   Sparkles,
@@ -16,7 +19,13 @@ import { soundEngine } from '../utils/soundEngine';
 import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
 import { PlayingCard } from './PlayingCard';
 
-type ArcadeGame = 'video_poker' | 'blackjack' | 'holdem_flip' | 'wheel';
+type ArcadeGame =
+  | 'video_poker'
+  | 'blackjack'
+  | 'three_card'
+  | 'hi_lo'
+  | 'holdem_flip'
+  | 'wheel';
 
 interface ArcadeTabProps {
   bankroll: number;
@@ -212,6 +221,48 @@ const WHEEL_SEGMENTS = [
   { label: '$350', amount: 350, xp: 50, color: '#8b5cf6' },
 ];
 
+function evaluateThreeCard(cards: Card[]): {
+  rank: number;
+  label: string;
+  pairPlusMult: number;
+  score: number[];
+} {
+  const ranks = [...cards].map((c) => c.rank).sort((a, b) => b - a);
+  const flush = cards.every((c) => c.suit === cards[0].suit);
+  const isWheel = ranks[0] === 14 && ranks[1] === 3 && ranks[2] === 2;
+  const straight = (ranks[0] - ranks[1] === 1 && ranks[1] - ranks[2] === 1) || isWheel;
+  const trips = ranks[0] === ranks[1] && ranks[1] === ranks[2];
+  const pair =
+    ranks[0] === ranks[1] || ranks[1] === ranks[2] || ranks[0] === ranks[2];
+
+  if (flush && straight) {
+    return { rank: 5, label: 'Straight Flush', pairPlusMult: 40, score: [5, isWheel ? 3 : ranks[0]] };
+  }
+  if (trips) {
+    return { rank: 4, label: 'Three of a Kind', pairPlusMult: 30, score: [4, ranks[0]] };
+  }
+  if (straight) {
+    return { rank: 3, label: 'Straight', pairPlusMult: 6, score: [3, isWheel ? 3 : ranks[0]] };
+  }
+  if (flush) {
+    return { rank: 2, label: 'Flush', pairPlusMult: 3, score: [2, ...ranks] };
+  }
+  if (pair) {
+    const pairRank = ranks[0] === ranks[1] ? ranks[0] : ranks[2];
+    const kicker = ranks[0] === ranks[1] ? ranks[2] : ranks[0];
+    return { rank: 1, label: 'Pair', pairPlusMult: 1, score: [1, pairRank, kicker] };
+  }
+  return { rank: 0, label: 'High Card', pairPlusMult: 0, score: [0, ...ranks] };
+}
+
+function cmpTuple(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 export const ArcadeTab: React.FC<ArcadeTabProps> = ({
   bankroll,
   onBalanceDelta,
@@ -246,7 +297,123 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
   const [wheelSpinning, setWheelSpinning] = useState(false);
   const [wheelPrize, setWheelPrize] = useState<string | null>(null);
 
+  // Three Card Poker state
+  const [tcPlayer, setTcPlayer] = useState<Card[]>([]);
+  const [tcDealer, setTcDealer] = useState<Card[]>([]);
+  const [tcStage, setTcStage] = useState<'idle' | 'decide' | 'done'>('idle');
+  const [tcAnte, setTcAnte] = useState(250);
+  const [tcResult, setTcResult] = useState<string>('');
+
+  // High-Low Streak state
+  const [hlDeck, setHlDeck] = useState<Card[]>([]);
+  const [hlCurrent, setHlCurrent] = useState<Card | null>(null);
+  const [hlHistory, setHlHistory] = useState<Card[]>([]);
+  const [hlStreak, setHlStreak] = useState(0);
+  const [hlMult, setHlMult] = useState(1);
+  const [hlStake, setHlStake] = useState(250);
+  const [hlActive, setHlActive] = useState(false);
+  const [hlMsg, setHlMsg] = useState<string>('Deal a card to start an escalating streak!');
+
   const safeBet = Math.min(bet, Math.max(50, bankroll));
+
+  const tcDeal = () => {
+    if (bankroll < safeBet * 2) return;
+    soundEngine.play('deal');
+    const deck = makeShuffledDeck();
+    onBalanceDelta(-safeBet, 15);
+    setTcAnte(safeBet);
+    setTcPlayer(deck.slice(0, 3));
+    setTcDealer(deck.slice(3, 6));
+    setTcStage('decide');
+    const evalH = evaluateThreeCard(deck.slice(0, 3));
+    setTcResult(`Your hand: ${evalH.label} — Play (match $${safeBet}) or Fold?`);
+  };
+
+  const tcPlay = () => {
+    if (tcStage !== 'decide' || bankroll < tcAnte) return;
+    soundEngine.play('allin');
+    onBalanceDelta(-tcAnte, 20);
+    setTcStage('done');
+    const pEval = evaluateThreeCard(tcPlayer);
+    const dEval = evaluateThreeCard(tcDealer);
+    const dealerQualifies = dEval.rank > 0 || (dEval.score[1] ?? 0) >= 12;
+    const bonusWin = pEval.pairPlusMult > 0 ? Math.round(tcAnte * pEval.pairPlusMult * 0.5) : 0;
+
+    if (!dealerQualifies) {
+      const winAmt = tcAnte * 3 + bonusWin;
+      soundEngine.play('claim');
+      onBalanceDelta(winAmt, 45);
+      setTcResult(`Dealer doesn't qualify (${dEval.label}). Paid $${winAmt.toLocaleString()}!`);
+    } else if (cmpTuple(pEval.score, dEval.score) > 0) {
+      const winAmt = tcAnte * 4 + bonusWin;
+      soundEngine.play('claim');
+      onBalanceDelta(winAmt, 60);
+      setTcResult(`${pEval.label} beats ${dEval.label}! Won $${winAmt.toLocaleString()}!`);
+    } else if (cmpTuple(pEval.score, dEval.score) === 0) {
+      onBalanceDelta(tcAnte * 2, 20);
+      setTcResult(`Tie (${pEval.label}) — Stakes pushed.`);
+    } else {
+      soundEngine.play('fold');
+      setTcResult(`Dealer ${dEval.label} beats ${pEval.label}.`);
+    }
+  };
+
+  const tcFold = () => {
+    if (tcStage !== 'decide') return;
+    soundEngine.play('fold');
+    setTcStage('done');
+    setTcResult('Folded — Ante forfeited.');
+  };
+
+  const hlStart = () => {
+    if (bankroll < safeBet) return;
+    soundEngine.play('deal');
+    const deck = makeShuffledDeck();
+    onBalanceDelta(-safeBet, 15);
+    setHlStake(safeBet);
+    setHlCurrent(deck[0]);
+    setHlDeck(deck.slice(1));
+    setHlHistory([deck[0]]);
+    setHlStreak(0);
+    setHlMult(1);
+    setHlActive(true);
+    setHlMsg('Predict Higher or Lower — cash out anytime after a hit!');
+  };
+
+  const hlGuess = (dir: 'high' | 'low') => {
+    if (!hlActive || !hlCurrent || hlDeck.length === 0) return;
+    const nextCard = hlDeck[0];
+    setHlDeck(hlDeck.slice(1));
+    setHlHistory((prev) => [...prev.slice(-6), nextCard]);
+
+    const won =
+      (dir === 'high' && nextCard.rank >= hlCurrent.rank) ||
+      (dir === 'low' && nextCard.rank <= hlCurrent.rank);
+
+    if (won) {
+      const stepBoost = dir === 'high' ? Math.max(1.25, 1.15 + hlCurrent.rank * 0.04) : Math.max(1.25, 1.75 - hlCurrent.rank * 0.04);
+      const nextMult = Number((hlMult * stepBoost).toFixed(2));
+      soundEngine.play('chip');
+      setHlCurrent(nextCard);
+      setHlStreak((s) => s + 1);
+      setHlMult(nextMult);
+      setHlMsg(`HIT! Streak ${hlStreak + 1} · Cash-out value $${Math.round(hlStake * nextMult).toLocaleString()} (${nextMult}×)`);
+    } else {
+      soundEngine.play('fold');
+      setHlCurrent(nextCard);
+      setHlActive(false);
+      setHlMsg(`Missed (${nextCard.id}) — Streak ended.`);
+    }
+  };
+
+  const hlCashOut = () => {
+    if (!hlActive || hlStreak === 0) return;
+    const payout = Math.round(hlStake * hlMult);
+    soundEngine.play('claim');
+    onBalanceDelta(payout, 25 + hlStreak * 20);
+    setHlActive(false);
+    setHlMsg(`Cashed out $${payout.toLocaleString()} (${hlMult}× streak)!`);
+  };
 
   const vpDeal = () => {
     if (bankroll < safeBet) return;
@@ -488,6 +655,8 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
         {[
           { id: 'video_poker' as const, label: 'Video Poker 5-Draw', icon: <Spade size={13} /> },
           { id: 'blackjack' as const, label: 'Cyber Blackjack 21', icon: <Shield size={13} /> },
+          { id: 'three_card' as const, label: 'Three Card Poker', icon: <Layers size={13} /> },
+          { id: 'hi_lo' as const, label: 'Hi-Lo Streak', icon: <ArrowUp size={13} /> },
           { id: 'holdem_flip' as const, label: "All-In Hold'em Flip", icon: <Swords size={13} /> },
           { id: 'wheel' as const, label: 'Royal Multiplier Wheel', icon: <Crown size={13} /> },
         ].map((g) => {
@@ -844,6 +1013,163 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
               </button>
             </div>
           </MagneticButton>
+        </SpotlightBentoCard>
+      )}
+
+      {/* GAME 5: THREE CARD POKER */}
+      {game === 'three_card' && (
+        <SpotlightBentoCard className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col items-center gap-6">
+          <div className="w-full flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs font-mono uppercase tracking-widest text-cyan-300">
+              Three Card Poker · Queen+ Qualifier + Bonus
+            </span>
+            <span className="text-xs font-mono font-bold text-amber-300">
+              {tcResult || `Deal Ante ($${safeBet})`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+            <div className="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col items-center gap-3">
+              <span className="text-xs font-mono uppercase text-slate-400">House Dealer (Q-High Qualifies)</span>
+              <div className="flex gap-2">
+                {tcDealer.length === 3 ? (
+                  tcDealer.map((c, idx) => (
+                    <PlayingCard key={idx} card={tcStage === 'done' ? c : null} size="md" />
+                  ))
+                ) : (
+                  <>
+                    <PlayingCard card={null} size="md" />
+                    <PlayingCard card={null} size="md" />
+                    <PlayingCard card={null} size="md" />
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-black/35 border border-cyan-400/25 flex flex-col items-center gap-3">
+              <span className="text-xs font-mono uppercase text-cyan-300">Hero 3-Card Hand</span>
+              <div className="flex gap-2">
+                {tcPlayer.length === 3 ? (
+                  tcPlayer.map((c, idx) => <PlayingCard key={idx} card={c} size="md" />)
+                ) : (
+                  <>
+                    <PlayingCard card={null} size="md" />
+                    <PlayingCard card={null} size="md" />
+                    <PlayingCard card={null} size="md" />
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            {tcStage === 'decide' ? (
+              <>
+                <div className="cyber-btn-wrap">
+                  <button
+                    type="button"
+                    disabled={bankroll < tcAnte}
+                    onClick={tcPlay}
+                    className="cyber-btn-primary"
+                  >
+                    <span>Play (+${tcAnte})</span>
+                  </button>
+                </div>
+                <button type="button" onClick={tcFold} className="cyber-btn-ghost">
+                  <span>Fold</span>
+                </button>
+              </>
+            ) : (
+              <MagneticButton>
+                <div className="cyber-btn-wrap">
+                  <button
+                    type="button"
+                    disabled={bankroll < safeBet * 2}
+                    onClick={tcDeal}
+                    className="cyber-btn-primary"
+                  >
+                    <Layers size={15} />
+                    <span>Deal Three Card (${safeBet})</span>
+                  </button>
+                </div>
+              </MagneticButton>
+            )}
+          </div>
+        </SpotlightBentoCard>
+      )}
+
+      {/* GAME 6: HIGH-LOW STREET STREAK */}
+      {game === 'hi_lo' && (
+        <SpotlightBentoCard className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col items-center gap-6">
+          <div className="w-full flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs font-mono uppercase tracking-widest text-cyan-300">
+              High-Low Street Streak · Escalating Multiplier
+            </span>
+            <span className="text-xs font-mono font-bold text-emerald-300">{hlMsg}</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-4">
+            <div className="flex items-center gap-3">
+              {hlCurrent ? (
+                <PlayingCard card={hlCurrent} size="lg" highlighted={hlStreak > 0} />
+              ) : (
+                <PlayingCard card={null} size="lg" />
+              )}
+            </div>
+
+            {hlHistory.length > 1 && (
+              <div className="flex items-center gap-1.5 opacity-80">
+                {hlHistory.slice(0, -1).map((c, idx) => (
+                  <PlayingCard key={`${c.id}-${idx}`} card={c} size="xs" />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            {hlActive ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => hlGuess('high')}
+                  className="cyber-btn-ghost"
+                >
+                  <ArrowUp size={15} className="text-emerald-300" />
+                  <span>Higher or Equal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => hlGuess('low')}
+                  className="cyber-btn-ghost"
+                >
+                  <ArrowDown size={15} className="text-rose-300" />
+                  <span>Lower or Equal</span>
+                </button>
+                {hlStreak > 0 && (
+                  <div className="cyber-btn-wrap">
+                    <button type="button" onClick={hlCashOut} className="cyber-btn-primary">
+                      <Coins size={15} />
+                      <span>Cash Out ${Math.round(hlStake * hlMult).toLocaleString()}</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <MagneticButton>
+                <div className="cyber-btn-wrap">
+                  <button
+                    type="button"
+                    disabled={bankroll < safeBet}
+                    onClick={hlStart}
+                    className="cyber-btn-primary"
+                  >
+                    <Flame size={15} />
+                    <span>Start Hi-Lo Streak (${safeBet})</span>
+                  </button>
+                </div>
+              </MagneticButton>
+            )}
+          </div>
         </SpotlightBentoCard>
       )}
 
