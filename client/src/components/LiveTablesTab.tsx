@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Users,
 } from 'lucide-react';
+import { soundEngine } from '../utils/soundEngine';
 import {
   POKER_VARIANTS,
   type PokerVariant,
@@ -71,39 +72,50 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+            className="cyber-btn-ghost cyber-btn-sm"
           >
             <RefreshCw size={13} />
             <span>Sync</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenHostModal}
-            disabled={!connected}
-            className="btn-shimmer h-9 px-4 rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-[0_0_20px_rgba(34,211,238,0.3)] cursor-pointer"
-          >
-            <PlusCircle size={14} />
-            <span>Host Private Table</span>
-          </button>
+          <div className="cyber-btn-wrap">
+            <button
+              type="button"
+              onClick={onOpenHostModal}
+              disabled={!connected}
+              className="cyber-btn-primary cyber-btn-sm"
+            >
+              <PlusCircle size={13} />
+              <span>Host Table</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Segmented Filter Bar */}
-      <div className="flex gap-2 flex-wrap">
-        {FILTER_OPTIONS.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setVariantFilter(opt.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-              variantFilter === opt.id
-                ? 'bg-cyan-400/20 border-cyan-400/60 text-cyan-200 shadow-[0_0_14px_rgba(34,211,238,0.18)]'
-                : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
+      {/* Segmented Hardware Filter Rail */}
+      <div className="cyber-nav-rail w-fit max-w-full overflow-x-auto">
+        {FILTER_OPTIONS.map((opt) => {
+          const active = variantFilter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setVariantFilter(opt.id);
+              }}
+              className={`cyber-nav-tab whitespace-nowrap ${active ? 'is-active' : ''}`}
+            >
+              <span>{opt.label}</span>
+              {active && (
+                <motion.span
+                  layoutId="tables-filter-laser"
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  className="cyber-nav-laser"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Tables Grid */}
@@ -192,7 +204,7 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                   type="button"
                   disabled={!connected}
                   onClick={() => onJoinRoom(room.roomId)}
-                  className="h-8 px-3.5 rounded-full bg-white/10 hover:bg-cyan-400 hover:text-slate-950 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition cursor-pointer"
+                  className="cyber-btn-ghost cyber-btn-sm"
                 >
                   <span>{isFull ? 'Spectate' : 'Enter'}</span>
                   <ArrowRight size={13} />
@@ -206,14 +218,19 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
           <div className="col-span-full py-12 rounded-2xl bg-white/[0.03] border border-dashed border-white/15 flex flex-col items-center gap-3 text-slate-400">
             <Crown size={26} className="text-cyan-300" />
             <p className="text-sm">No active salons for this variant yet.</p>
-            <button
-              type="button"
-              onClick={onOpenHostModal}
-              className="h-9 px-4 rounded-full bg-cyan-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <PlusCircle size={14} />
-              <span>Create Table</span>
-            </button>
+            <span className="cyber-btn-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  onOpenHostModal();
+                }}
+                className="cyber-btn-primary cyber-btn-sm"
+              >
+                <PlusCircle size={14} />
+                <span>Create Table</span>
+              </button>
+            </span>
           </div>
         )}
       </div>

@@ -10,6 +10,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import type { PlayerActionType, TableState } from '@shared/types';
+import { soundEngine } from '../utils/soundEngine';
 
 interface ActionBarProps {
   state: TableState;
@@ -251,7 +252,10 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 <button
                   key={p.label}
                   className={`quick-bet-btn ${betAmount === p.value ? 'is-selected' : ''}`}
-                  onClick={() => setBetAmount(p.value)}
+                  onClick={() => {
+                    soundEngine.play('click');
+                    setBetAmount(p.value);
+                  }}
                 >
                   {p.label}
                 </button>
@@ -261,7 +265,10 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               <button
                 type="button"
                 className="stepper-btn"
-                onClick={() => setBetAmount((v) => clampBet(v - stepSize))}
+                onClick={() => {
+                  soundEngine.play('click');
+                  setBetAmount((v) => clampBet(v - stepSize));
+                }}
                 aria-label="Decrease bet"
               >
                 <Minus size={12} />
@@ -278,7 +285,10 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               <button
                 type="button"
                 className="stepper-btn"
-                onClick={() => setBetAmount((v) => clampBet(v + stepSize))}
+                onClick={() => {
+                  soundEngine.play('click');
+                  setBetAmount((v) => clampBet(v + stepSize));
+                }}
                 aria-label="Increase bet"
               >
                 <Plus size={12} />

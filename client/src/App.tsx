@@ -67,6 +67,21 @@ export const App: React.FC = () => {
     setCareerStats(DEFAULT_CAREER_STATS);
   }, []);
 
+  const handleClaimMission = useCallback((missionId: string, rewardXp: number) => {
+    soundEngine.play('claim');
+    setCareerStats((prev) => {
+      const claimed = prev.claimedMissions ?? [];
+      if (claimed.includes(missionId)) return prev;
+      const next: CareerStats = {
+        ...prev,
+        bonusXp: (prev.bonusXp ?? 0) + rewardXp,
+        claimedMissions: [...claimed, missionId],
+      };
+      saveCareerStats(next);
+      return next;
+    });
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => {
@@ -391,6 +406,7 @@ export const App: React.FC = () => {
               onUpdatePrefs={updatePrefs}
               onResetPrefs={resetPrefs}
               onResetStats={resetCareerStats}
+              onClaimMission={handleClaimMission}
               onRefreshRooms={handleRefreshRooms}
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}

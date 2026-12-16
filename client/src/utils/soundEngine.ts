@@ -6,7 +6,9 @@ export type SoundKind =
   | 'turn'
   | 'win'
   | 'allin'
-  | 'eliminate';
+  | 'eliminate'
+  | 'click'
+  | 'claim';
 
 class CasinoSoundEngine {
   private ctx: AudioContext | null = null;
@@ -60,6 +62,12 @@ class CasinoSoundEngine {
           break;
         case 'eliminate':
           this.playEliminationToll(ctx, now);
+          break;
+        case 'click':
+          this.playUiTick(ctx, now);
+          break;
+        case 'claim':
+          this.playRewardClaim(ctx, now);
           break;
       }
     } catch {
@@ -206,6 +214,35 @@ class CasinoSoundEngine {
       osc.connect(filter).connect(gain).connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.38);
+    });
+  }
+
+  private playUiTick(ctx: AudioContext, now: number): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1450, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.025);
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.028);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+  }
+
+  private playRewardClaim(ctx: AudioContext, now: number): void {
+    const notes = [659.25, 880, 1174.66];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.07;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.3);
     });
   }
 }

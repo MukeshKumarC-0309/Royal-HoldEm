@@ -17,6 +17,8 @@ export interface CareerStats {
   totalWonAmount: number;
   showdownsWon: number;
   tablesWon: number;
+  bonusXp: number;
+  claimedMissions: string[];
   variantsPlayed: PokerVariant[];
   recentHands: HandHistoryItem[];
 }
@@ -28,6 +30,8 @@ export const DEFAULT_CAREER_STATS: CareerStats = {
   totalWonAmount: 0,
   showdownsWon: 0,
   tablesWon: 0,
+  bonusXp: 0,
+  claimedMissions: [],
   variantsPlayed: [],
   recentHands: [],
 };
@@ -65,7 +69,8 @@ export function computeVipRank(stats: CareerStats): VipRankInfo {
     stats.handsPlayed * 25 +
     stats.handsWon * 60 +
     stats.tablesWon * 250 +
-    stats.variantsPlayed.length * 100;
+    stats.variantsPlayed.length * 100 +
+    (stats.bonusXp ?? 0);
 
   const tiers: { title: string; tier: VipRankInfo['tier']; min: number }[] = [
     { title: 'Bronze Member', tier: 'bronze', min: 0 },
@@ -115,7 +120,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'first_win',
       title: 'First Blood',
       desc: 'Win your very first pot at any table.',
-      icon: '🏆',
+      icon: 'trophy',
       unlocked: stats.handsWon >= 1,
       progressText: `${Math.min(1, stats.handsWon)}/1 wins`,
     },
@@ -123,7 +128,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'high_roller',
       title: 'High Roller',
       desc: 'Win a single pot worth $500 or more.',
-      icon: '💰',
+      icon: 'sparkles',
       unlocked: stats.biggestPotWon >= 500,
       progressText: `$${Math.min(500, stats.biggestPotWon).toLocaleString()} / $500`,
     },
@@ -131,7 +136,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'variant_master',
       title: 'Variant Explorer',
       desc: 'Play at least 2 different poker variants.',
-      icon: '🃏',
+      icon: 'shield',
       unlocked: stats.variantsPlayed.length >= 2,
       progressText: `${Math.min(2, stats.variantsPlayed.length)}/2 variants`,
     },
@@ -139,7 +144,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'all_variants',
       title: 'Grand Master',
       desc: 'Play all 4 Royal Club poker variants.',
-      icon: '👑',
+      icon: 'crown',
       unlocked: stats.variantsPlayed.length >= 4,
       progressText: `${stats.variantsPlayed.length}/4 variants`,
     },
@@ -147,7 +152,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'regular',
       title: 'Club Regular',
       desc: 'Complete 15 live hands across any salon.',
-      icon: '🔥',
+      icon: 'flame',
       unlocked: stats.handsPlayed >= 15,
       progressText: `${Math.min(15, stats.handsPlayed)}/15 hands`,
     },
@@ -155,9 +160,106 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
       id: 'champion',
       title: 'Last Stack Standing',
       desc: 'Eliminate all opponents and win a table championship.',
-      icon: '💎',
+      icon: 'zap',
       unlocked: stats.tablesWon >= 1,
       progressText: `${Math.min(1, stats.tablesWon)}/1 crowns`,
     },
   ];
+}
+
+export interface DailyMissionDef {
+  id: string;
+  title: string;
+  desc: string;
+  rewardXp: number;
+  current: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export function evaluateDailyMissions(stats: CareerStats): DailyMissionDef[] {
+  const claimedSet = new Set(stats.claimedMissions ?? []);
+  const defs = [
+    {
+      id: 'mission_5_hands',
+      title: 'Warm-Up Grind',
+      desc: 'Play 5 live hands at any Royal Club table.',
+      rewardXp: 150,
+      current: Math.min(5, stats.handsPlayed),
+      target: 5,
+    },
+    {
+      id: 'mission_2_wins',
+      title: 'Pot Collector',
+      desc: 'Win 2 pots (showdown or uncontested).',
+      rewardXp: 250,
+      current: Math.min(2, stats.handsWon),
+      target: 2,
+    },
+    {
+      id: 'mission_variant_2',
+      title: 'Multi-Format Shark',
+      desc: 'Play across 2 distinct poker variants.',
+      rewardXp: 300,
+      current: Math.min(2, stats.variantsPlayed.length),
+      target: 2,
+    },
+    {
+      id: 'mission_big_pot',
+      title: 'Heavy Action',
+      desc: 'Win a single pot of $300 or larger.',
+      rewardXp: 400,
+      current: Math.min(300, stats.biggestPotWon),
+      target: 300,
+    },
+  ];
+
+  return defs.map((d) => ({
+    ...d,
+    completed: d.current >= d.target,
+    claimed: claimedSet.has(d.id),
+  }));
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  avatar: string;
+  rankTitle: string;
+  xp: number;
+  handsWon: number;
+  biggestPot: number;
+  crowns: number;
+  isYou?: boolean;
+}
+
+const SEASON_LEADERS: Omit<LeaderboardEntry, 'isYou'>[] = [
+  { id: 'lb-1', name: 'Elena V.', avatar: 'crest-spade', rankTitle: 'Royal Sovereign', xp: 9420, handsWon: 148, biggestPot: 8450, crowns: 14 },
+  { id: 'lb-2', name: 'Kaelen_X', avatar: 'crest-apex', rankTitle: 'Diamond VIP', xp: 6180, handsWon: 102, biggestPot: 6200, crowns: 9 },
+  { id: 'lb-3', name: 'Sora T.', avatar: 'crest-prism', rankTitle: 'Diamond VIP', xp: 4510, handsWon: 79, biggestPot: 4850, crowns: 6 },
+  { id: 'lb-4', name: 'Marcus K.', avatar: 'crest-crown', rankTitle: 'Platinum Shark', xp: 2940, handsWon: 54, biggestPot: 3400, crowns: 4 },
+  { id: 'lb-5', name: 'Viktor R.', avatar: 'crest-orbit', rankTitle: 'Gold High-Roller', xp: 1420, handsWon: 29, biggestPot: 2150, crowns: 2 },
+  { id: 'lb-6', name: 'Dante M.', avatar: 'crest-nova', rankTitle: 'Silver Regular', xp: 640, handsWon: 14, biggestPot: 1100, crowns: 1 },
+];
+
+export function buildLeaderboard(
+  playerName: string,
+  avatar: string,
+  stats: CareerStats
+): LeaderboardEntry[] {
+  const rank = computeVipRank(stats);
+  const heroEntry: LeaderboardEntry = {
+    id: 'you',
+    name: playerName || 'High Roller',
+    avatar,
+    rankTitle: rank.title,
+    xp: rank.xp,
+    handsWon: stats.handsWon,
+    biggestPot: stats.biggestPotWon,
+    crowns: stats.tablesWon,
+    isYou: true,
+  };
+
+  return [...SEASON_LEADERS, heroEntry].sort((a, b) => b.xp - a.xp);
 }
