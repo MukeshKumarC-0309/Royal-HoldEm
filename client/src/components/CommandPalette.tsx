@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
+  BookOpen,
   Command,
   Dices,
   Flame,
@@ -42,6 +43,7 @@ interface CommandPaletteProps {
   onLaunchVariant: (variant: PokerVariant) => void;
   onOpenHostModal: () => void;
   onOpenSettings: () => void;
+  onOpenHelp: () => void;
   onToggleMute: () => void;
   onSelectFelt: (theme: FeltTheme) => void;
 }
@@ -54,6 +56,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onLaunchVariant,
   onOpenHostModal,
   onOpenSettings,
+  onOpenHelp,
   onToggleMute,
   onSelectFelt,
 }) => {
@@ -163,12 +166,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: onOpenHostModal,
       },
       {
+        id: 'act-help',
+        title: 'Open Interactive Help Guide & Tour',
+        subtitle: '6-step walkthrough + searchable encyclopedia of all features',
+        category: 'Quick Actions',
+        icon: <BookOpen size={14} className="text-amber-300" />,
+        keywords: 'help guide tour walkthrough tutorial manual docs shortcuts faq',
+        run: onOpenHelp,
+      },
+      {
         id: 'act-settings',
         title: 'Open System & Table Settings',
-        subtitle: '4-color deck, HUD toggles, sound & reduced motion',
+        subtitle: 'Accent themes, audio packs, POV, All-In guard & accessibility',
         category: 'Quick Actions',
         icon: <Settings size={14} className="text-slate-300" />,
-        keywords: 'settings preferences audio hud deck',
+        keywords: 'settings preferences audio hud deck volume accent theme',
         run: onOpenSettings,
       },
       {
@@ -210,6 +222,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onNavigate,
     onOpenHostModal,
     onOpenSettings,
+    onOpenHelp,
     onSelectFelt,
     onToggleMute,
   ]);

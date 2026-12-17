@@ -15,6 +15,8 @@ import { soundEngine } from '../utils/soundEngine';
 interface ActionBarProps {
   state: TableState;
   customBetPresets?: [number, number, number];
+  confirmAllIn?: boolean;
+  showHandStrength?: boolean;
   onAction: (action: PlayerActionType, amount?: number) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
@@ -27,6 +29,8 @@ type PreActionMode = null | 'check_fold' | 'check' | 'call_any';
 export const ActionBar: React.FC<ActionBarProps> = ({
   state,
   customBetPresets = [33, 66, 100],
+  confirmAllIn = false,
+  showHandStrength = true,
   onAction,
   onStartHand,
   onResetTournament,
@@ -65,10 +69,28 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const stepSize = Math.max(5, state.effectiveSmallBlind);
   const [betAmount, setBetAmount] = useState<number>(minBetTarget);
   const [preAction, setPreAction] = useState<PreActionMode>(null);
+  const [pendingAllIn, setPendingAllIn] = useState(false);
 
   useEffect(() => {
     setBetAmount(minBetTarget);
+    setPendingAllIn(false);
   }, [minBetTarget, state.handNumber, state.phase, state.activeSeatIndex]);
+
+  useEffect(() => {
+    if (!pendingAllIn) return;
+    const t = window.setTimeout(() => setPendingAllIn(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [pendingAllIn]);
+
+  const triggerAllIn = () => {
+    if (confirmAllIn && !pendingAllIn) {
+      soundEngine.play('click');
+      setPendingAllIn(true);
+      return;
+    }
+    setPendingAllIn(false);
+    onAction('all-in');
+  };
 
   // Reset pre-action on new hand or showdown
   useEffect(() => {
@@ -109,17 +131,29 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         onAction(toCall === 0 ? 'check' : 'call');
       } else if (key === 'r' && canRaise) {
         const isAllIn = betAmount >= maxTotalBet;
-        onAction(
-          isAllIn ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
-          betAmount
-        );
+        if (isAllIn) {
+          triggerAllIn();
+        } else {
+          onAction(state.currentBet === 0 ? 'bet' : 'raise', betAmount);
+        }
       } else if (key === 'a' && hero && hero.chips > 0) {
-        onAction('all-in');
+        triggerAllIn();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isMyTurn, toCall, canRaise, betAmount, maxTotalBet, state.currentBet, hero, onAction]);
+  }, [
+    isMyTurn,
+    toCall,
+    canRaise,
+    betAmount,
+    maxTotalBet,
+    state.currentBet,
+    hero,
+    onAction,
+    confirmAllIn,
+    pendingAllIn,
+  ]);
 
   const potAfterCall = Math.max(state.settings.bigBlind * 2, state.totalPot + toCall);
   const clampBet = (v: number) =>
@@ -242,7 +276,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     const activePlayer = state.activeSeatIndex >= 0 ? state.seats[state.activeSeatIndex] : null;
     return (
       <div className="action-console action-console--idle">
-        {state.yourBestHand && !hero.folded && (
+        {showHandStrength && state.yourBestHand && !hero.folded && (
           <div className="hand-strength-pill">
             <span className="hand-strength-label">YOUR HAND</span>
             <span className="hand-strength-value">{state.yourBestHand.description}</span>
@@ -319,7 +353,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     return (
       <div className="action-console action-console--active">
         <div className="console-top-row">
-          {state.yourBestHand && (
+          {showHandStrength && state.yourBestHand && (
             <div className="hand-strength-pill">
               <span className="hand-strength-label">HAND</span>
               <span className="hand-strength-value">{state.yourBestHand.description}</span>
@@ -335,12 +369,18 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <kbd className="btn-hotkey">F</kbd>
           </button>
           <button
-            className="btn-casino btn-casino--allin"
-            onClick={() => onAction('all-in')}
+            className={`btn-casino btn-casino--allin ${
+              pendingAllIn ? 'btn-casino--confirm-armed' : ''
+            }`}
+            onClick={triggerAllIn}
             disabled={hero.chips <= 0}
           >
             <Flame size={14} />
-            <span className="btn-label">ALL-IN ${stackMax.toLocaleString()}</span>
+            <span className="btn-label">
+              {pendingAllIn
+                ? `CONFIRM ALL-IN $${stackMax.toLocaleString()}?`
+                : `ALL-IN $${stackMax.toLocaleString()}`}
+            </span>
             <kbd className="btn-hotkey">A</kbd>
           </button>
         </div>
@@ -363,7 +403,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     <div className="action-console action-console--active">
       {/* Top Row: Hand Strength + Interactive Bet Sizer */}
       <div className="console-top-row">
-        {state.yourBestHand && (
+        {showHandStrength && state.yourBestHand && (
           <div className="hand-strength-pill">
             <span className="hand-strength-label">HAND</span>
             <span className="hand-strength-value">{state.yourBestHand.description}</span>
@@ -459,17 +499,22 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         {canRaise ? (
           <button
             className={`btn-casino ${
-              isActualAllIn ? 'btn-casino--allin' : 'btn-casino--raise'
+              isActualAllIn
+                ? `btn-casino--allin ${pendingAllIn ? 'btn-casino--confirm-armed' : ''}`
+                : 'btn-casino--raise'
             }`}
-            onClick={() =>
-              onAction(
-                isActualAllIn ? 'all-in' : state.currentBet === 0 ? 'bet' : 'raise',
-                betAmount
-              )
-            }
+            onClick={() => {
+              if (isActualAllIn) {
+                triggerAllIn();
+              } else {
+                onAction(state.currentBet === 0 ? 'bet' : 'raise', betAmount);
+              }
+            }}
           >
             <span className="btn-label">
-              {raiseVerb} ${betAmount.toLocaleString()}
+              {isActualAllIn && pendingAllIn
+                ? `CONFIRM ALL-IN $${betAmount.toLocaleString()}?`
+                : `${raiseVerb} $${betAmount.toLocaleString()}`}
             </span>
             <kbd className="btn-hotkey">R</kbd>
           </button>
@@ -480,13 +525,17 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         )}
 
         <button
-          className="btn-casino btn-casino--allin"
-          onClick={() => onAction('all-in')}
+          className={`btn-casino btn-casino--allin ${
+            pendingAllIn ? 'btn-casino--confirm-armed' : ''
+          }`}
+          onClick={triggerAllIn}
           disabled={hero.chips <= 0}
         >
           <Flame size={14} />
           <span className="btn-label">
-            {isPotLimit && maxTotalBet < stackMax
+            {pendingAllIn
+              ? 'CONFIRM ALL-IN?'
+              : isPotLimit && maxTotalBet < stackMax
               ? `MAX POT $${maxTotalBet.toLocaleString()}`
               : `ALL-IN $${stackMax.toLocaleString()}`}
           </span>

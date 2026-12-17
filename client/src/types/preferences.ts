@@ -6,17 +6,28 @@ export type HeroCardScale = 'compact' | 'standard' | 'jumbo';
 export type CardFaceStyle = 'classic' | 'dark_cyber' | 'royal_gold';
 export type StackDisplayMode = 'chips' | 'bb' | 'both';
 export type TableLighting = 'studio' | 'neon' | 'spotlight';
+export type UiAccentTheme = 'cyan' | 'amber' | 'emerald' | 'rose' | 'violet';
+export type SoundPackId = 'casino' | 'cyber' | 'soft';
 
 export interface UserPreferences {
   feltTheme: FeltTheme;
   railTheme: RailTheme;
   cardBackTheme: CardBackTheme;
+  uiAccent: UiAccentTheme;
   fourColorDeck: boolean;
   muted: boolean;
+  masterVolume: number; // 0..100
+  soundPack: SoundPackId;
+  uiClickSounds: boolean;
   reducedMotion: boolean;
+  highContrast: boolean;
+  showBackdropParticles: boolean;
   showBankrollHud: boolean;
   showIntelHud: boolean;
   showHotkeys: boolean;
+  showHandStrength: boolean;
+  confirmAllIn: boolean;
+  muteEmotes: boolean;
   // First-Person Player POV & Control Customizations
   tableCameraPov: TableCameraPov;
   heroCardScale: HeroCardScale;
@@ -30,12 +41,21 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   feltTheme: 'emerald',
   railTheme: 'espresso',
   cardBackTheme: 'crimson',
+  uiAccent: 'cyan',
   fourColorDeck: false,
   muted: false,
+  masterVolume: 80,
+  soundPack: 'casino',
+  uiClickSounds: true,
   reducedMotion: false,
+  highContrast: false,
+  showBackdropParticles: true,
   showBankrollHud: true,
   showIntelHud: true,
   showHotkeys: true,
+  showHandStrength: true,
+  confirmAllIn: false,
+  muteEmotes: false,
   tableCameraPov: 'classic',
   heroCardScale: 'standard',
   cardFaceStyle: 'classic',

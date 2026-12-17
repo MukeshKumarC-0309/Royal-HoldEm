@@ -8,6 +8,7 @@ import type {
   TableEmoteEvent,
   TableState,
 } from '@shared/types';
+import { HelpGuideModal, type GuideTargetTab } from './components/HelpGuideModal';
 import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyView } from './components/LobbyView';
 import { PokerTableView } from './components/PokerTableView';
@@ -44,10 +45,20 @@ export const App: React.FC = () => {
   const [activeEmotes, setActiveEmotes] = useState<Record<number, TableEmoteEvent>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [externalNavTab, setExternalNavTab] = useState<{
+    tab: GuideTargetTab;
+    seq: number;
+  } | null>(null);
 
   const [prefs, setPrefs] = useState<UserPreferences>(() => {
     const loaded = loadPreferences();
-    soundEngine.muted = loaded.muted;
+    soundEngine.configure({
+      muted: loaded.muted,
+      volume: loaded.masterVolume / 100,
+      soundPack: loaded.soundPack,
+      uiClickSounds: loaded.uiClickSounds,
+    });
     return loaded;
   });
 
@@ -69,16 +80,46 @@ export const App: React.FC = () => {
   const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
-      soundEngine.muted = next.muted;
+      soundEngine.configure({
+        muted: next.muted,
+        volume: next.masterVolume / 100,
+        soundPack: next.soundPack,
+        uiClickSounds: next.uiClickSounds,
+      });
       savePreferences(next);
       return next;
     });
   }, []);
 
   const resetPrefs = useCallback(() => {
-    soundEngine.muted = DEFAULT_PREFERENCES.muted;
+    soundEngine.configure({
+      muted: DEFAULT_PREFERENCES.muted,
+      volume: DEFAULT_PREFERENCES.masterVolume / 100,
+      soundPack: DEFAULT_PREFERENCES.soundPack,
+      uiClickSounds: DEFAULT_PREFERENCES.uiClickSounds,
+    });
     savePreferences(DEFAULT_PREFERENCES);
     setPrefs(DEFAULT_PREFERENCES);
+  }, []);
+
+  // Global '?' or 'F1' shortcut to toggle the Interactive Help Guide
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === '?' || e.key === 'F1') {
+        e.preventDefault();
+        soundEngine.play('click');
+        setHelpOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const resetCareerStats = useCallback(() => {
@@ -426,11 +467,11 @@ export const App: React.FC = () => {
   return (
     <div
       style={{ perspective: '1800px' }}
-      className={`app-theme-root bg-[#040509] theme-cardback--${prefs.cardBackTheme} card-face--${prefs.cardFaceStyle} pov-lighting--${prefs.tableLighting} ${
+      className={`app-theme-root bg-[#040509] ui-accent--${prefs.uiAccent} theme-cardback--${prefs.cardBackTheme} card-face--${prefs.cardFaceStyle} pov-lighting--${prefs.tableLighting} ${
         prefs.fourColorDeck ? 'deck-4color' : ''
       } ${prefs.reducedMotion ? 'pref-reduced-motion' : ''} ${
         !prefs.showHotkeys ? 'pref-hide-hotkeys' : ''
-      }`}
+      } ${prefs.highContrast ? 'pref-high-contrast' : ''}`}
     >
       {/* True 3D Card-Flip Screen Transition between Arena Lobby and Live Poker Table */}
       <AnimatePresence mode="wait">
@@ -454,6 +495,7 @@ export const App: React.FC = () => {
               onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenHelp={() => setHelpOpen(true)}
               onTakeSeat={handleTakeSeat}
               onStandUp={handleStandUp}
               onAddBot={handleAddBot}
@@ -496,6 +538,8 @@ export const App: React.FC = () => {
               onRefreshRooms={handleRefreshRooms}
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenHelp={() => setHelpOpen(true)}
+              externalNavTab={externalNavTab}
               onCreateRoom={handleCreateRoom}
               onJoinRoom={handleJoinRoom}
             />
@@ -508,7 +552,18 @@ export const App: React.FC = () => {
         prefs={prefs}
         onChange={updatePrefs}
         onReset={resetPrefs}
+        onOpenHelp={() => setHelpOpen(true)}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <HelpGuideModal
+        open={helpOpen}
+        inLiveTable={Boolean(tableState)}
+        onClose={() => setHelpOpen(false)}
+        onNavigateTab={(tab) => {
+          setExternalNavTab((prev) => ({ tab, seq: (prev?.seq ?? 0) + 1 }));
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       {bootLoading && (

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BookOpen,
   Bot,
   Camera,
   Check,
@@ -49,6 +50,7 @@ interface PokerTableViewProps {
   onFeltThemeChange: (t: FeltTheme) => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
+  onOpenHelp: () => void;
   onTakeSeat: (seatIndex: number) => void;
   onStandUp: () => void;
   onAddBot: (seatIndex?: number) => void;
@@ -74,6 +76,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onFeltThemeChange,
   onToggleMute,
   onOpenSettings,
+  onOpenHelp,
   onTakeSeat,
   onStandUp,
   onAddBot,
@@ -197,7 +200,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     <div
       className={`relative w-full h-full flex flex-col overflow-hidden theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme}`}
     >
-      <SpatialBackdrop accent={prefs.feltTheme} />
+      <SpatialBackdrop
+        accent={prefs.uiAccent !== 'cyan' ? prefs.uiAccent : prefs.feltTheme}
+        showParticles={prefs.showBackdropParticles}
+      />
 
       {/* Top Glass Header */}
       <header className="relative z-30 h-[58px] px-4 flex items-center justify-between gap-2 bg-black/45 border-b border-white/[0.08] backdrop-blur-2xl overflow-hidden">
@@ -399,6 +405,17 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             {variantInfo.keyRule}
           </p>
           <p className="text-[11px] text-slate-400">{variantInfo.tagline}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setRulesOpen(false);
+              onOpenHelp();
+            }}
+            className="mt-1.5 w-full py-2 px-3 rounded-xl bg-cyan-400/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-400/25 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <BookOpen size={13} />
+            <span>Open Full Interactive Help Guide (?)</span>
+          </button>
         </div>
       )}
 
@@ -613,7 +630,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               heroCardScale={prefs.heroCardScale}
               stackDisplayMode={prefs.stackDisplayMode}
               winnerInfo={player ? winnerByPlayerId.get(player.id) : undefined}
-              activeEmote={activeEmotes[serverSeatIndex]}
+              activeEmote={prefs.muteEmotes ? undefined : activeEmotes[serverSeatIndex]}
               canSitHere={!isSeated}
               canManageBots={state.isHost}
               isTableHost={Boolean(player && player.id === state.hostPlayerId)}
@@ -649,6 +666,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         <ActionBar
           state={state}
           customBetPresets={prefs.customBetPresets}
+          confirmAllIn={prefs.confirmAllIn}
+          showHandStrength={prefs.showHandStrength}
           onAction={onAction}
           onStartHand={onStartHand}
           onResetTournament={onResetTournament}

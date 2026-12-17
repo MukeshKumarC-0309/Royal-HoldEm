@@ -6777,3 +6777,117 @@
 .pov-lighting--spotlight .felt-spotlight {
   background: radial-gradient(ellipse 52% 48% at 50% 46%, rgba(255, 255, 255, 0.2) 0%, rgba(0, 0, 0, 0.42) 85%) !important;
 }
+
+/* ==========================================================================
+   GLOBAL UI ACCENT PALETTES, HIGH-CONTRAST MODE & ALL-IN CONFIRM GUARD
+   ========================================================================== */
+
+.ui-accent--amber .cyber-nav-laser {
+  background: linear-gradient(90deg, transparent, #fbbf24, #f97316, transparent);
+  box-shadow: 0 0 14px #fbbf24, 0 -4px 16px rgba(251, 191, 36, 0.45);
+}
+.ui-accent--amber .cyber-nav-glow {
+  background: radial-gradient(ellipse at 50% 95%, rgba(251, 191, 36, 0.2), transparent 72%);
+}
+.ui-accent--amber .cyber-btn-wrap {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.95), rgba(249, 115, 22, 0.85)) !important;
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.26) !important;
+}
+.ui-accent--amber .cyber-btn-primary {
+  background: linear-gradient(135deg, #fde68a 0%, #fbbf24 55%, #f59e0b 100%) !important;
+  color: #090603 !important;
+}
+.ui-accent--amber .cyber-dock-card:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 24px rgba(251, 191, 36, 0.16);
+}
+
+.ui-accent--emerald .cyber-nav-laser {
+  background: linear-gradient(90deg, transparent, #34d399, #10b981, transparent);
+  box-shadow: 0 0 14px #34d399, 0 -4px 16px rgba(52, 211, 153, 0.45);
+}
+.ui-accent--emerald .cyber-nav-glow {
+  background: radial-gradient(ellipse at 50% 95%, rgba(52, 211, 153, 0.2), transparent 72%);
+}
+.ui-accent--emerald .cyber-btn-wrap {
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.95), rgba(16, 185, 129, 0.85)) !important;
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.28) !important;
+}
+.ui-accent--emerald .cyber-btn-primary {
+  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 55%, #10b981 100%) !important;
+  color: #022c22 !important;
+}
+.ui-accent--emerald .cyber-dock-card:hover {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 24px rgba(52, 211, 153, 0.16);
+}
+
+.ui-accent--rose .cyber-nav-laser {
+  background: linear-gradient(90deg, transparent, #fb7185, #ec4899, transparent);
+  box-shadow: 0 0 14px #fb7185, 0 -4px 16px rgba(251, 113, 133, 0.45);
+}
+.ui-accent--rose .cyber-nav-glow {
+  background: radial-gradient(ellipse at 50% 95%, rgba(251, 113, 133, 0.2), transparent 72%);
+}
+.ui-accent--rose .cyber-btn-wrap {
+  background: linear-gradient(135deg, rgba(251, 113, 133, 0.95), rgba(236, 72, 153, 0.85)) !important;
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.28) !important;
+}
+.ui-accent--rose .cyber-btn-primary {
+  background: linear-gradient(135deg, #fda4af 0%, #fb7185 55%, #f43f5e 100%) !important;
+  color: #1f040b !important;
+}
+.ui-accent--rose .cyber-dock-card:hover {
+  border-color: rgba(251, 113, 133, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 24px rgba(251, 113, 133, 0.16);
+}
+
+.ui-accent--violet .cyber-nav-laser {
+  background: linear-gradient(90deg, transparent, #a78bfa, #818cf8, transparent);
+  box-shadow: 0 0 14px #a78bfa, 0 -4px 16px rgba(167, 139, 250, 0.45);
+}
+.ui-accent--violet .cyber-nav-glow {
+  background: radial-gradient(ellipse at 50% 95%, rgba(167, 139, 250, 0.2), transparent 72%);
+}
+.ui-accent--violet .cyber-btn-wrap {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.95), rgba(129, 140, 248, 0.85)) !important;
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.28) !important;
+}
+.ui-accent--violet .cyber-btn-primary {
+  background: linear-gradient(135deg, #ddd6fe 0%, #a78bfa 55%, #8b5cf6 100%) !important;
+  color: #14082b !important;
+}
+.ui-accent--violet .cyber-dock-card:hover {
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 24px rgba(167, 139, 250, 0.16);
+}
+
+/* High-Contrast Borders Accessibility Mode */
+.pref-high-contrast .cyber-dock-card,
+.pref-high-contrast .cyber-btn-ghost,
+.pref-high-contrast .seat-pod,
+.pref-high-contrast .action-console {
+  border-color: rgba(255, 255, 255, 0.38) !important;
+}
+
+.pref-high-contrast .cyber-nav-rail {
+  border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+/* Armed Double-Tap All-In Confirm Button */
+.btn-casino--confirm-armed {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 55%, #dc2626 100%) !important;
+  border-color: #fef08a !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  animation: allInGuardPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes allInGuardPulse {
+  from {
+    transform: translateY(-1px) scale(1);
+  }
+  to {
+    transform: translateY(-2px) scale(1.03);
+  }
+}

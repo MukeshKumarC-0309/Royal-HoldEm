@@ -9,6 +9,7 @@ import {
   Dices,
   Flame,
   GraduationCap,
+  HelpCircle,
   Home,
   KeyRound,
   Maximize2,
@@ -96,6 +97,8 @@ interface LobbyViewProps {
   onRefreshRooms: () => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
+  onOpenHelp: () => void;
+  externalNavTab?: { tab: HomeNavTab; seq: number } | null;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
 }
@@ -163,6 +166,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onRefreshRooms,
   onToggleMute,
   onOpenSettings,
+  onOpenHelp,
+  externalNavTab,
   onCreateRoom,
   onJoinRoom,
 }) => {
@@ -219,6 +224,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     setNavDir(nextIdx >= curIdx ? 1 : -1);
     setActiveNav(nextTab);
   };
+
+  // Allow Help Guide's 1-click "Jump Here" links to switch Lobby tabs
+  useEffect(() => {
+    if (!externalNavTab) return;
+    switchNav(externalNavTab.tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalNavTab?.seq]);
 
   const toggleFullscreen = () => {
     soundEngine.play('click');
@@ -359,7 +371,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       className="relative w-full h-full flex flex-col justify-between overflow-hidden text-slate-100"
       style={{ perspective: '1400px' }}
     >
-      <SpatialBackdrop accent={prefs.feltTheme} />
+      <SpatialBackdrop
+        accent={prefs.uiAccent !== 'cyan' ? prefs.uiAccent : prefs.feltTheme}
+        showParticles={prefs.showBackdropParticles}
+      />
 
       {/* Precision Balanced 3-Zone Header with Championship Dock Rail */}
       <header className="relative z-30 h-[62px] px-4 lg:px-6 flex items-center justify-between gap-2 lg:gap-4 border-b border-white/[0.08] bg-black/45 backdrop-blur-2xl">
@@ -488,6 +503,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                onOpenHelp();
+              }}
+              title="Interactive Help Guide & Tour (? or F1)"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-amber-300 hover:bg-amber-400/15 hover:text-amber-200 transition cursor-pointer"
+            >
+              <HelpCircle size={14} />
             </button>
             <button
               type="button"
@@ -1163,6 +1189,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         }}
         onOpenHostModal={() => setShowHostModal(true)}
         onOpenSettings={onOpenSettings}
+        onOpenHelp={onOpenHelp}
         onToggleMute={onToggleMute}
         onSelectFelt={(feltTheme) => onUpdatePrefs({ feltTheme })}
       />

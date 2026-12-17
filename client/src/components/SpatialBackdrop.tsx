@@ -1,7 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 
 interface SpatialBackdropProps {
-  accent?: 'cyan' | 'emerald' | 'sapphire' | 'crimson' | 'obsidian';
+  accent?:
+    | 'cyan'
+    | 'emerald'
+    | 'sapphire'
+    | 'crimson'
+    | 'obsidian'
+    | 'amber'
+    | 'rose'
+    | 'violet';
+  showParticles?: boolean;
 }
 
 interface SuitParticle {
@@ -23,12 +32,16 @@ const ACCENT_PALETTES = {
   sapphire: { primary: [56, 189, 248], secondary: [129, 140, 248] },
   crimson: { primary: [244, 63, 94], secondary: [245, 158, 11] },
   obsidian: { primary: [148, 163, 184], secondary: [56, 189, 248] },
+  amber: { primary: [251, 191, 36], secondary: [249, 115, 22] },
+  rose: { primary: [251, 113, 133], secondary: [236, 72, 153] },
+  violet: { primary: [167, 139, 250], secondary: [99, 102, 241] },
 } as const;
 
 const SUIT_GLYPHS = ['♠', '♥', '♦', '♣'];
 
 export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
   accent = 'cyan',
+  showParticles = true,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
@@ -38,6 +51,7 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
   });
 
   useEffect(() => {
+    if (!showParticles) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -188,11 +202,15 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerleave', onLeave);
     };
-  }, [accent]);
+  }, [accent, showParticles]);
 
   const floorLineColor =
-    accent === 'crimson'
+    accent === 'crimson' || accent === 'rose'
       ? 'rgba(244, 63, 94, 0.22)'
+      : accent === 'amber'
+      ? 'rgba(251, 191, 36, 0.22)'
+      : accent === 'violet'
+      ? 'rgba(167, 139, 250, 0.22)'
       : accent === 'emerald'
       ? 'rgba(16, 185, 129, 0.22)'
       : accent === 'sapphire'
@@ -239,7 +257,9 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
       />
 
       {/* Interactive 60fps Particle Suit Constellations & Fluid Cursor Halo */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+      {showParticles && (
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+      )}
 
       {/* Top Horizon Trim */}
       <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
