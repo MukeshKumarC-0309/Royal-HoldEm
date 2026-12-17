@@ -250,6 +250,11 @@ io.on('connection', (socket) => {
     cb?.(res);
   });
 
+  socket.on('table:rebuy', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.rebuy(socket.id);
+    cb?.(res);
+  });
+
   socket.on('chat:send', (payload: { text: string; isEmote?: boolean }) => {
     roomManager.sendChat(socket.id, payload.text, Boolean(payload.isEmote));
   });

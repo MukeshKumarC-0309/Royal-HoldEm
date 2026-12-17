@@ -211,6 +211,7 @@ export type TransactionType =
   | 'POT_WIN'
   | 'SIDE_POT_WIN'
   | 'BOUNTY_WIN'
+  | 'REBUY'
   | 'UNCALLED_RETURN'
   | 'ELIMINATED';
 
@@ -293,6 +294,7 @@ export interface PlayerPublicState {
   };
   holeCards: (Card | null)[]; // null for hidden cards of other players
   revealedHand?: EvaluatedHand;
+  winEquityPct?: number; // Live TV-broadcast Monte Carlo win equity during all-in runouts
 }
 
 export interface ActionLogEntry {
@@ -366,6 +368,7 @@ export interface TableState {
   effectiveBigBlind: number;
   effectiveBettingStructure: BettingStructure;
   isBombPotHand: boolean;
+  isAllInRunout: boolean;
   spinMultiplier: number;
   seats: (PlayerPublicState | null)[]; // Length 6
   communityCards: Card[];

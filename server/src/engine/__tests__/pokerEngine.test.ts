@@ -381,4 +381,24 @@ describe('PokerTable Engine', () => {
     expect(rabbit.cards?.length).toBe(2);
     expect(table.rabbitCards.length).toBe(2);
   });
+
+  it('allows an eliminated player to rebuy and records a REBUY transaction', () => {
+    const table = new PokerTable(
+      'REBUY_TEST',
+      { ...defaultSettings, startingChips: 1000 },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0, chips: 500 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1, chips: 500 });
+    // Simulate busted state on p1
+    table.seats[0]!.chips = 0;
+    table.seats[0]!.eliminated = true;
+
+    const res = table.rebuyPlayer('p1');
+    expect(res.ok).toBe(true);
+    expect(table.seats[0]!.chips).toBe(1000);
+    expect(table.seats[0]!.eliminated).toBe(false);
+    expect(table.transactions.some((t) => t.type === 'REBUY' && t.delta === 1000)).toBe(true);
+  });
 });

@@ -82,6 +82,7 @@ export class PokerTable {
   public winningCardIds: string[] = [];
   public rabbitCards: Card[] = [];
   public isBombPotHand = false;
+  public isAllInRunout = false;
   public spinMultiplier = 1;
   public bountyEvent: BountyEvent | null = null;
   public champion: TableState['champion'] = null;
@@ -90,6 +91,7 @@ export class PokerTable {
 
   private deck: Card[] = [];
   private txSeq = 0;
+  private runoutEquities = new Map<string, number>();
   private vpipRecordedThisHand = new Set<string>();
   private pfrRecordedThisHand = new Set<string>();
   private callbacks: PokerTableCallbacks;
@@ -421,6 +423,8 @@ export class PokerTable {
     this.rabbitCards = [];
     this.bountyEvent = null;
     this.isBombPotHand = false;
+    this.isAllInRunout = false;
+    this.runoutEquities.clear();
     this.spinMultiplier = 1;
     this.communityCards = [];
     this.pots = [];
@@ -497,6 +501,8 @@ export class PokerTable {
     this.communityCards = [];
     this.rabbitCards = [];
     this.bountyEvent = null;
+    this.isAllInRunout = false;
+    this.runoutEquities.clear();
     this.pots = [];
     this.winners = [];
     this.winningCardIds = [];
@@ -1161,9 +1167,77 @@ export class PokerTable {
     this.callbacks.onStateChange();
   }
 
+  private computeRunoutEquities(): void {
+    this.runoutEquities.clear();
+    const contending = this.getContendingPlayers();
+    if (contending.length < 2) return;
+
+    const rules = this.getEffectiveRules();
+    const needed = Math.max(0, 5 - this.communityCards.length);
+    const wins = new Map<string, number>();
+    for (const p of contending) wins.set(p.id, 0);
+
+    const trials = needed === 0 ? 1 : 160;
+    const pool = [...this.deck];
+
+    for (let t = 0; t < trials; t++) {
+      const simBoard = [...this.communityCards];
+      if (needed > 0 && pool.length >= needed) {
+        // Partial Fisher-Yates pick
+        for (let k = 0; k < needed; k++) {
+          const rIdx = k + Math.floor(Math.random() * (pool.length - k));
+          const tmp = pool[k];
+          pool[k] = pool[rIdx];
+          pool[rIdx] = tmp;
+          simBoard.push(pool[k]);
+        }
+      }
+
+      let bestScore: number[] | null = null;
+      let trialWinners: string[] = [];
+      for (const p of contending) {
+        const hand = evaluateHandForVariant(p.holeCards, simBoard, this.settings.variant, {
+          holeCardsCount: rules.holeCards,
+          deckType: rules.deckType,
+        });
+        if (!hand) continue;
+        if (!bestScore) {
+          bestScore = hand.score;
+          trialWinners = [p.id];
+        } else {
+          const cmp = compareScores(hand.score, bestScore);
+          if (cmp > 0) {
+            bestScore = hand.score;
+            trialWinners = [p.id];
+          } else if (cmp === 0) {
+            trialWinners.push(p.id);
+          }
+        }
+      }
+
+      if (trialWinners.length > 0) {
+        const share = 1 / trialWinners.length;
+        for (const wid of trialWinners) {
+          wins.set(wid, (wins.get(wid) ?? 0) + share);
+        }
+      }
+    }
+
+    for (const p of contending) {
+      const pct = Math.round(((wins.get(p.id) ?? 0) / trials) * 100);
+      this.runoutEquities.set(p.id, pct);
+    }
+  }
+
   private runOutBoard(): void {
+    this.isAllInRunout = true;
+    this.computeRunoutEquities();
+    this.callbacks.onStateChange();
+
     const dealNext = () => {
       if (this.phase === 'RIVER') {
+        this.isAllInRunout = false;
+        this.runoutEquities.clear();
         this.resolveShowdown();
         return;
       }
@@ -1197,6 +1271,7 @@ export class PokerTable {
         this.addLog(`River: ${c.id}`, 'deal');
       }
 
+      this.computeRunoutEquities();
       this.callbacks.onSoundEvent?.('deal');
       this.callbacks.onStateChange();
 
@@ -1367,6 +1442,50 @@ export class PokerTable {
       this.callbacks.onStateChange();
     }
     return { ok: true, cards: revealed };
+  }
+
+  /**
+   * Rebuy: lets an eliminated player reload a fresh starting stack and rejoin next hand.
+   */
+  public rebuyPlayer(playerId: string): { ok: boolean; error?: string } {
+    const player = this.getPlayerById(playerId);
+    if (!player) return { ok: false, error: 'You are not seated at this table.' };
+    if (!player.eliminated && player.chips > 0) {
+      return { ok: false, error: 'Rebuy is only available when your stack reaches $0.' };
+    }
+
+    const amount = this.settings.startingChips;
+    player.chips = amount;
+    player.startingChips += amount;
+    player.eliminated = false;
+    player.eliminatedAtHand = undefined;
+    player.sittingOut = false;
+    player.folded = this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN';
+    player.allIn = false;
+    this.champion = null;
+
+    this.addLog(`♻ ${player.name} rebought for $${amount.toLocaleString()}!`, 'system');
+    this.recordTransaction({
+      player,
+      type: 'REBUY',
+      delta: amount,
+      balanceBefore: 0,
+      balanceAfter: amount,
+      note: 'Stack Rebuy — Rejoining Next Hand',
+      street: 'SYSTEM',
+    });
+    this.callbacks.onSoundEvent?.('chip');
+    this.callbacks.onStateChange();
+
+    if (
+      (this.phase === 'WAITING' || this.phase === 'SHOWDOWN') &&
+      this.getEligibleForNextHand().length >= 2 &&
+      !this.manualTiming &&
+      !this.nextHandTimer
+    ) {
+      this.scheduleNextHand(2200);
+    }
+    return { ok: true };
   }
 
   private checkForChampion(): void {
@@ -1670,7 +1789,8 @@ export class PokerTable {
     const publicSeats: (PlayerPublicState | null)[] = this.seats.map((p) => {
       if (!p) return null;
       const isViewer = p.id === viewerPlayerId;
-      const revealCards = isViewer || (isShowdownReveal && !p.folded && !p.eliminated);
+      const revealCards =
+        isViewer || ((isShowdownReveal || this.isAllInRunout) && !p.folded && !p.eliminated);
 
       return {
         id: p.id,
@@ -1695,6 +1815,7 @@ export class PokerTable {
         lastAction: p.lastAction,
         holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
         revealedHand: revealCards ? p.revealedHand : undefined,
+        winEquityPct: this.isAllInRunout ? this.runoutEquities.get(p.id) : undefined,
       };
     });
 
@@ -1729,6 +1850,7 @@ export class PokerTable {
       effectiveBigBlind: this.getEffectiveBigBlind(),
       effectiveBettingStructure: rules.bettingStructure,
       isBombPotHand: this.isBombPotHand,
+      isAllInRunout: this.isAllInRunout,
       spinMultiplier: this.spinMultiplier,
       seats: publicSeats,
       communityCards: this.communityCards,

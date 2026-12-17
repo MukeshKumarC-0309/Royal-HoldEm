@@ -44,6 +44,7 @@ interface PokerTableViewProps {
   chat: ChatMessage[];
   activeEmotes: Record<number, TableEmoteEvent>;
   prefs: UserPreferences;
+  signatureMotto?: string;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onFeltThemeChange: (t: FeltTheme) => void;
   onToggleMute: () => void;
@@ -57,6 +58,7 @@ interface PokerTableViewProps {
   onStartHand: () => void;
   onResetTournament: () => void;
   onRabbitHunt: () => void;
+  onRebuy: () => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
   onSendEmote: (emoji: string, label: string) => void;
   onLeaveRoom: () => void;
@@ -67,6 +69,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   chat,
   activeEmotes,
   prefs,
+  signatureMotto,
   onUpdatePrefs,
   onFeltThemeChange,
   onToggleMute,
@@ -80,6 +83,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onStartHand,
   onResetTournament,
   onRabbitHunt,
+  onRebuy,
   onSendChat,
   onSendEmote,
   onLeaveRoom,
@@ -634,7 +638,11 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       </main>
 
       {/* Floating Custom Emote Dock */}
-      <EmoteBar disabled={!isSeated} onSendEmote={onSendEmote} />
+      <EmoteBar
+        disabled={!isSeated}
+        signatureMotto={signatureMotto}
+        onSendEmote={onSendEmote}
+      />
 
       {/* Bottom Live Action Console */}
       <footer className="table-footer">
@@ -645,6 +653,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onStartHand={onStartHand}
           onResetTournament={onResetTournament}
           onRabbitHunt={onRabbitHunt}
+          onRebuy={onRebuy}
         />
       </footer>
 

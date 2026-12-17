@@ -11,6 +11,12 @@ import { EmoteGlyph } from './EmoteBar';
 import { PlayingCard } from './PlayingCard';
 import { getBannerSpec } from '../types/playerProfile';
 import type { HeroCardScale, StackDisplayMode } from '../types/preferences';
+import {
+  OPPONENT_TAG_META,
+  getOpponentNote,
+  saveOpponentNote,
+  type OpponentColorTag,
+} from '../utils/playerNotes';
 
 interface PlayerSeatProps {
   seatIndex: number; // Server seat index 0..5
@@ -69,6 +75,15 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
 }) => {
   const [remainingRatio, setRemainingRatio] = useState(1);
   const [hudOpen, setHudOpen] = useState(false);
+  const [scoutTag, setScoutTag] = useState<OpponentColorTag>('none');
+  const [scoutNote, setScoutNote] = useState('');
+
+  useEffect(() => {
+    if (!player || isHero) return;
+    const saved = getOpponentNote(player.name);
+    setScoutTag(saved.tag);
+    setScoutNote(saved.note);
+  }, [player?.name, isHero]);
 
   const hud = player?.hudStats;
   const vpipPct = hud && hud.handsPlayed > 0 ? Math.round((hud.vpipCount / hud.handsPlayed) * 100) : 0;
@@ -214,6 +229,28 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             isHero && player.needsDiscard ? 'seat-cards--discard-mode' : ''
           }`}
         >
+          {player.winEquityPct !== undefined && !player.folded && !player.eliminated && (
+            <div
+              className="absolute -top-6 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded font-mono text-[10px] font-black tracking-wider whitespace-nowrap border shadow-[0_6px_16px_rgba(0,0,0,0.8)]"
+              style={{
+                background:
+                  player.winEquityPct >= 55
+                    ? 'rgba(6, 78, 59, 0.95)'
+                    : player.winEquityPct >= 30
+                    ? 'rgba(120, 53, 15, 0.95)'
+                    : 'rgba(136, 19, 55, 0.95)',
+                borderColor:
+                  player.winEquityPct >= 55
+                    ? '#34d399'
+                    : player.winEquityPct >= 30
+                    ? '#fbbf24'
+                    : '#fb7185',
+                color: '#ffffff',
+              }}
+            >
+              {player.winEquityPct}% WIN
+            </div>
+          )}
           {isHero && player.needsDiscard && (
             <div className="discard-prompt-pill">CLICK 1 CARD TO DISCARD</div>
           )}
@@ -268,12 +305,29 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             : undefined
         }
         onClick={() => setHudOpen((v) => !v)}
-        title="Click to inspect live Player Card & Smart HUD stats"
+        title="Click to inspect live Player Card, Smart HUD & Scout Notes"
       >
+        {!isHero && scoutTag !== 'none' && (
+          <span
+            title={`Tagged: ${OPPONENT_TAG_META[scoutTag].label}`}
+            className="absolute -top-1.5 -right-1.5 z-20 px-1.5 py-0.5 rounded font-mono text-[8px] font-black uppercase tracking-wider border"
+            style={{
+              backgroundColor: OPPONENT_TAG_META[scoutTag].bg,
+              borderColor: OPPONENT_TAG_META[scoutTag].color,
+              color: '#fff',
+            }}
+          >
+            {OPPONENT_TAG_META[scoutTag].label}
+          </span>
+        )}
         {hudOpen && hud && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute -top-28 left-1/2 -translate-x-1/2 z-50 w-56 p-3 rounded-xl bg-[#050812]/96 border border-cyan-400/50 shadow-[0_16px_38px_rgba(0,0,0,0.9)] backdrop-blur-xl flex flex-col gap-2 text-left"
+            className={`absolute left-1/2 -translate-x-1/2 z-50 w-60 p-3 rounded-xl bg-[#050812]/96 border border-cyan-400/50 shadow-[0_16px_38px_rgba(0,0,0,0.92)] backdrop-blur-xl flex flex-col gap-2 text-left ${
+              visualSlot === 2 || visualSlot === 3 || visualSlot === 4
+                ? 'top-[calc(100%+10px)]'
+                : 'bottom-[calc(100%+10px)]'
+            }`}
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
               <div className="min-w-0">
@@ -290,11 +344,21 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                   </div>
                 )}
               </div>
-              {player.profile?.region && (
-                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-slate-300 shrink-0">
-                  {player.profile.region}
-                </span>
-              )}
+              <div className="flex items-center gap-1 shrink-0">
+                {player.profile?.region && (
+                  <span className="px-1.5 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-slate-300">
+                    {player.profile.region}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setHudOpen(false)}
+                  aria-label="Close HUD"
+                  className="p-0.5 rounded text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X size={11} />
+                </button>
+              </div>
             </div>
 
             {player.profile?.bio && (
@@ -321,6 +385,44 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                 <strong className="text-emerald-300">{hud.knockouts}</strong>
               </div>
             </div>
+
+            {!isHero && (
+              <div className="pt-1.5 border-t border-white/10 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  {(['none', 'shark', 'whale', 'maniac', 'nit', 'reg'] as OpponentColorTag[]).map(
+                    (tagKey) => (
+                      <button
+                        key={tagKey}
+                        type="button"
+                        title={`Tag as ${OPPONENT_TAG_META[tagKey].label}`}
+                        onClick={() => {
+                          setScoutTag(tagKey);
+                          saveOpponentNote(player.name, { tag: tagKey });
+                        }}
+                        className={`w-5 h-5 rounded-full border cursor-pointer transition ${
+                          scoutTag === tagKey ? 'scale-115 ring-2 ring-white' : 'opacity-65 hover:opacity-100'
+                        }`}
+                        style={{
+                          backgroundColor: OPPONENT_TAG_META[tagKey].color,
+                          borderColor: 'rgba(255,255,255,0.4)',
+                        }}
+                      />
+                    )
+                  )}
+                </div>
+                <input
+                  type="text"
+                  maxLength={70}
+                  value={scoutNote}
+                  onChange={(e) => {
+                    setScoutNote(e.target.value);
+                    saveOpponentNote(player.name, { note: e.target.value });
+                  }}
+                  placeholder="Private scout note (auto-saved)..."
+                  className="w-full px-2 py-1 rounded bg-black/60 border border-white/15 text-[10px] text-slate-200 placeholder:text-slate-500 outline-none focus:border-cyan-400"
+                />
+              </div>
+            )}
           </div>
         )}
         {player.isBot && canManageBots && (

@@ -14,7 +14,9 @@ import { PokerTableView } from './components/PokerTableView';
 import { SettingsModal } from './components/SettingsModal';
 import { socket } from './socket';
 import {
+  DAILY_STREAK_REWARDS,
   DEFAULT_CAREER_STATS,
+  getTodayDateKey,
   loadCareerStats,
   saveCareerStats,
   type CareerStats,
@@ -117,6 +119,24 @@ export const App: React.FC = () => {
       const next: CareerStats = {
         ...prev,
         arcadeBankroll: (prev.arcadeBankroll ?? 0) + 5000,
+      };
+      saveCareerStats(next);
+      return next;
+    });
+  }, []);
+
+  const handleClaimDailyCheckIn = useCallback(() => {
+    const today = getTodayDateKey();
+    setCareerStats((prev) => {
+      if (prev.lastCheckInDate === today) return prev;
+      const dayIdx = (prev.dailyStreakDays ?? 0) % 7;
+      const reward = DAILY_STREAK_REWARDS[dayIdx];
+      const next: CareerStats = {
+        ...prev,
+        dailyStreakDays: (prev.dailyStreakDays ?? 0) + 1,
+        lastCheckInDate: today,
+        arcadeBankroll: (prev.arcadeBankroll ?? 10000) + reward.chips,
+        bonusXp: (prev.bonusXp ?? 0) + reward.xp,
       };
       saveCareerStats(next);
       return next;
@@ -385,6 +405,16 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleRebuy = () => {
+    socket.emit('table:rebuy', (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      } else {
+        showToast('Stack rebought! Rejoining next hand.');
+      }
+    });
+  };
+
   const handleSendChat = (text: string, isEmote = false) => {
     socket.emit('chat:send', { text, isEmote });
   };
@@ -419,6 +449,7 @@ export const App: React.FC = () => {
               chat={chat}
               activeEmotes={activeEmotes}
               prefs={prefs}
+              signatureMotto={playerProfile.bio}
               onUpdatePrefs={updatePrefs}
               onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
               onToggleMute={handleToggleMute}
@@ -432,6 +463,7 @@ export const App: React.FC = () => {
               onStartHand={handleStartHand}
               onResetTournament={handleResetTournament}
               onRabbitHunt={handleRabbitHunt}
+              onRebuy={handleRebuy}
               onSendChat={handleSendChat}
               onSendEmote={handleSendEmote}
               onLeaveRoom={handleLeaveRoom}
@@ -458,6 +490,7 @@ export const App: React.FC = () => {
               onResetPrefs={resetPrefs}
               onResetStats={resetCareerStats}
               onClaimMission={handleClaimMission}
+              onClaimDailyCheckIn={handleClaimDailyCheckIn}
               onArcadeDelta={handleArcadeDelta}
               onArcadeTopUp={handleArcadeTopUp}
               onRefreshRooms={handleRefreshRooms}

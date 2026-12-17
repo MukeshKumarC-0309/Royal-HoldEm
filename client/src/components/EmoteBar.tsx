@@ -72,10 +72,15 @@ export const EmoteGlyph: React.FC<{ code: string; size?: number }> = ({
 
 interface EmoteBarProps {
   disabled: boolean;
+  signatureMotto?: string;
   onSendEmote: (emoji: string, label: string) => void;
 }
 
-export const EmoteBar: React.FC<EmoteBarProps> = ({ disabled, onSendEmote }) => {
+export const EmoteBar: React.FC<EmoteBarProps> = ({
+  disabled,
+  signatureMotto,
+  onSendEmote,
+}) => {
   const [open, setOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customIcon, setCustomIcon] = useState('zap');
@@ -112,7 +117,10 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({ disabled, onSendEmote }) => 
     fireEmote(nextItem.emoji, nextItem.label);
   };
 
-  const allEmotes = [...savedEmotes, ...DEFAULT_EMOTES];
+  const mottoEmote: EmoteOption[] = signatureMotto?.trim()
+    ? [{ emoji: 'crown', label: signatureMotto.trim().slice(0, 26) }]
+    : [];
+  const allEmotes = [...mottoEmote, ...savedEmotes, ...DEFAULT_EMOTES];
 
   return (
     <div className="fixed right-5 bottom-24 z-[38] flex flex-col items-end gap-2.5">

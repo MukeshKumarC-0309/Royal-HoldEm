@@ -90,6 +90,7 @@ interface LobbyViewProps {
   onResetPrefs: () => void;
   onResetStats: () => void;
   onClaimMission: (missionId: string, rewardXp: number) => void;
+  onClaimDailyCheckIn: () => void;
   onArcadeDelta: (delta: number, xpGain: number) => void;
   onArcadeTopUp: () => void;
   onRefreshRooms: () => void;
@@ -156,6 +157,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onResetPrefs,
   onResetStats,
   onClaimMission,
+  onClaimDailyCheckIn,
   onArcadeDelta,
   onArcadeTopUp,
   onRefreshRooms,
@@ -951,7 +953,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <CareerProfileTab
               playerName={resolvedName}
               avatar={avatar}
+              profile={profile}
               stats={careerStats}
+              onClaimDailyCheckIn={onClaimDailyCheckIn}
               onResetStats={onResetStats}
             />
           </motion.main>

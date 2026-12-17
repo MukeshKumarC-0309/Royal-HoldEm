@@ -21,8 +21,24 @@ export interface CareerStats {
   claimedMissions: string[];
   arcadeBankroll: number;
   arcadeHandsPlayed: number;
+  dailyStreakDays: number;
+  lastCheckInDate: string; // YYYY-MM-DD
   variantsPlayed: PokerVariant[];
   recentHands: HandHistoryItem[];
+}
+
+export const DAILY_STREAK_REWARDS = [
+  { day: 1, chips: 1000, xp: 100 },
+  { day: 2, chips: 1500, xp: 150 },
+  { day: 3, chips: 2500, xp: 200 },
+  { day: 4, chips: 3500, xp: 250 },
+  { day: 5, chips: 5000, xp: 350 },
+  { day: 6, chips: 7500, xp: 450 },
+  { day: 7, chips: 10000, xp: 600 },
+];
+
+export function getTodayDateKey(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 export const DEFAULT_CAREER_STATS: CareerStats = {
@@ -36,6 +52,8 @@ export const DEFAULT_CAREER_STATS: CareerStats = {
   claimedMissions: [],
   arcadeBankroll: 10000,
   arcadeHandsPlayed: 0,
+  dailyStreakDays: 0,
+  lastCheckInDate: '',
   variantsPlayed: [],
   recentHands: [],
 };

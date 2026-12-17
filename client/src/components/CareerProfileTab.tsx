@@ -2,32 +2,44 @@ import React from 'react';
 import {
   Award,
   BarChart3,
+  CalendarCheck2,
+  Check,
   Crown,
   Flame,
+  Gift,
   History,
   RotateCcw,
+  TrendingUp,
   Trophy,
 } from 'lucide-react';
 import { POKER_VARIANTS } from '@shared/types';
 import {
+  DAILY_STREAK_REWARDS,
   computeVipRank,
   evaluateAchievements,
+  getTodayDateKey,
   type CareerStats,
 } from '../types/careerStats';
+import { getBannerSpec, type StoredPlayerProfile } from '../types/playerProfile';
+import { soundEngine } from '../utils/soundEngine';
 import { CyberAvatar } from './CyberAvatar';
 import { EmoteGlyph } from './EmoteBar';
 
 interface CareerProfileTabProps {
   playerName: string;
   avatar: string;
+  profile: StoredPlayerProfile;
   stats: CareerStats;
+  onClaimDailyCheckIn: () => void;
   onResetStats: () => void;
 }
 
 export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
   playerName,
   avatar,
+  profile,
   stats,
+  onClaimDailyCheckIn,
   onResetStats,
 }) => {
   const rank = computeVipRank(stats);
@@ -38,24 +50,72 @@ export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
       ? Math.round((stats.handsWon / stats.handsPlayed) * 100)
       : 0;
 
+  const bannerSpec = getBannerSpec(profile.banner);
+  const todayKey = getTodayDateKey();
+  const claimedToday = stats.lastCheckInDate === todayKey;
+  const currentStreak = stats.dailyStreakDays ?? 0;
+  const nextDayIndex = claimedToday
+    ? Math.max(0, (currentStreak - 1) % 7)
+    : currentStreak % 7;
+
+  // Build cumulative session winnings points for SVG Sparkline
+  const sparkPoints = (() => {
+    const chrono = [...stats.recentHands].reverse();
+    if (chrono.length === 0) return [0, 250, 180, 620, 540, 1120];
+    let acc = 0;
+    const pts = [0];
+    for (const h of chrono) {
+      acc += h.won ? h.amountWon : -120;
+      pts.push(acc);
+    }
+    return pts;
+  })();
+  const minY = Math.min(...sparkPoints);
+  const maxY = Math.max(...sparkPoints);
+  const spanY = Math.max(1, maxY - minY);
+  const svgCoords = sparkPoints
+    .map((val, idx) => {
+      const x = (idx / Math.max(1, sparkPoints.length - 1)) * 320;
+      const y = 58 - ((val - minY) / spanY) * 48;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
   return (
     <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
-      {/* Top VIP Rank Hero Banner */}
-      <section className="p-6 rounded-3xl bg-gradient-to-br from-white/[0.07] via-white/[0.03] to-transparent border border-white/15 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.6)] flex items-center justify-between gap-6 flex-wrap">
+      {/* Top VIP Rank Hero Banner (Styled with Player's Selected Banner Skin & Frame) */}
+      <section
+        className="p-6 rounded-3xl border backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.6)] flex items-center justify-between gap-6 flex-wrap"
+        style={{
+          background: bannerSpec.gradient,
+          borderColor: bannerSpec.borderColor,
+        }}
+      >
         <div className="flex items-center gap-4">
-          <CyberAvatar avatar={avatar} size="lg" />
+          <CyberAvatar avatar={avatar} frame={profile.frame} size="lg" />
           <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-[0.16em] uppercase bg-cyan-400/15 border border-cyan-400/40 text-cyan-300">
-              <Crown size={11} /> {rank.title}
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-[0.16em] uppercase bg-black/45 border border-cyan-400/40 text-cyan-300">
+                <Crown size={11} /> {rank.title}
+              </span>
+              {profile.title && (
+                <span
+                  className="text-[10.5px] font-mono uppercase tracking-wider font-bold"
+                  style={{ color: bannerSpec.accentText }}
+                >
+                  {profile.title} · {profile.archetype}
+                </span>
+              )}
+            </div>
             <h2
               className="text-2xl sm:text-3xl font-bold text-white mt-1.5"
               style={{ fontFamily: "'Space Grotesk', sans-serif" }}
             >
+              {profile.clubTag ? `[${profile.clubTag}] ` : ''}
               {playerName || 'High Roller'}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {rank.xp.toLocaleString()} VIP XP · {unlockedCount}/{achievements.length} Badges Unlocked
+            <p className="text-xs text-slate-300 mt-0.5">
+              {rank.xp.toLocaleString()} VIP XP · {unlockedCount}/{achievements.length} Badges · &ldquo;{profile.bio}&rdquo;
             </p>
           </div>
         </div>
@@ -101,6 +161,121 @@ export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
             </span>
           </div>
         ))}
+      </section>
+
+      {/* 7-Day Daily Check-In Streak + Session P&L Sparkline */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-4">
+        <div className="p-5 rounded-2xl bg-white/[0.035] border border-white/[0.09] backdrop-blur-2xl flex flex-col gap-3.5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <CalendarCheck2 size={17} className="text-cyan-300" />
+              <h3
+                className="text-base font-bold text-white"
+                style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              >
+                7-Day VIP Check-In Streak
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300">
+                {currentStreak} DAY STREAK
+              </span>
+            </div>
+
+            {!claimedToday ? (
+              <div className="cyber-btn-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.play('claim');
+                    onClaimDailyCheckIn();
+                  }}
+                  className="cyber-btn-primary cyber-btn-sm"
+                >
+                  <Gift size={13} />
+                  <span>
+                    Claim Day {nextDayIndex + 1} (+$
+                    {DAILY_STREAK_REWARDS[nextDayIndex].chips.toLocaleString()})
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 font-mono text-[11px] font-bold">
+                <Check size={13} /> Checked In Today
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {DAILY_STREAK_REWARDS.map((r, idx) => {
+              const completed = claimedToday ? idx <= nextDayIndex : idx < nextDayIndex;
+              const isNext = !claimedToday && idx === nextDayIndex;
+              return (
+                <div
+                  key={r.day}
+                  className={`p-2 rounded-xl border text-center flex flex-col items-center gap-0.5 transition ${
+                    isNext
+                      ? 'bg-cyan-400/15 border-cyan-400 shadow-[0_0_18px_rgba(34,211,238,0.2)]'
+                      : completed
+                      ? 'bg-emerald-500/15 border-emerald-400/40'
+                      : 'bg-white/[0.02] border-white/[0.07] opacity-65'
+                  }`}
+                >
+                  <span className="font-mono text-[9px] uppercase text-slate-400">
+                    Day {r.day}
+                  </span>
+                  <span className="font-mono text-[11px] font-extrabold text-white">
+                    ${r.chips >= 1000 ? `${r.chips / 1000}k` : r.chips}
+                  </span>
+                  <span className="font-mono text-[9px] text-cyan-300">+{r.xp}XP</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-white/[0.035] border border-white/[0.09] backdrop-blur-2xl flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <TrendingUp size={16} className="text-emerald-300" />
+              <h3
+                className="text-sm font-bold text-white"
+                style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              >
+                Session Trajectory
+              </h3>
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">
+              {stats.recentHands.length > 0
+                ? `Last ${stats.recentHands.length} hands`
+                : 'Projected trend'}
+            </span>
+          </div>
+
+          <svg viewBox="0 0 320 66" className="w-full h-16 overflow-visible">
+            <defs>
+              <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon
+              points={`0,66 ${svgCoords} 320,66`}
+              fill="url(#sparkGrad)"
+            />
+            <polyline
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={svgCoords}
+            />
+          </svg>
+
+          <div className="flex justify-between font-mono text-[10px] text-slate-400">
+            <span>Arcade Bankroll: ${(stats.arcadeBankroll ?? 10000).toLocaleString()}</span>
+            <span className="text-emerald-300 font-bold">Win Rate: {winRate}%</span>
+          </div>
+        </div>
       </section>
 
       {/* Achievements + Recent Hands */}

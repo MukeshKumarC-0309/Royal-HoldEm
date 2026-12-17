@@ -463,6 +463,15 @@ export class RoomManager {
     return { ok: res.ok, error: res.error };
   }
 
+  public rebuy(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.rebuyPlayer(membership.playerId);
+  }
+
   public sendEmote(socketId: string, emoji: string, label: string): void {
     const membership = this.socketToRoom.get(socketId);
     if (!membership) return;

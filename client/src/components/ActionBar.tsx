@@ -19,7 +19,10 @@ interface ActionBarProps {
   onStartHand: () => void;
   onResetTournament: () => void;
   onRabbitHunt: () => void;
+  onRebuy: () => void;
 }
+
+type PreActionMode = null | 'check_fold' | 'check' | 'call_any';
 
 export const ActionBar: React.FC<ActionBarProps> = ({
   state,
@@ -28,6 +31,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onStartHand,
   onResetTournament,
   onRabbitHunt,
+  onRebuy,
 }) => {
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const isMyTurn =
@@ -60,10 +64,33 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   );
   const stepSize = Math.max(5, state.effectiveSmallBlind);
   const [betAmount, setBetAmount] = useState<number>(minBetTarget);
+  const [preAction, setPreAction] = useState<PreActionMode>(null);
 
   useEffect(() => {
     setBetAmount(minBetTarget);
   }, [minBetTarget, state.handNumber, state.phase, state.activeSeatIndex]);
+
+  // Reset pre-action on new hand or showdown
+  useEffect(() => {
+    setPreAction(null);
+  }, [state.handNumber, state.phase]);
+
+  // Auto-fire selected Pre-Action when Hero's turn arrives
+  useEffect(() => {
+    if (!isMyTurn || !preAction || isAllInOrFold) return;
+    const chosen = preAction;
+    setPreAction(null);
+    const timer = setTimeout(() => {
+      if (chosen === 'check_fold') {
+        onAction(toCall === 0 ? 'check' : 'fold');
+      } else if (chosen === 'check') {
+        if (toCall === 0) onAction('check');
+      } else if (chosen === 'call_any') {
+        onAction(toCall === 0 ? 'check' : 'call');
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [isMyTurn, preAction, isAllInOrFold, toCall, onAction]);
 
   // Keyboard shortcuts when it's Hero's turn
   useEffect(() => {
@@ -140,17 +167,27 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     );
   }
 
-  // Strictly Eliminated at $0
+  // Strictly Eliminated at $0 (with instant Cash Rebuy option)
   if (hero.eliminated) {
     return (
       <div className="action-console action-console--eliminated">
         <div className="console-status-msg">
           <Skull size={17} className="eliminated-skull" />
           <span>
-            You have been <strong>ELIMINATED</strong> ($0 remaining). Watch the remaining
-            players battle for the table!
+            You are out of chips ($0). Watch the table or rebuy for the next hand.
           </span>
         </div>
+        <button
+          type="button"
+          className="btn-casino btn-casino--gold"
+          onClick={() => {
+            soundEngine.play('claim');
+            onRebuy();
+          }}
+        >
+          <RotateCcw size={14} />
+          <span>Rebuy ${state.settings.startingChips.toLocaleString()}</span>
+        </button>
       </div>
     );
   }
@@ -239,6 +276,41 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <span>Rabbit Hunt</span>
           </button>
         )}
+
+        {/* Pro Pre-Action Toggles while waiting for Hero's turn */}
+        {state.phase !== 'SHOWDOWN' &&
+          !hero.folded &&
+          !hero.allIn &&
+          !isAllInOrFold &&
+          !state.isAllInRunout && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  { id: 'check_fold', label: 'Check / Fold' },
+                  { id: 'check', label: 'Auto Check' },
+                  { id: 'call_any', label: 'Call Any' },
+                ] as const
+              ).map((opt) => {
+                const active = preAction === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setPreAction(active ? null : opt.id);
+                    }}
+                    className={`quick-bet-btn px-2.5 py-1.5 text-[10.5px] font-bold uppercase cursor-pointer ${
+                      active ? 'is-selected' : 'text-slate-300'
+                    }`}
+                  >
+                    {active ? '✓ ' : ''}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
       </div>
     );
   }

@@ -148,7 +148,10 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
   onSelectVariant,
   onLaunchActive,
 }) => {
-  const wheelLockRef = useRef<number>(0);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const wheelAccumRef = useRef<number>(0);
+  const wheelLockUntilRef = useRef<number>(0);
+  const wheelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const count = MODE_SHOWCASE_LIST.length;
   const activeIdx = Math.max(
     0,
@@ -165,7 +168,7 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
     [activeIdx, count, onSelectVariant]
   );
 
-  // Keyboard Left/Right Arrow navigation across the 3D Orbital Deck
+  // Keyboard Left/Right Arrow + 1-8 instant mode jump
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -183,26 +186,67 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepBy(-1);
+      } else if (e.key >= '1' && e.key <= '8') {
+        const idx = Number(e.key) - 1;
+        if (MODE_SHOWCASE_LIST[idx] && idx !== activeIdx) {
+          soundEngine.play('click');
+          onSelectVariant(MODE_SHOWCASE_LIST[idx].variant);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepBy]);
+  }, [stepBy, activeIdx, onSelectVariant]);
 
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const now = Date.now();
-    if (now - wheelLockRef.current < 220) return;
-    if (Math.abs(e.deltaY) > 16 || Math.abs(e.deltaX) > 16) {
-      wheelLockRef.current = now;
-      const dir = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      stepBy(dir > 0 ? 1 : -1);
-    }
-  };
+  // Native non-passive touchpad two-finger horizontal swipe & mouse wheel handler
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const onNativeWheel = (e: WheelEvent) => {
+      const absX = Math.abs(e.deltaX);
+      const absY = Math.abs(e.deltaY);
+      if (absX < 0.5 && absY < 0.5) return;
+
+      // Prevent browser back/forward navigation when two-finger swiping horizontally on touchpad
+      e.preventDefault();
+
+      const now = Date.now();
+      if (now < wheelLockUntilRef.current) {
+        wheelAccumRef.current = 0;
+        return;
+      }
+
+      // Prioritize horizontal touchpad deltaX; gracefully support vertical wheel too
+      const delta = absX >= absY * 0.75 ? e.deltaX : e.deltaY;
+      wheelAccumRef.current += delta;
+
+      if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = setTimeout(() => {
+        wheelAccumRef.current = 0;
+      }, 150);
+
+      // Sensitive threshold tailored for Windows Precision Touchpad & MacBook Trackpad
+      if (Math.abs(wheelAccumRef.current) >= 34) {
+        const dir = wheelAccumRef.current > 0 ? 1 : -1;
+        wheelAccumRef.current = 0;
+        wheelLockUntilRef.current = now + 260;
+        stepBy(dir);
+      }
+    };
+
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+      if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+    };
+  }, [stepBy]);
 
   return (
     <div
+      ref={stageRef}
       className="relative w-full max-w-[1160px] mx-auto flex flex-col items-center gap-2.5 select-none"
-      onWheel={handleWheel}
+      style={{ overscrollBehaviorX: 'contain', touchAction: 'pan-y' }}
     >
       {/* Dynamic Mode-Reactive Ambient Halo */}
       <div
@@ -432,7 +476,7 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
       <div className="flex items-center justify-center gap-3 flex-wrap">
         <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-slate-500">
           <Layers size={11} className="text-cyan-400/70" />
-          Drag · Scroll · ← →
+          2-Finger Swipe · Drag · ← → · 1–8
         </span>
 
         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/[0.08] backdrop-blur-xl">
