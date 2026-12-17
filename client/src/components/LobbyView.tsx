@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Command,
   Crown,
   Dices,
   Flame,
@@ -27,7 +28,6 @@ import {
 } from 'lucide-react';
 import {
   POKER_VARIANTS,
-  type Card,
   type CreateRoomPayload,
   type PokerVariant,
   type RoomSummary,
@@ -42,7 +42,7 @@ import type { UserPreferences } from '../types/preferences';
 import { soundEngine } from '../utils/soundEngine';
 import { ArcadeTab } from './ArcadeTab';
 import { CareerProfileTab } from './CareerProfileTab';
-import { ChipStack } from './ChipStack';
+import { CommandPalette } from './CommandPalette';
 import { CustomModeStudio } from './CustomModeStudio';
 import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
 import { CustomizeVaultTab } from './CustomizeVaultTab';
@@ -50,7 +50,7 @@ import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
 import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
-import { PlayingCard } from './PlayingCard';
+import { ModeCarousel3D } from './ModeCarousel3D';
 import { SpatialBackdrop } from './SpatialBackdrop';
 
 type HomeNavTab =
@@ -101,47 +101,6 @@ const VARIANT_ORDER: PokerVariant[] = [
   'bomb_pot',
   'royal_holdem',
 ];
-
-const VARIANT_HERO_CARDS: Record<PokerVariant, Card[]> = {
-  texas_holdem: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 13, suit: 'hearts', id: 'Kh' },
-  ],
-  omaha_plo: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 13, suit: 'hearts', id: 'Kh' },
-    { rank: 12, suit: 'clubs', id: 'Qc' },
-    { rank: 11, suit: 'diamonds', id: 'Jd' },
-  ],
-  short_deck: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 6, suit: 'hearts', id: '6h' },
-  ],
-  pineapple: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 13, suit: 'hearts', id: 'Kh' },
-    { rank: 12, suit: 'spades', id: 'Qs' },
-  ],
-  big_o: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 14, suit: 'hearts', id: 'Ah' },
-    { rank: 13, suit: 'clubs', id: 'Kc' },
-    { rank: 12, suit: 'diamonds', id: 'Qd' },
-    { rank: 11, suit: 'spades', id: 'Js' },
-  ],
-  allin_or_fold: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 14, suit: 'diamonds', id: 'Ad' },
-  ],
-  bomb_pot: [
-    { rank: 13, suit: 'spades', id: 'Ks' },
-    { rank: 12, suit: 'hearts', id: 'Qh' },
-  ],
-  royal_holdem: [
-    { rank: 14, suit: 'spades', id: 'As' },
-    { rank: 10, suit: 'spades', id: '10s' },
-  ],
-};
 
 const STAKE_PRESETS = [
   { label: 'Low Stakes', sb: 10, bb: 20, stack: 1000 },
@@ -217,17 +176,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(25);
   const [botCount, setBotCount] = useState(3);
   const [showHostModal, setShowHostModal] = useState(false);
-  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const fullCode = codeChars.join('').toUpperCase();
   const resolvedName = playerName.trim() || 'High Roller';
   const activeVariantInfo = POKER_VARIANTS[selectedVariant];
-  const heroCards = VARIANT_HERO_CARDS[selectedVariant];
   const vipRank = computeVipRank(careerStats);
   const claimableMissions = evaluateDailyMissions(careerStats).filter(
     (m) => m.completed && !m.claimed
   ).length;
+
+  // Global Ctrl+K / Cmd+K Quick Command Palette shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        soundEngine.play('click');
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const switchNav = (nextTab: HomeNavTab) => {
     if (nextTab === activeNav) return;
@@ -356,13 +327,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     });
   };
 
-  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setCardTilt({ rx: -py * 14, ry: px * 18 });
-  };
-
   const navItems: {
     id: HomeNavTab;
     idx: string;
@@ -472,9 +436,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <div className="flex items-center gap-0.5">
             <button
               type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setCommandOpen(true);
+              }}
+              title="Quick Command Palette (Ctrl+K)"
+              className="h-7 px-2 rounded-lg flex items-center gap-1 text-[10px] font-mono font-semibold text-slate-300 bg-white/[0.04] hover:bg-cyan-400/15 hover:text-cyan-200 border border-white/10 transition cursor-pointer"
+            >
+              <Command size={11} />
+              <span className="hidden 2xl:inline">K</span>
+            </button>
+            <button
+              type="button"
               onClick={onToggleMute}
               title={prefs.muted ? 'Unmute Audio' : 'Mute Audio'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
               {prefs.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
@@ -482,7 +458,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               type="button"
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
@@ -493,7 +469,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 onOpenSettings();
               }}
               title="System & UI Preferences"
-              className="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
+              className="h-7 px-2 rounded-lg flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
             >
               <Settings size={13} />
               <span className="hidden xl:inline">Settings</span>
@@ -565,184 +541,116 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 flex flex-col justify-between min-h-0"
           >
-            <main className="flex-1 flex flex-col items-center justify-evenly gap-2 px-4 py-1.5 text-center min-h-0 overflow-y-auto">
-              {/* Holographic Chamfered 8-Mode Variant Deck */}
-              <div
-                className="cyber-variant-deck cyber-variant-deck--wide"
-                role="tablist"
-                aria-label="Choose Poker Variant"
-              >
-                {VARIANT_ORDER.map((vid) => {
-                  const v = POKER_VARIANTS[vid];
-                  const isSelected = selectedVariant === vid;
-                  return (
+            <main className="flex-1 flex flex-col items-center justify-evenly gap-2 px-4 py-1 text-center min-h-0 overflow-hidden">
+              {/* Futuristic Arena Telemetry Ribbon */}
+              <div className="flex items-center justify-center gap-3 flex-wrap">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono uppercase tracking-[0.2em] text-slate-300">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      connected
+                        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : 'bg-amber-400 animate-pulse'
+                    }`}
+                  />
+                  {connected ? `${rooms.length} Live Salons Online` : 'Connecting Uplink...'}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.play('click');
+                    setCommandOpen(true);
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-400/10 hover:bg-cyan-400/20 border border-cyan-400/25 text-[10px] font-mono text-cyan-200 transition cursor-pointer"
+                >
+                  <Command size={10} />
+                  <span>Press Ctrl+K to Quick Jump</span>
+                </button>
+              </div>
+
+              {/* 3D Cylindrical Coverflow Showcase (Replaces Flat 8-Square Grid) */}
+              <ModeCarousel3D
+                selectedVariant={selectedVariant}
+                onSelectVariant={setSelectedVariant}
+                onLaunchActive={handlePlayNow}
+              />
+
+              {/* Unified Horizontal Action + Access Code Dock */}
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="flex items-center justify-center gap-3 flex-wrap">
+                  <MagneticButton>
+                    <div className="cyber-btn-wrap">
+                      <button
+                        type="button"
+                        onClick={handlePlayNow}
+                        disabled={!connected}
+                        className="cyber-btn-primary"
+                      >
+                        <Play size={15} fill="currentColor" />
+                        <span>Launch {activeVariantInfo.shortName}</span>
+                      </button>
+                    </div>
+                  </MagneticButton>
+
+                  <MagneticButton strength={0.18}>
                     <button
-                      key={vid}
                       type="button"
-                      role="tab"
-                      aria-selected={isSelected}
                       onClick={() => {
                         soundEngine.play('click');
-                        setSelectedVariant(vid);
+                        setShowHostModal(true);
                       }}
-                      className={`cyber-variant-card ${isSelected ? 'is-active' : ''}`}
-                    >
-                      <div className="cyber-variant-top">
-                        <span className="cyber-variant-led" />
-                        <span className="cyber-variant-deck-tag">{v.deckSize}-CARD</span>
-                      </div>
-                      <span className="cyber-variant-name">{v.shortName}</span>
-                      <span className="cyber-variant-sub">
-                        {v.holeCards} Hole · {v.bettingLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Interactive 3D Pointer-Tilting + Variant-Flipping Card Showcase */}
-              <div
-                onMouseMove={handleHeroMouseMove}
-                onMouseLeave={() => setCardTilt({ rx: 0, ry: 0 })}
-                className="flex items-end justify-center gap-6 py-1"
-                style={{ perspective: '1100px' }}
-              >
-                <ChipStack amount={1500} size="md" className="hidden sm:inline-flex" />
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={selectedVariant}
-                    initial={{ rotateY: 160, opacity: 0, scale: 0.85 }}
-                    animate={{
-                      rotateY: cardTilt.ry,
-                      rotateX: cardTilt.rx,
-                      opacity: 1,
-                      scale: 1,
-                    }}
-                    exit={{ rotateY: -160, opacity: 0, scale: 0.85 }}
-                    transition={{ type: 'spring', stiffness: 240, damping: 22 }}
-                    className={`flex items-center justify-center home-hero-cards--count-${heroCards.length}`}
-                    style={{ transformStyle: 'preserve-3d' }}
-                  >
-                    {heroCards.map((card, idx) => (
-                      <div
-                        key={`${selectedVariant}-${card.id}`}
-                        className={`home-hero-card home-hero-card--idx-${idx}`}
-                      >
-                        <PlayingCard
-                          card={card}
-                          size={heroCards.length >= 4 ? 'sm' : 'md'}
-                        />
-                      </div>
-                    ))}
-                  </motion.div>
-                </AnimatePresence>
-
-                <ChipStack amount={2500} size="md" className="hidden sm:inline-flex" />
-              </div>
-
-              {/* Display Headline */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={selectedVariant}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.18 }}
-                  className="flex flex-col items-center gap-1.5 max-w-2xl"
-                >
-                  <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-semibold tracking-[0.18em] uppercase bg-cyan-400/10 border border-cyan-400/25 text-cyan-300">
-                    {activeVariantInfo.bettingLabel} · {activeVariantInfo.deckSize}-Card Deck · 6-Max
-                  </span>
-                  <h1
-                    className="text-3xl sm:text-4xl lg:text-[42px] leading-tight font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-slate-100 to-slate-400 drop-shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
-                    style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-                  >
-                    {activeVariantInfo.name}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-slate-400 max-w-lg leading-snug">
-                    {activeVariantInfo.keyRule}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Extraordinary Magnetic Chamfered Conic-Beam CTAs */}
-              <div className="flex items-center justify-center gap-4 flex-wrap">
-                <MagneticButton>
-                  <div className="cyber-btn-wrap">
-                    <button
-                      type="button"
-                      onClick={handlePlayNow}
                       disabled={!connected}
-                      className="cyber-btn-primary"
+                      className="cyber-btn-ghost"
                     >
-                      <Play size={15} fill="currentColor" />
-                      <span>Launch {activeVariantInfo.shortName}</span>
+                      <PlusCircle size={15} className="text-cyan-300" />
+                      <span>Host / Custom</span>
                     </button>
-                  </div>
-                </MagneticButton>
+                  </MagneticButton>
 
-                <MagneticButton strength={0.18}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.play('click');
-                      setShowHostModal(true);
-                    }}
-                    disabled={!connected}
-                    className="cyber-btn-ghost"
+                  <form
+                    onSubmit={handleJoinSubmit}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.045] border border-white/[0.11] backdrop-blur-2xl"
                   >
-                    <PlusCircle size={15} className="text-cyan-300" />
-                    <span>Host / Custom Table</span>
-                  </button>
-                </MagneticButton>
-              </div>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold tracking-widest text-cyan-300">
+                      <KeyRound size={12} />
+                      <span>CODE</span>
+                    </span>
 
-              {/* Sleek Chamfered Access Code Console */}
-              <div className="flex flex-col items-center gap-1">
-                <form
-                  onSubmit={handleJoinSubmit}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.1] backdrop-blur-2xl"
-                >
-                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold tracking-widest text-cyan-300">
-                    <KeyRound size={12} />
-                    <span>CODE</span>
-                  </span>
+                    <div className="flex items-center gap-1">
+                      {codeChars.map((ch, idx) => (
+                        <input
+                          key={idx}
+                          ref={(el) => {
+                            inputRefs.current[idx] = el;
+                          }}
+                          type="text"
+                          inputMode="text"
+                          maxLength={6}
+                          className={`w-7 h-8 rounded-md text-center font-mono text-xs font-bold uppercase bg-black/50 border outline-none transition ${
+                            validatedRoom
+                              ? 'border-emerald-400 text-emerald-300'
+                              : codeError
+                              ? 'border-rose-400 text-rose-300'
+                              : 'border-white/15 text-cyan-200 focus:border-cyan-400 focus:bg-cyan-400/10'
+                          }`}
+                          value={ch}
+                          onChange={(e) => handleCodeChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleCodeKeyDown(idx, e)}
+                          aria-label={`Code character ${idx + 1}`}
+                        />
+                      ))}
+                    </div>
 
-                  <div className="flex items-center gap-1">
-                    {codeChars.map((ch, idx) => (
-                      <input
-                        key={idx}
-                        ref={(el) => {
-                          inputRefs.current[idx] = el;
-                        }}
-                        type="text"
-                        inputMode="text"
-                        maxLength={6}
-                        className={`w-7 h-8 rounded-md text-center font-mono text-xs font-bold uppercase bg-black/45 border outline-none transition ${
-                          validatedRoom
-                            ? 'border-emerald-400 text-emerald-300'
-                            : codeError
-                            ? 'border-rose-400 text-rose-300'
-                            : 'border-white/15 text-cyan-200 focus:border-cyan-400 focus:bg-cyan-400/10'
-                        }`}
-                        value={ch}
-                        onChange={(e) => handleCodeChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleCodeKeyDown(idx, e)}
-                        aria-label={`Code character ${idx + 1}`}
-                      />
-                    ))}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
-                    className="cyber-btn-ghost cyber-btn-sm disabled:opacity-40"
-                  >
-                    <span>Join</span>
-                    <ArrowRight size={13} />
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      disabled={!connected || fullCode.length !== 6 || Boolean(codeError)}
+                      className="cyber-btn-ghost cyber-btn-sm disabled:opacity-40"
+                    >
+                      <span>Join</span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </form>
+                </div>
 
                 {(validating || codeError || validatedRoom) && (
                   <div className="text-xs">
@@ -1150,6 +1058,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Universal Ctrl+K / Cmd+K Quick Command Palette */}
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        muted={prefs.muted}
+        onNavigate={switchNav}
+        onLaunchVariant={(vid) => {
+          setSelectedVariant(vid);
+          handleJoinDirect(POKER_VARIANTS[vid].houseCode);
+        }}
+        onOpenHostModal={() => setShowHostModal(true)}
+        onOpenSettings={onOpenSettings}
+        onToggleMute={onToggleMute}
+        onSelectFelt={(feltTheme) => onUpdatePrefs({ feltTheme })}
+      />
     </div>
   );
 };
