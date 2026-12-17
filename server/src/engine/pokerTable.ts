@@ -10,6 +10,7 @@ import {
   type GamePhase,
   type PlayerActionType,
   type PlayerHudStats,
+  type PlayerProfileMeta,
   type PlayerPublicState,
   type Pot,
   type RoomSettings,
@@ -26,6 +27,7 @@ export interface InternalPlayer {
   socketId: string | null;
   name: string;
   avatar: string;
+  profile?: PlayerProfileMeta;
   seatIndex: number;
   chips: number;
   startingChips: number;
@@ -265,6 +267,7 @@ export class PokerTable {
     socketId: string | null;
     name: string;
     avatar: string;
+    profile?: PlayerProfileMeta;
     seatIndex?: number;
     isBot?: boolean;
     chips?: number;
@@ -296,6 +299,7 @@ export class PokerTable {
       socketId: params.socketId,
       name: params.name,
       avatar: params.avatar,
+      profile: params.profile,
       seatIndex: targetSeat,
       chips: buyIn,
       startingChips: buyIn,
@@ -1672,6 +1676,7 @@ export class PokerTable {
         id: p.id,
         name: p.name,
         avatar: p.avatar,
+        profile: p.profile,
         seatIndex: p.seatIndex,
         chips: p.chips,
         startingChips: p.startingChips,

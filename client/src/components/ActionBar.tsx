@@ -14,6 +14,7 @@ import { soundEngine } from '../utils/soundEngine';
 
 interface ActionBarProps {
   state: TableState;
+  customBetPresets?: [number, number, number];
   onAction: (action: PlayerActionType, amount?: number) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
@@ -22,6 +23,7 @@ interface ActionBarProps {
 
 export const ActionBar: React.FC<ActionBarProps> = ({
   state,
+  customBetPresets = [33, 66, 100],
   onAction,
   onStartHand,
   onResetTournament,
@@ -98,10 +100,10 @@ export const ActionBar: React.FC<ActionBarProps> = ({
 
   const quickPresets = [
     { label: 'MIN', value: minBetTarget },
-    { label: '⅓ POT', value: clampBet(state.currentBet + potAfterCall * 0.33) },
-    { label: '½ POT', value: clampBet(state.currentBet + potAfterCall * 0.5) },
-    { label: '¾ POT', value: clampBet(state.currentBet + potAfterCall * 0.75) },
-    { label: 'POT', value: clampBet(state.currentBet + potAfterCall) },
+    ...customBetPresets.map((pct) => ({
+      label: `${pct}% POT`,
+      value: clampBet(state.currentBet + potAfterCall * (pct / 100)),
+    })),
     { label: '2× POT', value: clampBet(state.currentBet + potAfterCall * 2) },
   ];
 

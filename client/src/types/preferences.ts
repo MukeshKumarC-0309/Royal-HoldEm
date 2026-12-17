@@ -1,6 +1,11 @@
 import type { CardBackTheme, FeltTheme } from '../components/LoungeExplorer';
 
 export type RailTheme = 'espresso' | 'mahogany' | 'carbon';
+export type TableCameraPov = 'classic' | 'broadcast' | 'cinematic';
+export type HeroCardScale = 'compact' | 'standard' | 'jumbo';
+export type CardFaceStyle = 'classic' | 'dark_cyber' | 'royal_gold';
+export type StackDisplayMode = 'chips' | 'bb' | 'both';
+export type TableLighting = 'studio' | 'neon' | 'spotlight';
 
 export interface UserPreferences {
   feltTheme: FeltTheme;
@@ -12,6 +17,13 @@ export interface UserPreferences {
   showBankrollHud: boolean;
   showIntelHud: boolean;
   showHotkeys: boolean;
+  // First-Person Player POV & Control Customizations
+  tableCameraPov: TableCameraPov;
+  heroCardScale: HeroCardScale;
+  cardFaceStyle: CardFaceStyle;
+  stackDisplayMode: StackDisplayMode;
+  customBetPresets: [number, number, number]; // 3 custom pot-% quick raise triggers
+  tableLighting: TableLighting;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -24,6 +36,12 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showBankrollHud: true,
   showIntelHud: true,
   showHotkeys: true,
+  tableCameraPov: 'classic',
+  heroCardScale: 'standard',
+  cardFaceStyle: 'classic',
+  stackDisplayMode: 'chips',
+  customBetPresets: [33, 66, 100],
+  tableLighting: 'studio',
 };
 
 const STORAGE_KEY = 'royal_holdem_prefs_v1';
@@ -40,7 +58,15 @@ export function loadPreferences(): UserPreferences {
         ...(legacyBack ? { cardBackTheme: legacyBack } : {}),
       };
     }
-    return { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_PREFERENCES,
+      ...parsed,
+      customBetPresets:
+        Array.isArray(parsed.customBetPresets) && parsed.customBetPresets.length === 3
+          ? parsed.customBetPresets
+          : DEFAULT_PREFERENCES.customBetPresets,
+    };
   } catch {
     return DEFAULT_PREFERENCES;
   }

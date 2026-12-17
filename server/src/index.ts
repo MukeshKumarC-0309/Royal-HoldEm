@@ -10,8 +10,24 @@ import {
   type CreateRoomPayload,
   type JoinRoomPayload,
   type PlayerActionPayload,
+  type PlayerProfileMeta,
   type PokerVariant,
 } from '../../shared/types.js';
+
+function sanitizeProfile(raw?: PlayerProfileMeta): PlayerProfileMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  return {
+    clubTag: raw.clubTag
+      ? raw.clubTag.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4)
+      : undefined,
+    title: raw.title ? raw.title.trim().slice(0, 26) : undefined,
+    frame: raw.frame,
+    banner: raw.banner,
+    archetype: raw.archetype ? raw.archetype.trim().slice(0, 20) : undefined,
+    region: raw.region ? raw.region.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 6) : undefined,
+    bio: raw.bio ? raw.bio.trim().slice(0, 60) : undefined,
+  };
+}
 import { RoomManager } from './roomManager.js';
 
 const PORT = Number(process.env.PORT || 3001);
@@ -118,7 +134,13 @@ io.on('connection', (socket) => {
           maxPlayers: 6,
         });
 
-        const joinRes = roomManager.joinRoom(socket.id, roomId, playerName, payload.avatar || 'crest-apex');
+        const joinRes = roomManager.joinRoom(
+          socket.id,
+          roomId,
+          playerName,
+          payload.avatar || 'crest-apex',
+          sanitizeProfile(payload.profile)
+        );
         if (joinRes.ok) {
           roomManager.takeSeat(socket.id, 0);
           const botTotal = Math.max(0, Math.min(5, Math.floor(payload.botCount || 0)));
@@ -153,7 +175,13 @@ io.on('connection', (socket) => {
         return;
       }
       const playerName = (payload.playerName || 'Player').trim().slice(0, 20) || 'Player';
-      const res = roomManager.joinRoom(socket.id, code, playerName, payload.avatar || '♠️');
+      const res = roomManager.joinRoom(
+        socket.id,
+        code,
+        playerName,
+        payload.avatar || 'crest-apex',
+        sanitizeProfile(payload.profile)
+      );
       cb?.(res);
     }
   );

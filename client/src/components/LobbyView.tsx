@@ -39,6 +39,12 @@ import {
   type CareerStats,
 } from '../types/careerStats';
 import type { UserPreferences } from '../types/preferences';
+import {
+  AVATAR_FRAMES,
+  getBannerSpec,
+  toProfileMeta,
+  type StoredPlayerProfile,
+} from '../types/playerProfile';
 import { soundEngine } from '../utils/soundEngine';
 import { ArcadeTab } from './ArcadeTab';
 import { CareerProfileTab } from './CareerProfileTab';
@@ -77,7 +83,9 @@ interface LobbyViewProps {
   connected: boolean;
   rooms: RoomSummary[];
   prefs: UserPreferences;
+  profile: StoredPlayerProfile;
   careerStats: CareerStats;
+  onUpdateProfile: (patch: Partial<StoredPlayerProfile>) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onResetPrefs: () => void;
   onResetStats: () => void;
@@ -141,7 +149,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   connected,
   rooms,
   prefs,
+  profile,
   careerStats,
+  onUpdateProfile,
   onUpdatePrefs,
   onResetPrefs,
   onResetStats,
@@ -156,14 +166,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
   const [navDir, setNavDir] = useState<number>(1);
-  const [playerName, setPlayerName] = useState(
-    () => localStorage.getItem('royal_holdem_name') || ''
-  );
-  const [avatar, setAvatar] = useState(
-    () => localStorage.getItem('royal_holdem_avatar') || 'crest-apex'
-  );
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const playerName = profile.name;
+  const avatar = profile.avatar;
+  const activeBanner = getBannerSpec(profile.banner);
 
   const [codeChars, setCodeChars] = useState<string[]>(['', '', '', '', '', '']);
   const [validatedRoom, setValidatedRoom] = useState<RoomSummary | null>(null);
@@ -253,8 +261,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   }, [fullCode, connected]);
 
   const saveProfile = () => {
-    localStorage.setItem('royal_holdem_name', resolvedName);
-    localStorage.setItem('royal_holdem_avatar', avatar);
+    onUpdateProfile({ name: resolvedName, avatar });
   };
 
   const handleCodeChange = (idx: number, raw: string) => {
@@ -317,6 +324,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     onCreateRoom({
       playerName: resolvedName,
       avatar,
+      profile: toProfileMeta(profile),
       roomName: roomName.trim() || `${resolvedName}'s ${activeVariantInfo.shortName}`,
       variant: selectedVariant,
       smallBlind: preset.sb,
@@ -408,27 +416,44 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </nav>
 
         {/* Right: Single Unified Identity & Control Capsule */}
-        <div className="relative shrink-0 flex items-center h-9 p-1 pl-1.5 rounded-xl bg-white/[0.045] border border-white/[0.11] backdrop-blur-2xl shadow-[0_6px_24px_rgba(0,0,0,0.4)] focus-within:border-cyan-400/55 transition">
+        <div
+          className="relative shrink-0 flex items-center h-9 p-1 pl-1.5 rounded-xl border backdrop-blur-2xl shadow-[0_6px_24px_rgba(0,0,0,0.4)] focus-within:border-cyan-400/55 transition"
+          style={{
+            background: activeBanner.gradient,
+            borderColor: activeBanner.borderColor,
+          }}
+        >
           <button
             type="button"
-            onClick={() => setShowCrestMenu((v) => !v)}
-            title="Select Vector Crest"
+            onClick={() => {
+              soundEngine.play('click');
+              setShowCrestMenu((v) => !v);
+            }}
+            title="Open Quick Identity Card & Emblem Customizer"
             className="hover:scale-105 transition cursor-pointer shrink-0"
           >
-            <CyberAvatar avatar={avatar} size="xs" />
+            <CyberAvatar avatar={avatar} frame={profile.frame} size="xs" />
           </button>
 
-          <div className="flex items-center gap-1.5 pl-2 pr-1.5">
+          <div className="flex items-center gap-1 pl-2 pr-1.5">
+            {profile.clubTag && (
+              <span
+                className="hidden sm:inline font-mono text-[9.5px] font-black tracking-tight shrink-0"
+                style={{ color: activeBanner.accentText }}
+              >
+                [{profile.clubTag}]
+              </span>
+            )}
             <input
               type="text"
               className="w-20 lg:w-24 focus:w-32 bg-transparent border-none outline-none text-xs font-semibold text-white placeholder:text-slate-500 transition-[width] duration-200"
               placeholder="Your Alias"
               value={playerName}
               maxLength={20}
-              onChange={(e) => setPlayerName(e.target.value)}
+              onChange={(e) => onUpdateProfile({ name: e.target.value })}
               aria-label="Your display name"
             />
-            <Pencil size={10} className="text-slate-500 shrink-0 pointer-events-none" />
+            <Pencil size={10} className="text-slate-400 shrink-0 pointer-events-none" />
           </div>
 
           <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
@@ -482,27 +507,88 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 initial={{ opacity: 0, y: 8, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.95 }}
-                className="absolute top-12 left-0 z-50 grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[#0b0f18]/96 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)]"
+                className="absolute top-12 right-0 z-50 w-72 p-3.5 rounded-2xl bg-[#070b14]/96 backdrop-blur-2xl border border-cyan-400/35 shadow-[0_24px_60px_rgba(0,0,0,0.9)] flex flex-col gap-3"
               >
-                {PLAYER_EMBLEMS.map((emb) => (
-                  <button
-                    key={emb.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.play('click');
-                      setAvatar(emb.id);
-                      setShowCrestMenu(false);
-                    }}
-                    title={emb.label}
-                    className={`p-1 rounded-xl transition cursor-pointer ${
-                      avatar === emb.id
-                        ? 'bg-cyan-400/20 ring-1 ring-cyan-400'
-                        : 'hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <CyberAvatar avatar={emb.id} size="sm" />
-                  </button>
-                ))}
+                {/* Live Mini Banner Header */}
+                <div
+                  className="p-3 rounded-xl border flex items-center gap-3"
+                  style={{
+                    background: activeBanner.gradient,
+                    borderColor: activeBanner.borderColor,
+                  }}
+                >
+                  <CyberAvatar avatar={avatar} frame={profile.frame} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-white truncate">
+                      {profile.clubTag ? `[${profile.clubTag}] ` : ''}
+                      {resolvedName}
+                    </div>
+                    <div
+                      className="text-[10px] font-mono uppercase tracking-wider truncate"
+                      style={{ color: activeBanner.accentText }}
+                    >
+                      {profile.title} · {profile.archetype}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Frame Ring Picker */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[9.5px] font-mono uppercase tracking-widest text-slate-400">
+                    Aura Frame
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {AVATAR_FRAMES.map((fr) => (
+                      <button
+                        key={fr.id}
+                        type="button"
+                        title={fr.name}
+                        onClick={() => {
+                          soundEngine.play('click');
+                          onUpdateProfile({ frame: fr.id });
+                        }}
+                        className={`w-4 h-4 rounded-full cursor-pointer transition ${
+                          profile.frame === fr.id ? 'scale-125 ring-2 ring-white' : 'opacity-70 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: fr.swatch }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* 16 Quick Emblems */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {PLAYER_EMBLEMS.map((emb) => (
+                    <button
+                      key={emb.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.play('click');
+                        onUpdateProfile({ avatar: emb.id });
+                      }}
+                      title={emb.label}
+                      className={`p-1 rounded-xl flex justify-center transition cursor-pointer ${
+                        avatar === emb.id
+                          ? 'bg-cyan-400/20 ring-1 ring-cyan-400'
+                          : 'hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <CyberAvatar avatar={emb.id} size="sm" />
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCrestMenu(false);
+                    switchNav('vault');
+                  }}
+                  className="cyber-btn-ghost cyber-btn-sm w-full justify-center"
+                >
+                  <Palette size={12} className="text-cyan-300" />
+                  <span>Full Identity &amp; POV Studio</span>
+                </button>
               </motion.div>
             )}
           </AnimatePresence>
@@ -885,6 +971,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           >
             <CustomizeVaultTab
               prefs={prefs}
+              profile={profile}
+              vipTitle={vipRank.title}
+              onChangeProfile={onUpdateProfile}
               onChange={onUpdatePrefs}
               onReset={onResetPrefs}
             />

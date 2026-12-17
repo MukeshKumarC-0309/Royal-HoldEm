@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import type {
   ChatMessage,
+  PlayerProfileMeta,
   RoomSettings,
   RoomSummary,
 } from '../../shared/types.js';
@@ -16,7 +17,7 @@ interface RoomEntry {
   table: PokerTable;
   hostPlayerId: string | null;
   chat: ChatMessage[];
-  spectators: Map<string, { playerId: string; name: string; avatar: string }>; // socketId -> info
+  spectators: Map<string, { playerId: string; name: string; avatar: string; profile?: PlayerProfileMeta }>; // socketId -> info
   botTimer: ReturnType<typeof setTimeout> | null;
   createdAt: number;
 }
@@ -216,7 +217,8 @@ export class RoomManager {
     socketId: string,
     roomId: string,
     playerName: string,
-    avatar: string
+    avatar: string,
+    profile?: PlayerProfileMeta
   ): { ok: boolean; error?: string; playerId?: string; roomId?: string } {
     const normalizedId = roomId.trim().toUpperCase();
     const entry = this.rooms.get(normalizedId);
@@ -228,7 +230,7 @@ export class RoomManager {
     this.leaveRoom(socketId);
 
     const playerId = crypto.randomUUID();
-    entry.spectators.set(socketId, { playerId, name: playerName, avatar });
+    entry.spectators.set(socketId, { playerId, name: playerName, avatar, profile });
     this.socketToRoom.set(socketId, { roomId: normalizedId, playerId });
 
     // First human in the room becomes the Host/Admin
@@ -303,6 +305,7 @@ export class RoomManager {
       socketId,
       name: info.name,
       avatar: info.avatar,
+      profile: info.profile,
       seatIndex,
       isBot: false,
     });
@@ -342,6 +345,7 @@ export class RoomManager {
       socketId: null,
       name: persona.name,
       avatar: persona.avatar,
+      profile: persona.profile,
       seatIndex,
       isBot: true,
     });

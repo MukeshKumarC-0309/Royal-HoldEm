@@ -227,15 +227,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 44px;
+  padding: 6px 40px 44px;
 }
 
 .poker-table-container {
   position: relative;
   width: min(860px, 100%);
-  height: min(465px, 57vh);
+  height: min(440px, 51vh);
   min-width: 540px;
-  min-height: 330px;
+  min-height: 315px;
 }
 
 /* Deep floor shadow under the casino table */
@@ -784,7 +784,7 @@
 }
 
 /* 0 = Bottom Center (Hero) */
-.seat-slot--0 { left: 50%; top: 101%; z-index: 24; }
+.seat-slot--0 { left: 50%; top: 96%; z-index: 24; }
 /* 1 = Bottom Left */
 .seat-slot--1 { left: 10%; top: 76%; }
 /* 2 = Top Left */
@@ -3459,14 +3459,14 @@
    ========================================================================== */
 
 .table-stage {
-  padding: 16px 20px 18px;
+  padding: 10px 18px 14px;
 }
 
 .poker-table-container {
-  width: min(940px, 100%);
-  height: min(510px, 59vh);
+  width: min(920px, 100%);
+  height: min(465px, 52vh);
   min-width: 560px;
-  min-height: 340px;
+  min-height: 320px;
 }
 
 .lobby-container {
@@ -6411,9 +6411,19 @@
 }
 
 .cyber-btn-sm {
-  padding: 8px 18px;
+  padding: 8px 16px;
   font-size: 11.5px;
+  white-space: nowrap;
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+.cyber-btn-xs {
+  padding: 6px 11px;
+  font-size: 10.5px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
 
 /* Architectural Championship Navigation Tab Rail */
@@ -6705,4 +6715,65 @@
   .cyber-variant-deck--wide {
     grid-template-columns: repeat(2, minmax(130px, 1fr));
   }
+}
+
+/* ==========================================================================
+   PLAYER POV CAMERA ANGLES, CARD FACE FINISHES & AMBIENT LIGHTING
+   ========================================================================== */
+
+.poker-table-container {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.pov-cam--broadcast {
+  transform: perspective(1200px) rotateX(9deg) translateY(-6px);
+}
+
+.pov-cam--cinematic {
+  transform: perspective(1050px) rotateX(15deg) scale(1.03) translateY(-10px);
+}
+
+/* Stealth Dark Obsidian Cyber Cards */
+.card-face--dark_cyber .playing-card__front {
+  background: linear-gradient(155deg, #131c31 0%, #090e1c 70%, #050812 100%) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.card-face--dark_cyber .playing-card__front.suit-black {
+  color: #e2e8f0 !important;
+}
+
+.card-face--dark_cyber .playing-card__front.suit-red {
+  color: #fb7185 !important;
+}
+
+.card-face--dark_cyber.deck-4color .playing-card__front.suit-clubs {
+  color: #34d399 !important;
+}
+
+.card-face--dark_cyber.deck-4color .playing-card__front.suit-diamonds {
+  color: #38bdf8 !important;
+}
+
+.card-face--dark_cyber .court-frame {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: rgba(56, 189, 248, 0.06) !important;
+}
+
+/* Royal Gold Trim Luxury Cards */
+.card-face--royal_gold .playing-card__front {
+  background: linear-gradient(155deg, #fffdf7 0%, #fdf6e3 65%, #f4e4bc 100%) !important;
+  border: 1.5px solid rgba(217, 169, 56, 0.88) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(245, 158, 11, 0.24) !important;
+}
+
+/* Table Ambient Lighting Presets */
+.pov-lighting--neon .poker-table-brass-rim {
+  box-shadow: 0 0 36px rgba(34, 211, 238, 0.32), inset 0 0 18px rgba(34, 211, 238, 0.2) !important;
+}
+
+.pov-lighting--spotlight .felt-spotlight {
+  background: radial-gradient(ellipse 52% 48% at 50% 46%, rgba(255, 255, 255, 0.2) 0%, rgba(0, 0, 0, 0.42) 85%) !important;
 }

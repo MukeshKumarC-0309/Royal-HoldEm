@@ -2,6 +2,7 @@ import {
   POKER_VARIANTS,
   type Card,
   type PlayerActionType,
+  type PlayerProfileMeta,
   type PokerVariant,
 } from '../../../shared/types.js';
 import { compareScores, evaluateHandForVariant } from './handEvaluator.js';
@@ -10,17 +11,102 @@ import type { InternalPlayer, PokerTable } from './pokerTable.js';
 export interface BotPersona {
   name: string;
   avatar: string;
+  profile: PlayerProfileMeta;
   aggression: number; // 0.3..0.85
   tightness: number; // 0.3..0.8
 }
 
 export const BOT_PERSONAS: BotPersona[] = [
-  { name: 'Elena V.', avatar: 'crest-apex', aggression: 0.65, tightness: 0.52 },
-  { name: 'Marcus K.', avatar: 'crest-royal', aggression: 0.75, tightness: 0.45 },
-  { name: 'Viktor R.', avatar: 'crest-cyber', aggression: 0.52, tightness: 0.62 },
-  { name: 'Sora T.', avatar: 'crest-prism', aggression: 0.60, tightness: 0.48 },
-  { name: 'Dante M.', avatar: 'crest-inferno', aggression: 0.80, tightness: 0.38 },
-  { name: 'Claire B.', avatar: 'crest-quantum', aggression: 0.48, tightness: 0.58 },
+  {
+    name: 'Elena V.',
+    avatar: 'crest-apex',
+    profile: {
+      clubTag: 'GTO',
+      title: 'GTO Architect',
+      frame: 'neon_cyan',
+      banner: 'cyberwave',
+      archetype: 'TAG Shark',
+      region: 'EU',
+      bio: 'Balanced ranges, zero tells.',
+    },
+    aggression: 0.65,
+    tightness: 0.52,
+  },
+  {
+    name: 'Marcus K.',
+    avatar: 'crest-crown',
+    profile: {
+      clubTag: 'VIP',
+      title: 'High Roller',
+      frame: 'solar_gold',
+      banner: 'gold_foil',
+      archetype: 'LAG Aggro',
+      region: 'US',
+      bio: 'Pressure creates diamonds.',
+    },
+    aggression: 0.75,
+    tightness: 0.45,
+  },
+  {
+    name: 'Viktor R.',
+    avatar: 'crest-cyber',
+    profile: {
+      clubTag: 'PRO',
+      title: 'Ice Cold Solver',
+      frame: 'emerald_matrix',
+      banner: 'emerald_grid',
+      archetype: 'Balanced Pro',
+      region: 'DE',
+      bio: 'Math over emotion.',
+    },
+    aggression: 0.52,
+    tightness: 0.62,
+  },
+  {
+    name: 'Sora T.',
+    avatar: 'crest-prism',
+    profile: {
+      clubTag: 'ACE',
+      title: 'River Assassin',
+      frame: 'royal_prism',
+      banner: 'aurora',
+      archetype: 'Tricky Floater',
+      region: 'JP',
+      bio: 'Wait for the river.',
+    },
+    aggression: 0.60,
+    tightness: 0.48,
+  },
+  {
+    name: 'Dante M.',
+    avatar: 'crest-nova',
+    profile: {
+      clubTag: 'ALL',
+      title: 'Action Junkie',
+      frame: 'crimson_pulse',
+      banner: 'inferno',
+      archetype: 'Hyper LAG',
+      region: 'BR',
+      bio: 'Any two cards can win.',
+    },
+    aggression: 0.80,
+    tightness: 0.38,
+  },
+  {
+    name: 'Claire B.',
+    avatar: 'crest-orbit',
+    profile: {
+      clubTag: 'RYL',
+      title: 'Bounty Hunter',
+      frame: 'titanium',
+      banner: 'obsidian',
+      archetype: 'Precision TAG',
+      region: 'UK',
+      bio: 'Collecting stacks quietly.',
+    },
+    aggression: 0.48,
+    tightness: 0.58,
+  },
 ];
 
 function scorePreflop(cards: Card[], variant: PokerVariant): number {

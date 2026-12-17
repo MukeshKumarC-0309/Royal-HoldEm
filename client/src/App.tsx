@@ -25,6 +25,12 @@ import {
   savePreferences,
   type UserPreferences,
 } from './types/preferences';
+import {
+  loadPlayerProfile,
+  savePlayerProfile,
+  toProfileMeta,
+  type StoredPlayerProfile,
+} from './types/playerProfile';
 import { soundEngine, type SoundKind } from './utils/soundEngine';
 
 export const App: React.FC = () => {
@@ -44,8 +50,19 @@ export const App: React.FC = () => {
   });
 
   const [careerStats, setCareerStats] = useState<CareerStats>(() => loadCareerStats());
+  const [playerProfile, setPlayerProfile] = useState<StoredPlayerProfile>(() =>
+    loadPlayerProfile()
+  );
   const recordedHandKeyRef = useRef<string>('');
   const recordedChampKeyRef = useRef<string>('');
+
+  const updatePlayerProfile = useCallback((patch: Partial<StoredPlayerProfile>) => {
+    setPlayerProfile((prev) => {
+      const next = { ...prev, ...patch };
+      savePlayerProfile(next);
+      return next;
+    });
+  }, []);
 
   const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
     setPrefs((prev) => {
@@ -255,7 +272,7 @@ export const App: React.FC = () => {
   const handleCreateRoom = (payload: CreateRoomPayload) => {
     socket.emit(
       'room:create',
-      payload,
+      { ...payload, profile: payload.profile ?? toProfileMeta(playerProfile) },
       (res: { ok: boolean; error?: string }) => {
         if (!res.ok && res.error) {
           showToast(res.error);
@@ -269,7 +286,7 @@ export const App: React.FC = () => {
   const handleJoinRoom = (roomId: string, playerName: string, avatar: string) => {
     socket.emit(
       'room:join',
-      { roomId, playerName, avatar },
+      { roomId, playerName, avatar, profile: toProfileMeta(playerProfile) },
       (res: { ok: boolean; error?: string }) => {
         if (!res.ok && res.error) {
           showToast(res.error);
@@ -379,7 +396,7 @@ export const App: React.FC = () => {
   return (
     <div
       style={{ perspective: '1800px' }}
-      className={`app-theme-root bg-[#040509] theme-cardback--${prefs.cardBackTheme} ${
+      className={`app-theme-root bg-[#040509] theme-cardback--${prefs.cardBackTheme} card-face--${prefs.cardFaceStyle} pov-lighting--${prefs.tableLighting} ${
         prefs.fourColorDeck ? 'deck-4color' : ''
       } ${prefs.reducedMotion ? 'pref-reduced-motion' : ''} ${
         !prefs.showHotkeys ? 'pref-hide-hotkeys' : ''
@@ -402,6 +419,7 @@ export const App: React.FC = () => {
               chat={chat}
               activeEmotes={activeEmotes}
               prefs={prefs}
+              onUpdatePrefs={updatePrefs}
               onFeltThemeChange={(feltTheme) => updatePrefs({ feltTheme })}
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
@@ -433,7 +451,9 @@ export const App: React.FC = () => {
               connected={connected}
               rooms={rooms}
               prefs={prefs}
+              profile={playerProfile}
               careerStats={careerStats}
+              onUpdateProfile={updatePlayerProfile}
               onUpdatePrefs={updatePrefs}
               onResetPrefs={resetPrefs}
               onResetStats={resetCareerStats}

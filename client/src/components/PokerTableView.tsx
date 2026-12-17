@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   Bot,
+  Camera,
   Check,
+  Coins,
   Copy,
   Crown,
   HelpCircle,
@@ -42,6 +44,7 @@ interface PokerTableViewProps {
   chat: ChatMessage[];
   activeEmotes: Record<number, TableEmoteEvent>;
   prefs: UserPreferences;
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onFeltThemeChange: (t: FeltTheme) => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
@@ -64,6 +67,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   chat,
   activeEmotes,
   prefs,
+  onUpdatePrefs,
   onFeltThemeChange,
   onToggleMute,
   onOpenSettings,
@@ -192,85 +196,120 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       <SpatialBackdrop accent={prefs.feltTheme} />
 
       {/* Top Glass Header */}
-      <header className="relative z-30 h-[60px] px-5 flex items-center justify-between gap-3 bg-black/40 border-b border-white/[0.08] backdrop-blur-2xl">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-white/[0.07] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.18)]">
-            <Spade size={16} className="text-cyan-300" />
+      <header className="relative z-30 h-[58px] px-4 flex items-center justify-between gap-2 bg-black/45 border-b border-white/[0.08] backdrop-blur-2xl overflow-hidden">
+        <div className="flex items-center gap-2.5 min-w-0 shrink">
+          <div className="w-8 h-8 rounded-lg bg-white/[0.07] border border-white/15 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
+            <Spade size={15} className="text-cyan-300" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1
-              className="text-sm font-bold text-white tracking-wide leading-tight"
+              className="text-xs sm:text-sm font-bold text-white tracking-wide leading-tight truncate"
               style={{ fontFamily: "'Space Grotesk', sans-serif" }}
             >
               {state.settings.name}
             </h1>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span className="font-semibold text-cyan-300">{variantInfo.name}</span>
-              <span>·</span>
-              <span>{variantInfo.bettingLabel}</span>
+            <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 whitespace-nowrap">
+              <span className="font-semibold text-cyan-300">{variantInfo.shortName}</span>
+              <span className="hidden 2xl:inline">· {variantInfo.bettingLabel}</span>
               <span>·</span>
               <span className="font-mono text-emerald-300">
                 ${state.effectiveSmallBlind}/${state.effectiveBigBlind}
               </span>
               <span>·</span>
-              <span className="font-mono">Hand #{state.handNumber}</span>
+              <span className="font-mono">H#{state.handNumber}</span>
               {state.spinMultiplier > 1 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-mono text-[10px] font-bold">
-                  {state.spinMultiplier}× SPIN
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-mono text-[9.5px] font-bold">
+                  {state.spinMultiplier}×
                 </span>
               )}
               {state.isBombPotHand && (
-                <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono text-[10px] font-bold">
-                  BOMB POT
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono text-[9.5px] font-bold">
+                  BOMB
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        <button
-          className="hidden sm:inline-flex cyber-btn-ghost cyber-btn-sm"
-          onClick={copyRoomCode}
-          title="Copy Access Code to invite up to 5 friends"
-        >
-          <span className="text-[10px] font-mono font-bold tracking-[0.14em] text-slate-400">
-            CODE
-          </span>
-          <span className="font-mono text-xs font-bold tracking-[0.16em] text-cyan-300">
-            {state.roomId}
-          </span>
-          {copied ? (
-            <Check size={13} className="text-emerald-400" />
-          ) : (
-            <Copy size={13} className="text-slate-400" />
-          )}
-        </button>
+        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+          <button
+            className="inline-flex cyber-btn-ghost cyber-btn-xs"
+            onClick={copyRoomCode}
+            title="Copy Access Code to invite up to 5 friends"
+          >
+            <span className="text-[9.5px] font-mono font-bold tracking-[0.12em] text-slate-400">
+              CODE
+            </span>
+            <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-cyan-300">
+              {state.roomId}
+            </span>
+            {copied ? (
+              <Check size={12} className="text-emerald-400" />
+            ) : (
+              <Copy size={12} className="text-slate-400" />
+            )}
+          </button>
 
-        <div className="flex items-center gap-1.5">
+          <button
+            className="hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            onClick={() => {
+              const order = ['classic', 'broadcast', 'cinematic'] as const;
+              const next = order[(order.indexOf(prefs.tableCameraPov) + 1) % order.length];
+              onUpdatePrefs({ tableCameraPov: next });
+            }}
+            title="Switch Table Camera POV (Overhead / 3D Broadcast / First-Person)"
+          >
+            <Camera size={12} className="text-cyan-300" />
+            <span className="font-mono text-[10px]">
+              {prefs.tableCameraPov === 'cinematic'
+                ? '15°'
+                : prefs.tableCameraPov === 'broadcast'
+                ? '9°'
+                : '0°'}
+            </span>
+          </button>
+
+          <button
+            className="hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            onClick={() => {
+              const order = ['chips', 'bb', 'both'] as const;
+              const next = order[(order.indexOf(prefs.stackDisplayMode) + 1) % order.length];
+              onUpdatePrefs({ stackDisplayMode: next });
+            }}
+            title="Toggle Stack Display ($ Chips / Big Blinds / Both)"
+          >
+            <Coins size={12} className="text-emerald-300" />
+            <span className="font-mono text-[10px] uppercase">
+              {prefs.stackDisplayMode === 'bb' ? 'BB' : prefs.stackDisplayMode === 'both' ? '$/BB' : '$'}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           {state.isHost && seatedCount < 6 && (
             <button
-              className="cyber-btn-ghost cyber-btn-sm"
+              className="cyber-btn-ghost cyber-btn-xs"
               onClick={() => onAddBot()}
               title="Add an AI player to an empty seat (Host only)"
             >
-              <Bot size={14} className="text-cyan-300" />
-              <span className="hidden md:inline">Add Bot</span>
+              <Bot size={13} className="text-cyan-300" />
+              <span className="hidden lg:inline">Add Bot</span>
             </button>
           )}
 
           {isSeated && (
             <button
-              className="cyber-btn-ghost cyber-btn-sm"
+              className="cyber-btn-ghost cyber-btn-xs"
               onClick={onStandUp}
               title="Stand up to spectate"
             >
-              <UserMinus size={14} />
-              <span className="hidden md:inline">Stand</span>
+              <UserMinus size={13} />
+              <span className="hidden lg:inline">Stand</span>
             </button>
           )}
 
           <button
-            className={`cyber-btn-ghost cyber-btn-sm ${
+            className={`cyber-btn-ghost cyber-btn-xs ${
               drawerOpen && drawerTab === 'ledger'
                 ? 'border-cyan-400/60 text-cyan-200'
                 : ''
@@ -278,19 +317,19 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             onClick={() => openDrawer('ledger')}
             title="Open Audited Transaction Ledger"
           >
-            <ReceiptText size={14} />
+            <ReceiptText size={13} />
             <span className="hidden sm:inline">Ledger ({state.transactions.length})</span>
           </button>
 
           <button
-            className={`cyber-btn-ghost cyber-btn-sm ${
+            className={`cyber-btn-ghost cyber-btn-xs ${
               drawerOpen && drawerTab === 'chat'
                 ? 'border-cyan-400/60 text-cyan-200'
                 : ''
             }`}
             onClick={() => openDrawer('chat')}
           >
-            <MessageSquare size={14} />
+            <MessageSquare size={13} />
             <span className="hidden sm:inline">Chat</span>
           </button>
 
@@ -302,7 +341,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onClick={() => setRulesOpen((v) => !v)}
               title={`${variantInfo.name} Rules`}
             >
-              <HelpCircle size={14} />
+              <HelpCircle size={13} />
             </button>
 
             <button
@@ -310,7 +349,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
 
             <button
@@ -318,7 +357,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onClick={onToggleMute}
               title={prefs.muted ? 'Unmute sounds' : 'Mute sounds'}
             >
-              {prefs.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              {prefs.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
             </button>
 
             <button
@@ -326,12 +365,12 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onClick={onOpenSettings}
               title="Table & UI Settings"
             >
-              <Settings size={14} />
+              <Settings size={13} />
             </button>
           </div>
 
           <button
-            className="cyber-btn-ghost cyber-btn-sm border-rose-500/45 text-rose-200 hover:border-rose-400"
+            className="cyber-btn-ghost cyber-btn-xs border-rose-500/45 text-rose-200 hover:border-rose-400"
             onClick={onLeaveRoom}
             title="Return to Arena"
           >
@@ -368,7 +407,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         )}
 
         <div className="table-stage-center">
-          <div className="poker-table-container">
+          <div className={`poker-table-container pov-cam--${prefs.tableCameraPov}`}>
           <div className="poker-table-outer-shadow" />
           <div className={`poker-table-rail theme-rail--${prefs.railTheme}`}>
             <div className="cupholder cupholder--tl" />
@@ -566,6 +605,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               winningCardIds={winningCardSet}
               isShowdown={state.phase === 'SHOWDOWN'}
               handNumber={state.handNumber}
+              effectiveBigBlind={state.effectiveBigBlind}
+              heroCardScale={prefs.heroCardScale}
+              stackDisplayMode={prefs.stackDisplayMode}
               winnerInfo={player ? winnerByPlayerId.get(player.id) : undefined}
               activeEmote={activeEmotes[serverSeatIndex]}
               canSitHere={!isSeated}
@@ -598,6 +640,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       <footer className="table-footer">
         <ActionBar
           state={state}
+          customBetPresets={prefs.customBetPresets}
           onAction={onAction}
           onStartHand={onStartHand}
           onResetTournament={onResetTournament}

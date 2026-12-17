@@ -9,6 +9,8 @@ import { ChipStack } from './ChipStack';
 import { CyberAvatar } from './CyberAvatar';
 import { EmoteGlyph } from './EmoteBar';
 import { PlayingCard } from './PlayingCard';
+import { getBannerSpec } from '../types/playerProfile';
+import type { HeroCardScale, StackDisplayMode } from '../types/preferences';
 
 interface PlayerSeatProps {
   seatIndex: number; // Server seat index 0..5
@@ -24,6 +26,9 @@ interface PlayerSeatProps {
   winningCardIds: Set<string>;
   isShowdown: boolean;
   handNumber: number;
+  effectiveBigBlind: number;
+  heroCardScale: HeroCardScale;
+  stackDisplayMode: StackDisplayMode;
   winnerInfo?: ShowdownWinner;
   activeEmote?: TableEmoteEvent;
   canSitHere: boolean;
@@ -49,6 +54,9 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   winningCardIds,
   isShowdown,
   handNumber,
+  effectiveBigBlind,
+  heroCardScale,
+  stackDisplayMode,
   winnerInfo,
   activeEmote,
   canSitHere,
@@ -124,6 +132,24 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
 
   const isWinner = Boolean(winnerInfo);
   const hasCards = player.holeCards.length > 0 && !player.eliminated;
+  const bannerSpec = player.profile?.banner ? getBannerSpec(player.profile.banner) : null;
+  const bbCount = (player.chips / Math.max(1, effectiveBigBlind)).toFixed(1);
+  const stackLabel =
+    stackDisplayMode === 'bb'
+      ? `${bbCount} BB`
+      : stackDisplayMode === 'both'
+      ? `$${player.chips.toLocaleString()} · ${bbCount}BB`
+      : `$${player.chips.toLocaleString()}`;
+  const heroCardSize =
+    player.holeCards.length >= 4
+      ? heroCardScale === 'jumbo'
+        ? 'md'
+        : 'sm'
+      : heroCardScale === 'jumbo'
+      ? 'lg'
+      : heroCardScale === 'compact'
+      ? 'sm'
+      : 'md';
 
   const actionLabel = (() => {
     if (player.eliminated) return null;
@@ -208,7 +234,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
               >
                 <PlayingCard
                   card={card}
-                  size={isHero ? (player.holeCards.length >= 4 ? 'sm' : 'md') : 'xs'}
+                  size={isHero ? heroCardSize : 'xs'}
                   highlighted={isHighlighted}
                   dimmed={isDimmed}
                   dealFrom={dealOrigin}
@@ -230,35 +256,71 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         </div>
       )}
 
-      {/* Main Player Pod (Click for Live Smart HUD Stats) */}
+      {/* Main Player Pod (Styled with Player Banner + Click for Rich Smart HUD) */}
       <div
         className="player-pod cursor-pointer"
+        style={
+          bannerSpec && !player.eliminated
+            ? {
+                background: bannerSpec.gradient,
+                borderColor: isActive ? '#22d3ee' : bannerSpec.borderColor,
+              }
+            : undefined
+        }
         onClick={() => setHudOpen((v) => !v)}
-        title="Click to inspect live Smart HUD stats"
+        title="Click to inspect live Player Card & Smart HUD stats"
       >
         {hudOpen && hud && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute -top-16 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-lg bg-[#050812]/95 border border-cyan-400/50 shadow-[0_12px_30px_rgba(0,0,0,0.85)] backdrop-blur-xl flex items-center gap-3 whitespace-nowrap text-[10px] font-mono"
+            className="absolute -top-28 left-1/2 -translate-x-1/2 z-50 w-56 p-3 rounded-xl bg-[#050812]/96 border border-cyan-400/50 shadow-[0_16px_38px_rgba(0,0,0,0.9)] backdrop-blur-xl flex flex-col gap-2 text-left"
           >
-            <div>
-              <span className="text-slate-400">HDS </span>
-              <strong className="text-white">{hud.handsPlayed}</strong>
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-white truncate">
+                  {player.profile?.clubTag ? `[${player.profile.clubTag}] ` : ''}
+                  {player.name}
+                </div>
+                {player.profile?.title && (
+                  <div
+                    className="text-[9.5px] font-mono uppercase tracking-wider truncate"
+                    style={{ color: bannerSpec?.accentText ?? '#67e8f9' }}
+                  >
+                    {player.profile.title}
+                  </div>
+                )}
+              </div>
+              {player.profile?.region && (
+                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-slate-300 shrink-0">
+                  {player.profile.region}
+                </span>
+              )}
             </div>
-            <div>
-              <span className="text-slate-400">VPIP </span>
-              <strong className="text-cyan-300">{vpipPct}%</strong>
-            </div>
-            <div>
-              <span className="text-slate-400">PFR </span>
-              <strong className="text-amber-300">{pfrPct}%</strong>
-            </div>
-            {hud.knockouts > 0 && (
-              <div>
-                <span className="text-slate-400">KO </span>
-                <strong className="text-emerald-300">{hud.knockouts}</strong>
+
+            {player.profile?.bio && (
+              <div className="text-[10px] italic text-slate-300 leading-snug">
+                &ldquo;{player.profile.bio}&rdquo;
               </div>
             )}
+
+            <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-[9.5px]">
+              <div className="p-1 rounded bg-white/[0.04]">
+                <div className="text-slate-400">HDS</div>
+                <strong className="text-white">{hud.handsPlayed}</strong>
+              </div>
+              <div className="p-1 rounded bg-white/[0.04]">
+                <div className="text-slate-400">VPIP</div>
+                <strong className="text-cyan-300">{vpipPct}%</strong>
+              </div>
+              <div className="p-1 rounded bg-white/[0.04]">
+                <div className="text-slate-400">PFR</div>
+                <strong className="text-amber-300">{pfrPct}%</strong>
+              </div>
+              <div className="p-1 rounded bg-white/[0.04]">
+                <div className="text-slate-400">KO</div>
+                <strong className="text-emerald-300">{hud.knockouts}</strong>
+              </div>
+            </div>
           </div>
         )}
         {player.isBot && canManageBots && (
@@ -301,7 +363,12 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           {player.eliminated ? (
             <Skull size={18} className="text-rose-400" />
           ) : (
-            <CyberAvatar avatar={player.avatar} size="md" className="border-none bg-transparent shadow-none" />
+            <CyberAvatar
+              avatar={player.avatar}
+              frame={player.profile?.frame}
+              size="md"
+              className="border-none bg-transparent shadow-none"
+            />
           )}
           {player.isBot && !player.eliminated && (
             <span className="bot-badge" title="AI Opponent">
@@ -310,15 +377,31 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           )}
         </div>
 
-        {/* Name & Stack */}
+        {/* Name, Club Tag, Title & Stack */}
         <div className="player-info">
           <div className="player-name-row">
+            {player.profile?.clubTag && (
+              <span
+                className="text-[9.5px] font-mono font-black tracking-tight shrink-0"
+                style={{ color: bannerSpec?.accentText ?? '#67e8f9' }}
+              >
+                [{player.profile.clubTag}]
+              </span>
+            )}
             <span className="player-name">{player.name}</span>
             {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
           </div>
+          {player.profile?.title && !player.eliminated && (
+            <div
+              className="text-[9px] font-mono uppercase tracking-wider truncate leading-tight opacity-90"
+              style={{ color: bannerSpec?.accentText ?? '#94a3b8' }}
+            >
+              {player.profile.title}
+            </div>
+          )}
           <div className={`player-stack ${player.chips === 0 ? 'is-zero' : ''}`}>
-            ${player.chips.toLocaleString()}
+            {stackLabel}
           </div>
         </div>
 

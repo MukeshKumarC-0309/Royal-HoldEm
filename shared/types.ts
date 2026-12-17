@@ -231,6 +231,32 @@ export interface TransactionRecord {
   note: string;
 }
 
+export type AvatarFrameId =
+  | 'titanium'
+  | 'neon_cyan'
+  | 'solar_gold'
+  | 'crimson_pulse'
+  | 'royal_prism'
+  | 'emerald_matrix';
+
+export type PlayerBannerId =
+  | 'obsidian'
+  | 'cyberwave'
+  | 'gold_foil'
+  | 'inferno'
+  | 'aurora'
+  | 'emerald_grid';
+
+export interface PlayerProfileMeta {
+  clubTag?: string; // e.g. "VIP", "GTO", "PRO" (2-4 chars)
+  title?: string; // e.g. "River Assassin"
+  frame?: AvatarFrameId;
+  banner?: PlayerBannerId;
+  archetype?: string; // e.g. "TAG Shark", "LAG Aggro"
+  region?: string; // e.g. "GLOBAL", "IN", "US", "JP"
+  bio?: string; // Short personal catchphrase
+}
+
 export interface PlayerHudStats {
   handsPlayed: number;
   vpipCount: number;
@@ -244,6 +270,7 @@ export interface PlayerPublicState {
   id: string;
   name: string;
   avatar: string;
+  profile?: PlayerProfileMeta;
   seatIndex: number; // 0..5
   chips: number;
   startingChips: number;
@@ -377,6 +404,7 @@ export interface TableState {
 export interface CreateRoomPayload {
   playerName: string;
   avatar: string;
+  profile?: PlayerProfileMeta;
   roomName: string;
   variant: PokerVariant;
   gameMode?: TableGameMode;
@@ -392,6 +420,7 @@ export interface JoinRoomPayload {
   roomId: string;
   playerName: string;
   avatar: string;
+  profile?: PlayerProfileMeta;
 }
 
 export interface PlayerActionPayload {
