@@ -1,34 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bgGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141b2d" />
-      <stop offset="55%" stop-color="#070a12" />
-      <stop offset="100%" stop-color="#030508" />
+    <linearGradient id="shieldBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#13203b" />
+      <stop offset="50%" stop-color="#070c18" />
+      <stop offset="100%" stop-color="#02040a" />
     </linearGradient>
-    <linearGradient id="rimGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.95" />
-      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.35" />
-      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.8" />
+    <linearGradient id="neonRim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="48%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
-    <linearGradient id="spadeGrad" x1="32" y1="13" x2="32" y2="51" gradientUnits="userSpaceOnUse">
+    <linearGradient id="goldCrown" x1="20" y1="9" x2="44" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="55%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <linearGradient id="spadeLeft" x1="18" y1="20" x2="32" y2="54" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="65%" stop-color="#e0f2fe" />
+      <stop offset="65%" stop-color="#bae6fd" />
       <stop offset="100%" stop-color="#38bdf8" />
     </linearGradient>
+    <linearGradient id="spadeRight" x1="32" y1="20" x2="46" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="60%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="55%" r="40%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
+    </radialGradient>
   </defs>
 
-  <!-- Titanium Squircle Base -->
-  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bgGrad)" stroke="url(#rimGrad)" stroke-width="2.2" />
-
-  <!-- Subtle Inner Orbital Ring -->
-  <circle cx="32" cy="32" r="21" stroke="#38bdf8" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 3" />
-
-  <!-- Razor-Sharp Metallic Cyber Spade -->
-  <path
-    d="M32 14C32 14 17.5 26.8 17.5 34.4C17.5 39.4 21.4 42.6 25.6 42.6C28.1 42.6 30.1 41.4 31.3 39.7C31 43.1 29.4 46.1 26.2 48.5H37.8C34.6 46.1 33 43.1 32.7 39.7C33.9 41.4 35.9 42.6 38.4 42.6C42.6 42.6 46.5 39.4 46.5 34.4C46.5 26.8 32 14 32 14Z"
-    fill="url(#spadeGrad)"
+  <!-- Chamfered Cyber Octagon Medallion -->
+  <polygon
+    points="18,3 46,3 61,18 61,46 46,61 18,61 3,46 3,18"
+    fill="url(#shieldBg)"
+    stroke="url(#neonRim)"
+    stroke-width="2.6"
   />
 
-  <!-- Specular Core Spark -->
-  <circle cx="32" cy="30" r="2.2" fill="#0ea5e9" fill-opacity="0.85" />
+  <!-- Inner Ambient Plasma Glow -->
+  <circle cx="32" cy="36" r="22" fill="url(#coreGlow)" />
+
+  <!-- Precision Corner Tech Brackets -->
+  <path d="M19 8H45" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1" />
+  <path d="M19 56H45" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1" />
+
+  <!-- Sovereign Golden 3-Peak Crown -->
+  <path
+    d="M22 19L24.5 11.5L29.5 15.5L32 9.5L34.5 15.5L39.5 11.5L42 19H22Z"
+    fill="url(#goldCrown)"
+  />
+
+  <!-- Faceted Diamond-Cut Cyber Spade (Left + Right Halves) -->
+  <path
+    d="M32 20.5C32 20.5 17 32.5 17 40C17 44.8 20.8 48 25 48C27.5 48 29.6 46.8 31 45C30.6 48.2 29 51 25.8 53.5H32V20.5Z"
+    fill="url(#spadeLeft)"
+  />
+  <path
+    d="M32 20.5C32 20.5 47 32.5 47 40C47 44.8 43.2 48 39 48C36.5 48 34.4 46.8 33 45C33.4 48.2 35 51 38.2 53.5H32V20.5Z"
+    fill="url(#spadeRight)"
+  />
+
+  <!-- Glowing Prism Diamond Core -->
+  <polygon points="32,31.5 36.2,37 32,42.5 27.8,37" fill="#040814" stroke="#fbbf24" stroke-width="1.3" />
+  <polygon points="32,34 34,37 32,40 30,37" fill="#67e8f9" />
 </svg>

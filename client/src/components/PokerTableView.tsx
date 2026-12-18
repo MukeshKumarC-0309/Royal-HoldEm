@@ -674,7 +674,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
                   {/* Embossed Center Felt Watermark */}
                   <div className="felt-watermark">
-                    <span className="watermark-brand">ROYAL // HOLD&apos;EM</span>
+                    <span className="watermark-brand">APEX // ROYALE</span>
                     <span className="watermark-sub">
                       {variantInfo.name.toUpperCase()} · {variantInfo.bettingLabel.toUpperCase()} · $
                       {state.settings.smallBlind}/${state.settings.bigBlind}

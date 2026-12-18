@@ -208,7 +208,7 @@ export const App: React.FC = () => {
   // Dynamic Browser Tab Title (alerts when it's your turn!)
   useEffect(() => {
     if (!tableState) {
-      document.title = 'Royal Club — Live Poker Arena';
+      document.title = 'APEX ROYALE — Spatial Poker Arena';
       return;
     }
     const isMyTurn =
@@ -218,9 +218,9 @@ export const App: React.FC = () => {
       tableState.phase !== 'SHOWDOWN';
 
     if (isMyTurn) {
-      document.title = `[YOUR TURN] ${tableState.settings.name} — Royal Club`;
+      document.title = `[YOUR TURN] ${tableState.settings.name} — APEX ROYALE`;
     } else {
-      document.title = `${tableState.settings.name} ($${tableState.settings.smallBlind}/$${tableState.settings.bigBlind}) — Royal Club`;
+      document.title = `${tableState.settings.name} ($${tableState.settings.smallBlind}/$${tableState.settings.bigBlind}) — APEX ROYALE`;
     }
   }, [tableState]);
 
@@ -661,7 +661,9 @@ export const App: React.FC = () => {
 
       {bootLoading && (
         <LoadingScreen
-          durationMs={2200}
+          durationMs={3400}
+          feltTheme={prefs.feltTheme}
+          onChangeFelt={(feltTheme) => updatePrefs({ feltTheme })}
           onComplete={() => setBootLoading(false)}
         />
       )}

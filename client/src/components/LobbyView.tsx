@@ -413,15 +413,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           onClick={() => switchNav('home')}
           className="flex items-center gap-2.5 shrink-0 group cursor-pointer"
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-white/15 to-white/[0.03] border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.2)] group-hover:border-cyan-400/50 transition">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400/20 via-amber-400/10 to-indigo-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_22px_rgba(34,211,238,0.28)] group-hover:border-amber-300/60 transition">
             <Spade size={16} className="text-cyan-300" />
           </div>
           <div className="text-left hidden xl:block">
             <div
-              className="text-xs font-bold tracking-[0.18em] text-white leading-tight"
+              className="text-xs font-extrabold tracking-[0.18em] bg-gradient-to-r from-white via-cyan-100 to-amber-200 bg-clip-text text-transparent leading-tight"
               style={{ fontFamily: "'Space Grotesk', sans-serif" }}
             >
-              ROYAL CLUB
+              APEX ROYALE
             </div>
             <div className="text-[9px] font-mono font-medium tracking-[0.2em] text-cyan-300/75 uppercase">
               Spatial Poker

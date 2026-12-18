@@ -288,7 +288,7 @@ interface RoyalChatbotProps {
 const WELCOME_MSG: ChatEntry = {
   id: 'welcome',
   sender: 'bot',
-  text: 'Welcome to Royal Club! I’m your instant FAQ & Poker Coach assistant. Ask me about any game mode, setting, or probability formula (Pot Odds, EV, MDF, Outs) — or tap a topic below!',
+  text: 'Welcome to APEX ROYALE! I’m your instant FAQ & Poker Coach assistant. Ask me about any game mode, setting, or probability formula (Pot Odds, EV, MDF, Outs) — or tap a topic below!',
   followUps: QUICK_PROMPTS.slice(0, 4),
 };
 
@@ -395,7 +395,7 @@ export const RoyalChatbot: React.FC<RoyalChatbotProps> = ({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <span>Royal Concierge Bot</span>
+                    <span>APEX Concierge Bot</span>
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                   </div>
                   <div className="text-[10px] font-mono text-slate-400">

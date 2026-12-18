@@ -320,7 +320,7 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
                     className="text-base sm:text-lg font-bold text-white leading-tight"
                     style={{ fontFamily: "'Space Grotesk', sans-serif" }}
                   >
-                    Royal Club Interactive Guide
+                    APEX ROYALE Interactive Guide
                   </h2>
                   <p className="text-[10.5px] font-mono text-slate-400">
                     Walkthrough of every mode, customization studio, table tool &amp; shortcut

@@ -374,7 +374,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <div className="px-4 py-2 border-t border-white/[0.08] bg-black/40 flex items-center justify-between text-[10px] font-mono text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <Command size={11} className="text-cyan-400" />
-                Royal Command Center
+                APEX ROYALE Command Center
               </span>
               <div className="flex items-center gap-3">
                 <span>↑↓ Navigate</span>
