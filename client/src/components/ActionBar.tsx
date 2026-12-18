@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
+  Eye,
   Flame,
   Minus,
   Play,
@@ -24,6 +25,7 @@ interface ActionBarProps {
   onRabbitHunt: () => void;
   onRebuy: () => void;
   onUseTimeBank?: () => void;
+  onShowCards?: () => void;
 }
 
 type PreActionMode = null | 'check_fold' | 'check' | 'call_any';
@@ -39,6 +41,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onRabbitHunt,
   onRebuy,
   onUseTimeBank,
+  onShowCards,
 }) => {
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const isMyTurn =
@@ -300,6 +303,21 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <span>Dealing cards from the shoe...</span>
           )}
         </div>
+        {state.canShowCards && onShowCards && (
+          <button
+            type="button"
+            className="btn-casino btn-casino--raise"
+            onClick={() => {
+              soundEngine.play('deal');
+              onShowCards();
+            }}
+            title="Voluntarily flip your hole cards face-up to the table"
+          >
+            <Eye size={14} />
+            <span>Flash Cards</span>
+          </button>
+        )}
+
         {state.canRabbitHunt && (
           <button
             type="button"

@@ -481,6 +481,28 @@ export class RoomManager {
     return entry.table.activateTimeBank(membership.playerId);
   }
 
+  public toggleRunItTwice(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can toggle Run It Twice.' };
+    }
+    const next = !entry.table.runItTwiceEnabled;
+    entry.table.setRunItTwice(next);
+    return { ok: true, enabled: next };
+  }
+
+  public showPlayerCards(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.showPlayerCards(membership.playerId);
+  }
+
   public sendThrowable(
     socketId: string,
     targetSeatIndex: number,

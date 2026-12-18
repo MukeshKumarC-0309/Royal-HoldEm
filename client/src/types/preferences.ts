@@ -28,6 +28,7 @@ export interface UserPreferences {
   showHandStrength: boolean;
   confirmAllIn: boolean;
   muteEmotes: boolean;
+  autoRebuy: boolean;
   // First-Person Player POV & Control Customizations
   tableCameraPov: TableCameraPov;
   heroCardScale: HeroCardScale;
@@ -56,6 +57,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showHandStrength: true,
   confirmAllIn: false,
   muteEmotes: false,
+  autoRebuy: false,
   tableCameraPov: 'classic',
   heroCardScale: 'standard',
   cardFaceStyle: 'classic',

@@ -9,6 +9,8 @@ import {
   Crown,
   Film,
   HelpCircle,
+  Layers,
+  Link2,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -73,6 +75,8 @@ interface PokerTableViewProps {
   onRabbitHunt: () => void;
   onRebuy: () => void;
   onUseTimeBank: () => void;
+  onToggleRunItTwice: () => void;
+  onShowCards: () => void;
   onThrowItem: (targetSeatIndex: number, item: ThrowableKind) => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
   onSendEmote: (emoji: string, label: string) => void;
@@ -103,6 +107,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onRabbitHunt,
   onRebuy,
   onUseTimeBank,
+  onToggleRunItTwice,
+  onShowCards,
   onThrowItem,
   onSendChat,
   onSendEmote,
@@ -111,12 +117,25 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('ledger');
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
   const [celebration, setCelebration] = useState<WinCelebrationEvent | null>(null);
   const recordedReplayRef = useRef<string>('');
   const celebratedHandRef = useRef<string>('');
+  const autoRebuyHandRef = useRef<number>(-1);
+
+  // Auto-Rebuy preference: automatically reloads stack on bust when enabled
+  useEffect(() => {
+    if (!prefs.autoRebuy) return;
+    const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
+    if (hero?.eliminated && autoRebuyHandRef.current !== state.handNumber) {
+      autoRebuyHandRef.current = state.handNumber;
+      const t = window.setTimeout(() => onRebuy(), 900);
+      return () => window.clearTimeout(t);
+    }
+  }, [prefs.autoRebuy, state.seats, state.yourSeatIndex, state.handNumber, onRebuy]);
 
   // Capture each completed hand snapshot for the Hand Replay Theater
   useEffect(() => {
@@ -248,6 +267,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const copyInviteLink = () => {
+    const url = `${window.location.origin}/?join=${state.roomId}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 1800);
+  };
+
   const showdownSummary = useMemo(() => {
     if (state.phase !== 'SHOWDOWN' || state.winners.length === 0) return null;
     const unique = Array.from(winnerByPlayerId.values());
@@ -351,6 +377,38 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               <Copy size={12} className="text-slate-400" />
             )}
           </button>
+
+          <button
+            className="hidden 2xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            onClick={copyInviteLink}
+            title="Copy direct shareable invite URL (?join=CODE)"
+          >
+            {copiedLink ? (
+              <Check size={12} className="text-emerald-400" />
+            ) : (
+              <Link2 size={12} className="text-cyan-300" />
+            )}
+            <span className="font-mono text-[10px]">
+              {copiedLink ? 'LINKED' : 'INVITE'}
+            </span>
+          </button>
+
+          {state.isHost && (
+            <button
+              className={`hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs ${
+                state.runItTwiceEnabled
+                  ? 'border-amber-400/70 text-amber-200 bg-amber-400/15'
+                  : ''
+              }`}
+              onClick={onToggleRunItTwice}
+              title="Toggle Run It Twice (deals 2 boards on All-In runouts for 50/50 pot splits)"
+            >
+              <Layers size={12} className={state.runItTwiceEnabled ? 'text-amber-300' : 'text-slate-400'} />
+              <span className="font-mono text-[10px]">
+                RIT {state.runItTwiceEnabled ? '2×' : '1×'}
+              </span>
+            </button>
+          )}
 
           <button
             className="hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs"
@@ -695,6 +753,20 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       })}
                     </div>
 
+                    {/* Run It Twice — Second Independent Board */}
+                    {state.secondBoardCards.length > 0 && (
+                      <div className="mt-1.5 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/75 border border-amber-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
+                        <span className="font-mono text-[9px] font-black tracking-widest text-amber-300 uppercase">
+                          RUN 2
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {state.secondBoardCards.map((c) => (
+                            <PlayingCard key={`rit2-${c.id}`} card={c} size="xs" />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {state.bountyEvent && (
                       <div className="mt-1 px-3 py-1 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 font-mono text-[11px] font-bold">
                         💎 {state.bountyEvent.tier} BOUNTY CHEST: {state.bountyEvent.winnerName} KO&apos;d{' '}
@@ -825,6 +897,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onRabbitHunt={onRabbitHunt}
           onRebuy={onRebuy}
           onUseTimeBank={onUseTimeBank}
+          onShowCards={onShowCards}
         />
       </footer>
 

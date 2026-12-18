@@ -51,6 +51,7 @@ export interface InternalPlayer {
   holeCards: Card[];
   revealedHand?: EvaluatedHand;
   timeBankSec: number;
+  shownCards: boolean;
 }
 
 export interface PokerTableCallbacks {
@@ -71,6 +72,8 @@ export class PokerTable {
   public handNumber = 0;
   public seats: (InternalPlayer | null)[] = Array(MAX_SEATS).fill(null);
   public communityCards: Card[] = [];
+  public secondBoardCards: Card[] = [];
+  public runItTwiceEnabled = false;
   public pots: Pot[] = [];
   public dealerSeatIndex = -1;
   public smallBlindSeatIndex = -1;
@@ -326,6 +329,7 @@ export class PokerTable {
       },
       holeCards: [],
       timeBankSec: 30,
+      shownCards: false,
     };
 
     this.seats[targetSeat] = player;
@@ -429,6 +433,7 @@ export class PokerTable {
     this.runoutEquities.clear();
     this.spinMultiplier = 1;
     this.communityCards = [];
+    this.secondBoardCards = [];
     this.pots = [];
     this.currentBet = 0;
     this.activeSeatIndex = -1;
@@ -450,6 +455,7 @@ export class PokerTable {
       p.lastAction = undefined;
       p.revealedHand = undefined;
       p.timeBankSec = 30;
+      p.shownCards = false;
       p.hudStats = {
         handsPlayed: 0,
         vpipCount: 0,
@@ -502,6 +508,7 @@ export class PokerTable {
     this.champion = null;
     this.handNumber += 1;
     this.communityCards = [];
+    this.secondBoardCards = [];
     this.rabbitCards = [];
     this.bountyEvent = null;
     this.isAllInRunout = false;
@@ -538,6 +545,7 @@ export class PokerTable {
       p.lastAction = undefined;
       p.holeCards = [];
       p.revealedHand = undefined;
+      p.shownCards = false;
       if (canPlay) {
         p.hudStats.handsPlayed += 1;
       }
@@ -1234,11 +1242,32 @@ export class PokerTable {
 
   private runOutBoard(): void {
     this.isAllInRunout = true;
+    const ritPrefix = this.runItTwiceEnabled && this.communityCards.length < 5
+      ? [...this.communityCards]
+      : null;
     this.computeRunoutEquities();
     this.callbacks.onStateChange();
 
     const dealNext = () => {
       if (this.phase === 'RIVER') {
+        if (ritPrefix && ritPrefix.length < 5) {
+          const needed = 5 - ritPrefix.length;
+          if (this.deck.length >= needed) {
+            const extra: Card[] = [];
+            for (let i = 0; i < needed; i++) {
+              if (this.deck.length > needed - i) this.deck.pop();
+              const c = this.deck.pop();
+              if (c) extra.push(c);
+            }
+            if (extra.length === needed) {
+              this.secondBoardCards = [...ritPrefix, ...extra];
+              this.addLog(
+                `⚡ RUN IT TWICE — Board 2: ${this.secondBoardCards.map((c) => c.id).join(' ')}`,
+                'deal'
+              );
+            }
+          }
+        }
         this.isAllInRunout = false;
         this.runoutEquities.clear();
         this.resolveShowdown();
@@ -1565,55 +1594,47 @@ export class PokerTable {
     this.recomputePots();
 
     const contending = this.getContendingPlayers();
-    const evalMap = new Map<string, EvaluatedHand>();
 
     const rules = this.getEffectiveRules();
+    const isRunItTwice = this.secondBoardCards.length === 5;
+    const evalMap1 = new Map<string, EvaluatedHand>();
+    const evalMap2 = new Map<string, EvaluatedHand>();
+
     for (const p of contending) {
-      const evaluated = evaluateHandForVariant(
+      const evaluated1 = evaluateHandForVariant(
         p.holeCards,
         this.communityCards,
         this.settings.variant,
         { holeCardsCount: rules.holeCards, deckType: rules.deckType }
       );
-      if (evaluated) {
-        p.revealedHand = evaluated;
-        evalMap.set(p.id, evaluated);
+      if (evaluated1) {
+        p.revealedHand = evaluated1;
+        evalMap1.set(p.id, evaluated1);
+      }
+      if (isRunItTwice) {
+        const evaluated2 = evaluateHandForVariant(
+          p.holeCards,
+          this.secondBoardCards,
+          this.settings.variant,
+          { holeCardsCount: rules.holeCards, deckType: rules.deckType }
+        );
+        if (evaluated2) {
+          evalMap2.set(p.id, evaluated2);
+        }
       }
     }
 
     const winnersList: ShowdownWinner[] = [];
     const highlightCardSet = new Set<string>();
 
-    this.pots.forEach((pot, potIdx) => {
-      const eligiblePlayers = pot.eligiblePlayerIds
-        .map((id) => this.getPlayerById(id))
-        .filter((p): p is InternalPlayer => p !== null && !p.folded && !p.eliminated);
-
-      if (eligiblePlayers.length === 0) return;
-
-      if (eligiblePlayers.length === 1) {
-        const sole = eligiblePlayers[0];
-        const before = sole.chips;
-        sole.chips += pot.amount;
-        winnersList.push({
-          playerId: sole.id,
-          seatIndex: sole.seatIndex,
-          playerName: sole.name,
-          amountWon: pot.amount,
-          hand: evalMap.get(sole.id),
-          potIndex: potIdx,
-        });
-        this.recordTransaction({
-          player: sole,
-          type: 'UNCALLED_RETURN',
-          delta: pot.amount,
-          balanceBefore: before,
-          balanceAfter: sole.chips,
-          note: 'Uncalled excess bet returned',
-          street: 'SHOWDOWN',
-        });
-        return;
-      }
+    const awardBoardSlice = (
+      sliceAmount: number,
+      eligiblePlayers: InternalPlayer[],
+      evalMap: Map<string, EvaluatedHand>,
+      potIdx: number,
+      boardIdx?: 1 | 2
+    ) => {
+      if (sliceAmount <= 0 || eligiblePlayers.length === 0) return;
 
       let bestScore: number[] | null = null;
       let potWinners: InternalPlayer[] = [];
@@ -1643,8 +1664,8 @@ export class PokerTable {
         return distA - distB;
       });
 
-      const share = Math.floor(pot.amount / potWinners.length);
-      let remainder = pot.amount % potWinners.length;
+      const share = Math.floor(sliceAmount / potWinners.length);
+      let remainder = sliceAmount % potWinners.length;
 
       for (const w of potWinners) {
         const award = share + (remainder > 0 ? 1 : 0);
@@ -1652,7 +1673,7 @@ export class PokerTable {
         const before = w.chips;
         w.chips += award;
         const hand = evalMap.get(w.id);
-        if (hand) {
+        if (hand && (!boardIdx || boardIdx === 1)) {
           for (const c of hand.bestFive) {
             highlightCardSet.add(c.id);
           }
@@ -1664,11 +1685,13 @@ export class PokerTable {
           amountWon: award,
           hand,
           potIndex: potIdx,
+          boardIndex: boardIdx,
         });
 
         const potLabel = potIdx === 0 ? 'main pot' : `side pot #${potIdx}`;
+        const runTag = boardIdx ? ` [Run ${boardIdx}]` : '';
         this.addLog(
-          `${w.name} wins $${award.toLocaleString()} (${potLabel}) with ${hand?.description ?? 'best hand'}!`,
+          `${w.name} wins $${award.toLocaleString()} (${potLabel}${runTag}) with ${hand?.description ?? 'best hand'}!`,
           'win'
         );
         this.recordTransaction({
@@ -1677,9 +1700,50 @@ export class PokerTable {
           delta: award,
           balanceBefore: before,
           balanceAfter: w.chips,
-          note: `Won ${potLabel} — ${hand?.description ?? 'Best Hand'}`,
+          note: `Won ${potLabel}${runTag} — ${hand?.description ?? 'Best Hand'}`,
           street: 'SHOWDOWN',
         });
+      }
+    };
+
+    this.pots.forEach((pot, potIdx) => {
+      const eligiblePlayers = pot.eligiblePlayerIds
+        .map((id) => this.getPlayerById(id))
+        .filter((p): p is InternalPlayer => p !== null && !p.folded && !p.eliminated);
+
+      if (eligiblePlayers.length === 0) return;
+
+      if (eligiblePlayers.length === 1) {
+        const sole = eligiblePlayers[0];
+        const before = sole.chips;
+        sole.chips += pot.amount;
+        winnersList.push({
+          playerId: sole.id,
+          seatIndex: sole.seatIndex,
+          playerName: sole.name,
+          amountWon: pot.amount,
+          hand: evalMap1.get(sole.id),
+          potIndex: potIdx,
+        });
+        this.recordTransaction({
+          player: sole,
+          type: 'UNCALLED_RETURN',
+          delta: pot.amount,
+          balanceBefore: before,
+          balanceAfter: sole.chips,
+          note: 'Uncalled excess bet returned',
+          street: 'SHOWDOWN',
+        });
+        return;
+      }
+
+      if (isRunItTwice) {
+        const half1 = Math.ceil(pot.amount / 2);
+        const half2 = pot.amount - half1;
+        awardBoardSlice(half1, eligiblePlayers, evalMap1, potIdx, 1);
+        awardBoardSlice(half2, eligiblePlayers, evalMap2, potIdx, 2);
+      } else {
+        awardBoardSlice(pot.amount, eligiblePlayers, evalMap1, potIdx);
       }
     });
 
@@ -1695,6 +1759,55 @@ export class PokerTable {
     if (!this.manualTiming && !this.champion) {
       this.scheduleNextHand(SHOWDOWN_DELAY_MS);
     }
+  }
+
+  /**
+   * Toggle Run It Twice (Dual-Board All-In Splits) for this table.
+   */
+  public setRunItTwice(enabled: boolean): void {
+    this.runItTwiceEnabled = enabled;
+    this.addLog(
+      `⚡ Run It Twice ${enabled ? 'ENABLED' : 'DISABLED'} — All-In runouts deal ${
+        enabled ? '2 boards (50/50 split)' : '1 standard board'
+      }.`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+  }
+
+  /**
+   * Voluntary Show / Flash Bluff: lets a seated player flip their hole cards
+   * face-up at Showdown even after winning uncontested (all others folded).
+   */
+  public showPlayerCards(playerId: string): { ok: boolean; error?: string } {
+    if (this.phase !== 'SHOWDOWN') {
+      return { ok: false, error: 'You can only flash cards at Showdown.' };
+    }
+    const player = this.getPlayerById(playerId);
+    if (!player || player.holeCards.length === 0) {
+      return { ok: false, error: 'No hole cards to show.' };
+    }
+    if (player.shownCards) {
+      return { ok: true };
+    }
+    player.shownCards = true;
+    const rules = this.getEffectiveRules();
+    const evalHand = evaluateHandForVariant(
+      player.holeCards,
+      this.communityCards,
+      this.settings.variant,
+      { holeCardsCount: rules.holeCards, deckType: rules.deckType }
+    );
+    if (evalHand) player.revealedHand = evalHand;
+    this.addLog(
+      `🃏 ${player.name} flashed ${player.holeCards.map((c) => c.id).join(' ')}${
+        evalHand ? ` (${evalHand.description})` : ''
+      }!`,
+      'deal'
+    );
+    this.callbacks.onSoundEvent?.('deal');
+    this.callbacks.onStateChange();
+    return { ok: true };
   }
 
   /**
@@ -1842,7 +1955,9 @@ export class PokerTable {
       if (!p) return null;
       const isViewer = p.id === viewerPlayerId;
       const revealCards =
-        isViewer || ((isShowdownReveal || this.isAllInRunout) && !p.folded && !p.eliminated);
+        isViewer ||
+        p.shownCards ||
+        ((isShowdownReveal || this.isAllInRunout) && !p.folded && !p.eliminated);
 
       return {
         id: p.id,
@@ -1869,6 +1984,7 @@ export class PokerTable {
         revealedHand: revealCards ? p.revealedHand : undefined,
         winEquityPct: this.isAllInRunout ? this.runoutEquities.get(p.id) : undefined,
         timeBankSec: p.timeBankSec,
+        shownCards: p.shownCards,
       };
     });
 
@@ -1907,7 +2023,9 @@ export class PokerTable {
       spinMultiplier: this.spinMultiplier,
       seats: publicSeats,
       communityCards: this.communityCards,
+      secondBoardCards: this.secondBoardCards,
       rabbitCards: this.rabbitCards,
+      runItTwiceEnabled: this.runItTwiceEnabled,
       pots: this.pots,
       totalPot,
       totalChipsInPlay,
@@ -1939,6 +2057,13 @@ export class PokerTable {
         rules.rabbitHuntEnabled &&
         this.communityCards.length < 5 &&
         this.rabbitCards.length === 0,
+      canShowCards: Boolean(
+        this.phase === 'SHOWDOWN' &&
+          viewer &&
+          !viewer.shownCards &&
+          viewer.holeCards.length >= 2 &&
+          !isShowdownReveal
+      ),
     };
   }
 }

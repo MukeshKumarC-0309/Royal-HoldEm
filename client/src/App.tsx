@@ -51,6 +51,15 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [botOpen, setBotOpen] = useState(false);
+  const [lobbyActiveTab, setLobbyActiveTab] = useState<GuideTargetTab>('home');
+  const [inviteJoinCode, setInviteJoinCode] = useState<string | null>(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get('join');
+      return code ? code.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6) : null;
+    } catch {
+      return null;
+    }
+  });
   const [externalNavTab, setExternalNavTab] = useState<{
     tab: GuideTargetTab;
     seq: number;
@@ -489,6 +498,33 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleToggleRunItTwice = () => {
+    socket.emit(
+      'table:toggleRunItTwice',
+      (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+        if (!res.ok && res.error) {
+          showToast(res.error);
+        } else {
+          showToast(
+            res.enabled
+              ? 'Run It Twice ENABLED (All-Ins deal 2 boards!)'
+              : 'Run It Twice DISABLED (Standard 1-board runouts)'
+          );
+        }
+      }
+    );
+  };
+
+  const handleShowCards = () => {
+    socket.emit('table:showCards', (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      } else {
+        showToast('Cards flashed to the table!');
+      }
+    });
+  };
+
   const handleThrowItem = (targetSeatIndex: number, item: ThrowableKind) => {
     socket.emit(
       'table:throw',
@@ -544,6 +580,8 @@ export const App: React.FC = () => {
               onRabbitHunt={handleRabbitHunt}
               onRebuy={handleRebuy}
               onUseTimeBank={handleUseTimeBank}
+              onToggleRunItTwice={handleToggleRunItTwice}
+              onShowCards={handleShowCards}
               onThrowItem={handleThrowItem}
               onSendChat={handleSendChat}
               onSendEmote={handleSendEmote}
@@ -579,7 +617,10 @@ export const App: React.FC = () => {
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenHelp={() => setHelpOpen(true)}
               onOpenBot={() => setBotOpen(true)}
+              onActiveNavChange={setLobbyActiveTab}
               externalNavTab={externalNavTab}
+              initialJoinCode={inviteJoinCode}
+              onClearInitialJoinCode={() => setInviteJoinCode(null)}
               onCreateRoom={handleCreateRoom}
               onJoinRoom={handleJoinRoom}
             />
@@ -608,6 +649,7 @@ export const App: React.FC = () => {
 
       <RoyalChatbot
         inLiveTable={Boolean(tableState)}
+        showFloatingFab={!tableState && lobbyActiveTab === 'home'}
         externalOpen={botOpen}
         onExternalClose={() => setBotOpen(false)}
         onNavigateTab={(tab) => {

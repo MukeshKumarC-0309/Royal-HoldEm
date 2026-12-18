@@ -261,6 +261,19 @@ io.on('connection', (socket) => {
   });
 
   socket.on(
+    'table:toggleRunItTwice',
+    (cb?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void) => {
+      const res = roomManager.toggleRunItTwice(socket.id);
+      cb?.(res);
+    }
+  );
+
+  socket.on('table:showCards', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.showPlayerCards(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
     'table:throw',
     (
       payload: { targetSeatIndex: number; item: string },

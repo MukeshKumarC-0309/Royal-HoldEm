@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Award,
+  Bot,
   CheckCircle2,
   Coins,
   Command,
@@ -49,6 +50,7 @@ import {
 import { soundEngine } from '../utils/soundEngine';
 import { ArcadeTab } from './ArcadeTab';
 import { CareerProfileTab } from './CareerProfileTab';
+import { ClubsRivalsHub } from './ClubsRivalsHub';
 import { CommandPalette } from './CommandPalette';
 import { CustomModeStudio } from './CustomModeStudio';
 import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
@@ -60,6 +62,8 @@ import { LoungeExplorer } from './LoungeExplorer';
 import { ModeCarousel3D } from './ModeCarousel3D';
 import { PokerBlitzTrainer } from './PokerBlitzTrainer';
 import { PokerTeacherStudio } from './PokerTeacherStudio';
+import { ProToolsSuite } from './ProToolsSuite';
+import { SessionAnalyticsTab } from './SessionAnalyticsTab';
 import { SpatialBackdrop } from './SpatialBackdrop';
 import { TournamentHub } from './TournamentHub';
 
@@ -102,7 +106,10 @@ interface LobbyViewProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenBot: () => void;
+  onActiveNavChange?: (tab: HomeNavTab) => void;
   externalNavTab?: { tab: HomeNavTab; seq: number } | null;
+  initialJoinCode?: string | null;
+  onClearInitialJoinCode?: () => void;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
 }
@@ -172,13 +179,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onOpenSettings,
   onOpenHelp,
   onOpenBot,
+  onActiveNavChange,
   externalNavTab,
+  initialJoinCode,
+  onClearInitialJoinCode,
   onCreateRoom,
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
-  const [academyView, setAcademyView] = useState<'teacher' | 'blitz' | 'tools'>('teacher');
-  const [competeView, setCompeteView] = useState<'rankings' | 'tournaments'>('rankings');
+  const [academyView, setAcademyView] = useState<'teacher' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
+  const [competeView, setCompeteView] = useState<'rankings' | 'tournaments' | 'clubs'>('rankings');
+  const [careerView, setCareerView] = useState<'overview' | 'analytics'>('overview');
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -230,7 +241,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     const nextIdx = TAB_ORDER.indexOf(nextTab);
     setNavDir(nextIdx >= curIdx ? 1 : -1);
     setActiveNav(nextTab);
+    onActiveNavChange?.(nextTab);
   };
+
+  // Auto-fill 6-box room code gate when arriving via ?join=CODE shareable invite URL
+  useEffect(() => {
+    if (!initialJoinCode || initialJoinCode.length !== 6) return;
+    setCodeChars(initialJoinCode.split(''));
+    setActiveNav('home');
+    onActiveNavChange?.('home');
+    onClearInitialJoinCode?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialJoinCode]);
 
   // Allow Help Guide's 1-click "Jump Here" links to switch Lobby tabs
   useEffect(() => {
@@ -555,6 +577,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 type="button"
                 onClick={() => {
                   soundEngine.play('click');
+                  onOpenBot();
+                }}
+                title="Royal Concierge FAQ & Poker Coach Bot"
+                className="cyber-hud-icon-btn w-7 h-7 rounded-lg flex items-center justify-center bg-cyan-400/12 border border-cyan-400/35 text-cyan-300 hover:bg-cyan-400/25 hover:text-cyan-100 cursor-pointer"
+              >
+                <Bot size={13} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
                   onOpenHelp();
                 }}
                 title="Interactive Help Guide & Tour (? or F1)"
@@ -852,8 +886,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {
                   id: 'arcade' as const,
                   icon: <Dices size={17} className="text-emerald-300" />,
-                  title: 'Poker Arcade (9 Games)',
-                  desc: `Crash, Mines, War, Blackjack & more ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
+                  title: 'Poker Arcade (11 Games)',
+                  desc: `Plinko, Roulette, Crash, Mines & more ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
                 },
                 {
                   id: 'custom' as const,
@@ -1002,7 +1036,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   >
                     <Trophy size={13} />
                     <span>8-Player Championships</span>
-                    <span className="px-1.5 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCompeteView('clubs');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      competeView === 'clubs'
+                        ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Clubs &amp; Rivals</span>
+                    <span className="px-1.5 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
                       NEW
                     </span>
                   </button>
@@ -1016,7 +1064,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   stats={careerStats}
                   onClaimMission={onClaimMission}
                 />
-              ) : (
+              ) : competeView === 'tournaments' ? (
                 <TournamentHub
                   playerName={resolvedName}
                   avatar={avatar}
@@ -1027,6 +1075,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     saveProfile();
                     onCreateRoom(payload);
                   }}
+                />
+              ) : (
+                <ClubsRivalsHub
+                  currentClubTag={profile.clubTag}
+                  onSelectClubTag={(clubTag) => onUpdateProfile({ clubTag })}
                 />
               )}
             </div>
@@ -1086,8 +1139,22 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    <span>Speed Blitz &amp; Odds Dueler</span>
-                    <span className="px-1 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                    <span>Speed Blitz &amp; Dueler</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('pro_tools');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'pro_tools'
+                        ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Push/Fold &amp; ICM Lab</span>
+                    <span className="px-1 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
                       NEW
                     </span>
                   </button>
@@ -1114,6 +1181,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 />
               ) : academyView === 'blitz' ? (
                 <PokerBlitzTrainer onAwardXp={(xp) => onArcadeDelta(0, xp)} />
+              ) : academyView === 'pro_tools' ? (
+                <ProToolsSuite />
               ) : (
                 <LoungeExplorer
                   feltTheme={prefs.feltTheme}
@@ -1140,15 +1209,57 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
-            <CareerProfileTab
-              playerName={resolvedName}
-              avatar={avatar}
-              profile={profile}
-              stats={careerStats}
-              onClaimDailyCheckIn={onClaimDailyCheckIn}
-              onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
-              onResetStats={onResetStats}
-            />
+            <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCareerView('overview');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      careerView === 'overview'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Overview &amp; Vault Chests
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCareerView('analytics');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      careerView === 'analytics'
+                        ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Pro Analytics &amp; Leak Finder</span>
+                    <span className="px-1.5 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
+                      NEW
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {careerView === 'overview' ? (
+                <CareerProfileTab
+                  playerName={resolvedName}
+                  avatar={avatar}
+                  profile={profile}
+                  stats={careerStats}
+                  onClaimDailyCheckIn={onClaimDailyCheckIn}
+                  onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
+                  onResetStats={onResetStats}
+                />
+              ) : (
+                <SessionAnalyticsTab stats={careerStats} />
+              )}
+            </div>
           </motion.main>
         )}
 

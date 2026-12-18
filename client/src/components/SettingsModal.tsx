@@ -531,6 +531,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onToggle={() => onChange({ confirmAllIn: !prefs.confirmAllIn })}
                   />
                   <ToggleRow
+                    title="Auto-Rebuy on Bust ($0)"
+                    desc="Automatically reload a fresh starting stack for the next hand if you hit $0"
+                    checked={prefs.autoRebuy}
+                    onToggle={() => onChange({ autoRebuy: !prefs.autoRebuy })}
+                  />
+                  <ToggleRow
                     title="Zen Focus Mode (Mute Emote Popups)"
                     desc="Hide floating player emote bubbles during live hands"
                     checked={prefs.muteEmotes}

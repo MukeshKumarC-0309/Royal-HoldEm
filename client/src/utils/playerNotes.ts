@@ -60,3 +60,22 @@ export function saveOpponentNote(
   }
   return next;
 }
+
+export function listAllOpponentNotes(): Array<{ name: string; record: OpponentNoteRecord }> {
+  const all = readAllNotes();
+  return Object.entries(all)
+    .filter(([, rec]) => rec.tag !== 'none' || rec.note.trim().length > 0)
+    .map(([name, record]) => ({ name, record }))
+    .sort((a, b) => b.record.updatedAt - a.record.updatedAt);
+}
+
+export function deleteOpponentNote(playerName: string): void {
+  const key = playerName.toLowerCase();
+  const all = readAllNotes();
+  delete all[key];
+  try {
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage errors
+  }
+}

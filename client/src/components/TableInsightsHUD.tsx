@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Dices,
   Palette,
   Sparkles,
   TrendingUp,
@@ -32,6 +33,38 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   onFeltThemeChange,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [propPick, setPropPick] = useState<null | 'red' | 'pair' | 'ace'>(null);
+  const [propResult, setPropResult] = useState<string | null>(null);
+  const [propHits, setPropHits] = useState(0);
+  const evaluatedFlopHandRef = useRef<number>(0);
+
+  // Next-Flop Prop Side-Game resolver (fun engagement even while folded or spectating!)
+  useEffect(() => {
+    if (!propPick || state.communityCards.length < 3 || state.handNumber <= 0) return;
+    if (evaluatedFlopHandRef.current === state.handNumber) return;
+    evaluatedFlopHandRef.current = state.handNumber;
+
+    const flop = state.communityCards.slice(0, 3);
+    const isAllRed = flop.every((c) => c.suit === 'hearts' || c.suit === 'diamonds');
+    const isPaired =
+      flop[0].rank === flop[1].rank ||
+      flop[1].rank === flop[2].rank ||
+      flop[0].rank === flop[2].rank;
+    const hasAce = flop.some((c) => c.rank === 14);
+
+    const hit =
+      (propPick === 'red' && isAllRed) ||
+      (propPick === 'pair' && isPaired) ||
+      (propPick === 'ace' && hasAce);
+
+    if (hit) {
+      setPropHits((n) => n + 1);
+      setPropResult('HIT! Nice call!');
+    } else {
+      setPropResult('Missed — call next flop');
+    }
+    setPropPick(null);
+  }, [state.communityCards, state.handNumber, propPick]);
 
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
@@ -246,6 +279,46 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
                 {eliminatedCount}
               </div>
             </div>
+          </div>
+
+          {/* Next-Flop Prop Side-Game */}
+          <div className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-1.5">
+            <div className="flex items-center justify-between text-[9px] font-mono">
+              <span className="inline-flex items-center gap-1 text-amber-300 font-bold tracking-wider">
+                <Dices size={10} /> FLOP PROP
+              </span>
+              <span className="text-emerald-300 font-bold">{propHits} HITS</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {(
+                [
+                  { id: 'red', label: 'All Red' },
+                  { id: 'pair', label: 'Paired' },
+                  { id: 'ace', label: 'Ace+' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setPropPick(propPick === opt.id ? null : opt.id);
+                    setPropResult(null);
+                  }}
+                  className={`py-1 rounded text-[9px] font-mono font-bold border cursor-pointer transition ${
+                    propPick === opt.id
+                      ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                      : 'bg-black/40 border-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {propResult && (
+              <div className="text-[9.5px] font-mono text-center text-cyan-200">
+                {propResult}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-1.5 border-t border-white/[0.08]">

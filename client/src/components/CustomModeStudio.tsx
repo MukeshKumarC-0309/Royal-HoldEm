@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import {
   Bomb,
+  Bookmark,
   Crown,
   Flame,
   Layers,
   Play,
   Sliders,
   Sparkles,
+  Trash2,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -106,12 +108,24 @@ const MODE_TEMPLATES: ModeTemplate[] = [
   },
 ];
 
+const SAVED_PRESETS_KEY = 'royal_club_saved_custom_modes_v1';
+
+function loadSavedPresets(): ModeTemplate[] {
+  try {
+    const raw = localStorage.getItem(SAVED_PRESETS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
   connected,
   playerName,
   avatar,
   onCreateRoom,
 }) => {
+  const [savedPresets, setSavedPresets] = useState<ModeTemplate[]>(() => loadSavedPresets());
   const [roomName, setRoomName] = useState('Custom Cyber Arena');
   const [variant, setVariant] = useState<PokerVariant>('texas_holdem');
   const [gameMode, setGameMode] = useState<TableGameMode>('custom');
@@ -189,6 +203,44 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
     });
   };
 
+  const saveCurrentPreset = () => {
+    const cleanTitle = roomName.trim() || 'Custom House Arena';
+    const next: ModeTemplate = {
+      id: `user-${Date.now()}`,
+      title: cleanTitle.slice(0, 26),
+      desc: `${holeCards}C · ${deckType === 'royal_20' ? '20-Card' : deckType === 'short_deck' ? '36-Card' : '52-Card'} · ${betting === 'pot_limit' ? 'PLO' : betting === 'all_in_fold' ? 'AoF' : 'NL'}${bombPotEvery ? ` · Bomb/${bombPotEvery}` : ''}${bounty ? ` · $${bounty} KO` : ''}`,
+      variant,
+      gameMode,
+      holeCards,
+      deckType,
+      betting,
+      bombPotEvery,
+      bounty,
+      turboStep,
+      anteBB,
+      spin,
+    };
+    const updated = [next, ...savedPresets].slice(0, 6);
+    setSavedPresets(updated);
+    try {
+      localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    soundEngine.play('claim');
+  };
+
+  const deleteSavedPreset = (id: string) => {
+    const updated = savedPresets.filter((p) => p.id !== id);
+    setSavedPresets(updated);
+    try {
+      localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    soundEngine.play('click');
+  };
+
   return (
     <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -204,10 +256,50 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
           </h2>
         </div>
 
-        <p className="text-xs text-slate-400 max-w-md">
-          Mix hole-card counts, deck sizes, bomb pots, mystery bounties, and turbo blinds into a playable 6-max room with an invite code.
-        </p>
+        <button
+          type="button"
+          onClick={saveCurrentPreset}
+          className="cyber-btn-ghost cyber-btn-sm"
+          title="Save current custom rule configuration to your personal preset library"
+        >
+          <Bookmark size={13} className="text-amber-300" />
+          <span>Save Current Ruleset</span>
+        </button>
       </div>
+
+      {/* User Saved Presets Row */}
+      {savedPresets.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
+            Your Saved House Presets ({savedPresets.length})
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {savedPresets.map((p) => (
+              <div
+                key={p.id}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-400/10 border border-amber-400/35 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => applyTemplate(p)}
+                  className="text-left cursor-pointer"
+                >
+                  <span className="font-bold text-amber-100">{p.title}</span>
+                  <span className="ml-2 font-mono text-[10px] text-amber-300/80">{p.desc}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteSavedPreset(p.id)}
+                  aria-label="Delete saved preset"
+                  className="text-slate-400 hover:text-rose-300 cursor-pointer"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Instant Mode Blueprints */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

@@ -209,6 +209,9 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Live Table Tools',
     icon: <Shield size={13} />,
     entries: [
+      { name: 'Run It Twice (Dual-Board All-In Splits)', detail: 'Hosts can toggle RIT 2× in the live table header so All-In runouts deal 2 independent boards and split every pot 50/50 between Board 1 and Board 2.', tag: 'APEX PRO' },
+      { name: 'Flash Cards / Show Bluff & Flop Props', detail: 'Click Flash Cards at uncontested Showdowns to proudly reveal your bluff, and call Next-Flop Props (All Red / Paired / Ace+) in the right HUD even while folded!', tag: 'TABLE' },
+      { name: 'Shareable Invite URLs (?join=CODE) & Auto-Rebuy', detail: 'Copy a direct ?join=CODE table invite URL from the table header, or enable Auto-Rebuy on Bust inside Settings → Gameplay.', tag: 'PRO' },
       { name: 'Live Monte Carlo Equity & +EV Advisor', detail: 'The right Equity HUD simulates 200+ rollouts in real time against active opponents, showing Win %, Tie %, detailed outs, and live +EV Call / Value Raise / -EV Fold edge badges.', tag: 'PRO HUD' },
       { name: 'Pro Time Bank (+15s)', detail: 'Every player receives a 30s Time Bank reserve—click +15s on tough turns to extend your live shot clock in real time.', tag: 'PRO' },
       { name: 'Multiplayer Animated Table Throwables', detail: 'Click any opponent seat pod to throw Tomatoes, Champagne, Ice Cubes, Bombs, Cash Rain, or Crowns in a live 3D arc visible to the entire table (muted in Zen Mode).', tag: 'SOCIAL' },
@@ -226,7 +229,9 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Arcade & Career',
     icon: <Dices size={13} />,
     entries: [
-      { name: '9 Instant Arcade Games', detail: 'Play Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Multiplier Wheel.', tag: '9 GAMES' },
+      { name: '11 Instant Arcade Games (Plinko & Roulette)', detail: 'Play Cyber Plinko, Royal Cyber Roulette, Video Poker, Blackjack 21, Royal Crash, Cyber Mines 5×5, Casino War, Three Card, Hi-Lo Streak, Hold’em Flip, and Royal Wheel.', tag: '11 GAMES' },
+      { name: 'Push/Fold Nash Chart & Exact ICM Calculator', detail: 'Inside Academy → Push/Fold & ICM Lab, explore 6-max short-stack Nash shove grids (5BB–20BB) and compute exact Malmuth-Harville ICM prize-pool dollar equity.', tag: 'GTO SOLVER' },
+      { name: 'Pro Leak-Finder, Clubs & Saved Custom Presets', detail: 'Diagnose leaks & Bankroll Risk-of-Ruin in Career, join Clubs & manage opponent scout dossiers in Compete, and save custom ruleset presets in Custom Studio.', tag: 'APEX' },
       { name: '3-Mode Poker Teacher & Speed Blitz', detail: 'Open Academy for Beginner, Intermediate & Pro GTO Math tracks (live EV/MDF sliders), plus the 60s Pre-Flop Speed Blitz reflex drill and Head-to-Head Odds Dueler.', tag: 'ACADEMY' },
       { name: '8-Player Championship Brackets', detail: 'Switch to Championships in Compete to play Cyber Turbo SNG, Mystery Bounty Cup, and Royal Grand Prix 8-player elimination brackets or launch a live Final Table.', tag: 'TOURNEY' },
       { name: 'VIP Mystery Vault Chests', detail: 'Unlock and crack Welcome, High-Roller Gold, and Quantum Crown Vault Chests in Career as you earn VIP XP.', tag: 'REWARDS' },

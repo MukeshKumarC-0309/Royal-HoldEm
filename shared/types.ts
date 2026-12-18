@@ -197,6 +197,7 @@ export interface ShowdownWinner {
   amountWon: number;
   hand?: EvaluatedHand;
   potIndex: number;
+  boardIndex?: 1 | 2;
 }
 
 export type TransactionType =
@@ -296,6 +297,7 @@ export interface PlayerPublicState {
   revealedHand?: EvaluatedHand;
   winEquityPct?: number; // Live TV-broadcast Monte Carlo win equity during all-in runouts
   timeBankSec: number; // Remaining pro Time Bank reserve (e.g. 30s -> 15s -> 0s)
+  shownCards?: boolean; // Player voluntarily flashed hole cards after uncontested win
 }
 
 export interface ActionLogEntry {
@@ -386,7 +388,9 @@ export interface TableState {
   spinMultiplier: number;
   seats: (PlayerPublicState | null)[]; // Length 6
   communityCards: Card[];
+  secondBoardCards: Card[]; // Populated on Run It Twice All-In runouts
   rabbitCards: Card[];
+  runItTwiceEnabled: boolean;
   pots: Pot[];
   totalPot: number;
   totalChipsInPlay: number;
@@ -416,6 +420,7 @@ export interface TableState {
   yourBestHand?: EvaluatedHand | null;
   canStart: boolean;
   canRabbitHunt: boolean;
+  canShowCards: boolean;
 }
 
 export interface CreateRoomPayload {

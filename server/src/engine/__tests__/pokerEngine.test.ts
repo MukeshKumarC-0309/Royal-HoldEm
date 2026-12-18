@@ -427,4 +427,60 @@ describe('PokerTable Engine', () => {
     expect(active.timeBankSec).toBe(0);
     expect(table.activateTimeBank(active.id).ok).toBe(false);
   });
+
+  it('deals 2 independent boards and conserves 100% of chips when Run It Twice is enabled', () => {
+    const table = new PokerTable(
+      'RIT_TEST',
+      { ...defaultSettings, startingChips: 1000 },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.setRunItTwice(true);
+    table.startNewHand();
+
+    const first = table.seats[table.activeSeatIndex]!;
+    table.handleAction(first.id, 'all-in');
+    const second = table.seats[table.activeSeatIndex]!;
+    table.handleAction(second.id, 'call');
+
+    expect(table.phase).toBe('SHOWDOWN');
+    expect(table.communityCards.length).toBe(5);
+    expect(table.secondBoardCards.length).toBe(5);
+    // Strict chip conservation across dual-board split
+    const totalChips = table.getSeatedPlayers().reduce((sum, p) => sum + p.chips, 0);
+    expect(totalChips).toBe(2000);
+    expect(table.winners.some((w) => w.boardIndex === 1)).toBe(true);
+    expect(table.winners.some((w) => w.boardIndex === 2)).toBe(true);
+  });
+
+  it('allows voluntary Show / Flash Cards after winning an uncontested pot', () => {
+    const table = new PokerTable(
+      'SHOW_TEST',
+      defaultSettings,
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const folder = table.seats[table.activeSeatIndex]!;
+    const winner = table.getSeatedPlayers().find((p) => p.id !== folder.id)!;
+    table.handleAction(folder.id, 'fold');
+
+    expect(table.phase).toBe('SHOWDOWN');
+    // Before flashing, opponent cannot see winner's hole cards
+    const stateBefore = table.getStateForPlayer(folder.id);
+    const winnerSeatBefore = stateBefore.seats[winner.seatIndex]!;
+    expect(winnerSeatBefore.holeCards.every((c) => c === null)).toBe(true);
+
+    // Winner flashes cards!
+    expect(table.showPlayerCards(winner.id).ok).toBe(true);
+    const stateAfter = table.getStateForPlayer(folder.id);
+    const winnerSeatAfter = stateAfter.seats[winner.seatIndex]!;
+    expect(winnerSeatAfter.holeCards.every((c) => c !== null)).toBe(true);
+    expect(winnerSeatAfter.shownCards).toBe(true);
+  });
 });

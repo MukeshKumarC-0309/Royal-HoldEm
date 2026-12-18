@@ -182,6 +182,13 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     action: { label: 'Open Custom Mode Studio', targetTab: 'custom' },
   },
   {
+    keywords: ['run', 'twice', 'rit', 'flash', 'bluff', 'show', 'icm', 'nash', 'push', 'fold', 'plinko', 'roulette', 'club', 'clubs', 'leak', 'analytics', 'brm', 'invite', 'link'],
+    phrases: ['run it twice', 'show cards', 'flash bluff', 'icm calculator', 'push fold', 'cyber plinko', 'royal roulette', 'invite link', 'leak finder'],
+    answer:
+      'Royal Club Apex includes: Host Run It Twice (RIT 2× dual-board All-In splits), Flash Cards on uncontested wins, 1-click ?join=CODE Invite Links, 11 Arcade Games (including Cyber Plinko & Royal Roulette), Academy Push/Fold Nash Chart + Exact ICM Calculator, Compete Clubs & Rivals Directory, and Career Pro Analytics & Leak Finder!',
+    action: { label: 'Open Full Help Guide', openHelp: true },
+  },
+  {
     keywords: ['tournament', 'bracket', 'sng', 'championship', 'cup', 'grand', 'prix'],
     phrases: ['sit and go', 'tournament bracket', '8 player'],
     answer:
@@ -270,6 +277,7 @@ function findBestAnswer(query: string): {
 
 interface RoyalChatbotProps {
   inLiveTable: boolean;
+  showFloatingFab?: boolean;
   externalOpen?: boolean;
   onExternalClose?: () => void;
   onNavigateTab?: (tab: GuideTargetTab) => void;
@@ -286,6 +294,7 @@ const WELCOME_MSG: ChatEntry = {
 
 export const RoyalChatbot: React.FC<RoyalChatbotProps> = ({
   inLiveTable,
+  showFloatingFab = true,
   externalOpen,
   onExternalClose,
   onNavigateTab,
@@ -344,8 +353,8 @@ export const RoyalChatbot: React.FC<RoyalChatbotProps> = ({
 
   return (
     <>
-      {/* Sleek Floating Concierge Launcher on Lobby (hidden on Live Table where Header button opens it) */}
-      {!inLiveTable && !open && (
+      {/* Sleek Floating Concierge Launcher on Arena (Header Bot orb launches it cleanly on all other tabs with zero overlap!) */}
+      {!inLiveTable && showFloatingFab && !open && (
         <motion.button
           type="button"
           initial={{ scale: 0.85, opacity: 0 }}
