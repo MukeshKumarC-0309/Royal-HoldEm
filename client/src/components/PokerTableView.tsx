@@ -18,7 +18,6 @@ import {
   Spade,
   Trophy,
   UserMinus,
-  Volume2,
   VolumeX,
 } from 'lucide-react';
 import {
@@ -43,6 +42,11 @@ import { SpatialBackdrop } from './SpatialBackdrop';
 import { TableDrawer, type DrawerTab, type HandReplayRecord } from './TableDrawer';
 import { TableInsightsHUD } from './TableInsightsHUD';
 import { TableThrowablesOverlay } from './TableThrowablesOverlay';
+import {
+  WinCelebrationOverlay,
+  type WinCelebrationEvent,
+} from './WinCelebrationOverlay';
+import { soundEngine } from '../utils/soundEngine';
 import type { UserPreferences } from '../types/preferences';
 
 interface PokerTableViewProps {
@@ -110,7 +114,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
+  const [celebration, setCelebration] = useState<WinCelebrationEvent | null>(null);
   const recordedReplayRef = useRef<string>('');
+  const celebratedHandRef = useRef<string>('');
 
   // Capture each completed hand snapshot for the Hand Replay Theater
   useEffect(() => {
@@ -139,6 +145,35 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     };
 
     setHandHistory((prev) => [record, ...prev.filter((r) => r.id !== key)].slice(0, 15));
+
+    // Trigger broadcast celebration FX when Hero wins a pot or hits a monster hand
+    if (celebratedHandRef.current !== key && state.yourPlayerId) {
+      const heroWins = state.winners.filter((w) => w.playerId === state.yourPlayerId);
+      const totalWon = heroWins.reduce((acc, w) => acc + w.amountWon, 0);
+      if (totalWon > 0) {
+        celebratedHandRef.current = key;
+        const bestRank = heroWins[0]?.hand?.rankValue ?? 0;
+        const isMonster = bestRank >= 4 || totalWon >= state.effectiveBigBlind * 6;
+        if (isMonster) soundEngine.play('fanfare');
+        const ev: WinCelebrationEvent = {
+          id: `${key}-${Date.now()}`,
+          headline:
+            bestRank >= 5
+              ? `${heroWins[0]?.hand?.category.toUpperCase()} VICTORY!`
+              : isMonster
+              ? 'MONSTER POT TAKEN!'
+              : 'POT WON!',
+          subline: `+$${totalWon.toLocaleString()}${
+            heroWins[0]?.hand ? ` · ${heroWins[0].hand.description}` : ''
+          }`,
+          tier: isMonster ? 'gold' : 'cyan',
+        };
+        setCelebration(ev);
+        setTimeout(() => {
+          setCelebration((cur) => (cur?.id === ev.id ? null : cur));
+        }, 2600);
+      }
+    }
   }, [
     state.phase,
     state.handNumber,
@@ -148,6 +183,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     state.communityCards,
     state.seats,
     state.yourSeatIndex,
+    state.yourPlayerId,
+    state.effectiveBigBlind,
     state.winners,
     state.transactions,
   ]);
@@ -411,40 +448,55 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             <span className="hidden sm:inline">Chat</span>
           </button>
 
-          <div className="flex items-center h-8 p-0.5 gap-0.5 rounded-lg bg-white/[0.05] border border-white/10">
-            <button
-              className={`w-7 h-7 rounded-md flex items-center justify-center transition cursor-pointer ${
-                rulesOpen ? 'bg-cyan-400/20 text-cyan-300' : 'text-slate-300 hover:bg-white/10'
-              }`}
-              onClick={() => setRulesOpen((v) => !v)}
-              title={`${variantInfo.name} Rules`}
-            >
-              <HelpCircle size={13} />
-            </button>
+          <div className="cyber-hud-shell">
+            <div className="cyber-hud-inner flex items-center h-8 px-1 gap-0.5 bg-[#070c17]/95">
+              <button
+                className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
+                  rulesOpen
+                    ? 'bg-amber-400/25 text-amber-200'
+                    : 'text-amber-300 hover:bg-amber-400/15'
+                }`}
+                onClick={() => setRulesOpen((v) => !v)}
+                title={`${variantInfo.name} Rules, Help & FAQ Bot`}
+              >
+                <HelpCircle size={13} />
+              </button>
 
-            <button
-              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-            >
-              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            </button>
+              <button
+                className="cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center text-slate-200 hover:bg-white/10 hover:text-cyan-200 cursor-pointer"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              >
+                {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
 
-            <button
-              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 transition cursor-pointer"
-              onClick={onToggleMute}
-              title={prefs.muted ? 'Unmute sounds' : 'Mute sounds'}
-            >
-              {prefs.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-            </button>
+              <button
+                className="cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center text-cyan-200 hover:bg-white/10 cursor-pointer"
+                onClick={onToggleMute}
+                title={prefs.muted ? 'Unmute sounds' : 'Mute sounds'}
+              >
+                {prefs.muted ? (
+                  <VolumeX size={13} className="text-rose-300" />
+                ) : (
+                  <span className="eq-bars" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                )}
+              </button>
 
-            <button
-              className="w-7 h-7 rounded-md flex items-center justify-center text-cyan-300 hover:bg-cyan-400/15 transition cursor-pointer"
-              onClick={onOpenSettings}
-              title="Table & UI Settings"
-            >
-              <Settings size={13} />
-            </button>
+              <button
+                className="cyber-hud-icon-btn group w-7 h-7 rounded-md flex items-center justify-center bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/30 cursor-pointer"
+                onClick={onOpenSettings}
+                title="Table & UI Settings"
+              >
+                <Settings
+                  size={13}
+                  className="group-hover:rotate-90 transition-transform duration-300"
+                />
+              </button>
+            </div>
           </div>
 
           <button
@@ -554,6 +606,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* Live Dealer Action Telemetry Ticker */}
+                  {state.actionLog.length > 0 && (
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[72%] px-3 py-0.5 rounded-full bg-black/55 border border-white/10 text-[10px] font-mono text-cyan-200/85 truncate pointer-events-none">
+                      {state.actionLog[state.actionLog.length - 1]?.text}
+                    </div>
+                  )}
 
                   {/* Embossed Center Felt Watermark */}
                   <div className="felt-watermark">
@@ -729,6 +788,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             events={prefs.muteEmotes ? [] : activeThrowables}
             rotationOffset={rotationOffset}
           />
+
+          {/* Broadcast Pot-Win Celebration FX */}
+          <WinCelebrationOverlay event={celebration} />
           </div>
         </div>
 

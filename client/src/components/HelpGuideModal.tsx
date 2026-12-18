@@ -227,7 +227,9 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     icon: <Dices size={13} />,
     entries: [
       { name: '9 Instant Arcade Games', detail: 'Play Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Multiplier Wheel.', tag: '9 GAMES' },
-      { name: '3-Mode Poker Teacher & Pro Math Lab', detail: 'Open Academy to choose Beginner Foundations, Intermediate Tactics, or Pro Probability & GTO Math with live EV/MDF sliders, Monte Carlo equity sandbox, and mastery quizzes.', tag: 'ACADEMY' },
+      { name: '3-Mode Poker Teacher & Speed Blitz', detail: 'Open Academy for Beginner, Intermediate & Pro GTO Math tracks (live EV/MDF sliders), plus the 60s Pre-Flop Speed Blitz reflex drill and Head-to-Head Odds Dueler.', tag: 'ACADEMY' },
+      { name: '8-Player Championship Brackets', detail: 'Switch to Championships in Compete to play Cyber Turbo SNG, Mystery Bounty Cup, and Royal Grand Prix 8-player elimination brackets or launch a live Final Table.', tag: 'TOURNEY' },
+      { name: 'VIP Mystery Vault Chests', detail: 'Unlock and crack Welcome, High-Roller Gold, and Quantum Crown Vault Chests in Career as you earn VIP XP.', tag: 'REWARDS' },
       { name: 'Royal Concierge FAQ Chatbot', detail: 'Tap "Ask FAQ Bot" in the bottom-right corner (or inside the table Rules menu) for instant answers on rules, math formulas, modes, and 1-click navigation.', tag: 'BOT' },
       { name: '7-Day VIP Check-In Streak', detail: 'Claim escalating daily rewards in the Career tab (+$1,000 up to +$10,000 Arcade chips + VIP XP) and monitor your Session Trajectory sparkline.' },
       { name: 'Daily Missions & Season 01 Leaderboard', detail: 'Complete live & arcade quests in Compete to claim bonus VIP XP and climb global rankings.' },

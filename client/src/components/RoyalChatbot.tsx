@@ -182,6 +182,20 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     action: { label: 'Open Custom Mode Studio', targetTab: 'custom' },
   },
   {
+    keywords: ['tournament', 'bracket', 'sng', 'championship', 'cup', 'grand', 'prix'],
+    phrases: ['sit and go', 'tournament bracket', '8 player'],
+    answer:
+      'Open the Compete tab and switch to "8-Player Championships" to enter Cyber Turbo SNG, Mystery Bounty Cup, or Royal Grand Prix brackets — play round-by-round elimination brackets for huge chip payouts & VIP XP, or launch a live 6-max Final Table!',
+    action: { label: 'Open 8-Player Championships', targetTab: 'compete' },
+  },
+  {
+    keywords: ['blitz', 'speed', 'duel', 'dueler', 'cooler', 'chest', 'chests', 'vault'],
+    phrases: ['speed blitz', 'odds dueler', 'mystery chest'],
+    answer:
+      'Test your pre-flop reflexes in Academy → "Speed Blitz & Odds Dueler" (60-second GTO drill + live 360-rollout Head-to-Head Hand Dueler!), and crack unlockable VIP Mystery Vault Chests in the Career tab for up to +$9,000 bonus Arcade chips!',
+    action: { label: 'Open Speed Blitz & Dueler', targetTab: 'academy' },
+  },
+  {
     keywords: ['streak', 'daily', 'xp', 'vip', 'mission', 'quest', 'leaderboard', 'reload', 'chips'],
     phrases: ['daily streak', 'reload chips', 'vip rank'],
     answer:

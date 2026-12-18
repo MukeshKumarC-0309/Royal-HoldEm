@@ -8,7 +8,8 @@ export type SoundKind =
   | 'allin'
   | 'eliminate'
   | 'click'
-  | 'claim';
+  | 'claim'
+  | 'fanfare';
 
 class CasinoSoundEngine {
   private ctx: AudioContext | null = null;
@@ -108,6 +109,10 @@ class CasinoSoundEngine {
           break;
         case 'claim':
           this.playRewardClaim(ctx, now);
+          break;
+        case 'fanfare':
+          this.playWinFanfare(ctx, now);
+          this.playRewardClaim(ctx, now + 0.14);
           break;
       }
     } catch {

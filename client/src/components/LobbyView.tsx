@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Coins,
   Command,
   Crown,
   Dices,
@@ -22,7 +23,6 @@ import {
   Sliders,
   Spade,
   Trophy,
-  Volume2,
   VolumeX,
   X,
   XCircle,
@@ -58,8 +58,10 @@ import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
 import { ModeCarousel3D } from './ModeCarousel3D';
+import { PokerBlitzTrainer } from './PokerBlitzTrainer';
 import { PokerTeacherStudio } from './PokerTeacherStudio';
 import { SpatialBackdrop } from './SpatialBackdrop';
+import { TournamentHub } from './TournamentHub';
 
 type HomeNavTab =
   | 'home'
@@ -175,7 +177,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
-  const [academyView, setAcademyView] = useState<'teacher' | 'tools'>('teacher');
+  const [academyView, setAcademyView] = useState<'teacher' | 'blitz' | 'tools'>('teacher');
+  const [competeView, setCompeteView] = useState<'rankings' | 'tournaments'>('rankings');
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -381,7 +384,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       />
 
       {/* Precision Balanced 3-Zone Header with Championship Dock Rail */}
-      <header className="relative z-30 h-[62px] px-4 lg:px-6 flex items-center justify-between gap-2 lg:gap-4 border-b border-white/[0.08] bg-black/45 backdrop-blur-2xl">
+      <header className="relative z-30 h-[62px] px-3 xl:px-4 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-black/45 backdrop-blur-2xl">
         {/* Left: Brand Lockup */}
         <button
           type="button"
@@ -436,101 +439,146 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           })}
         </nav>
 
-        {/* Right: Single Unified Identity & Control Capsule */}
-        <div
-          className="relative shrink-0 flex items-center h-9 p-1 pl-1.5 rounded-xl border backdrop-blur-2xl shadow-[0_6px_24px_rgba(0,0,0,0.4)] focus-within:border-cyan-400/55 transition"
-          style={{
-            background: activeBanner.gradient,
-            borderColor: activeBanner.borderColor,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.play('click');
-              setShowCrestMenu((v) => !v);
+        {/* Right: Futuristic Animated Holographic Command Capsule */}
+        <div className="relative shrink-0 cyber-hud-shell">
+          <div
+            className="cyber-hud-inner flex items-center h-10 px-1.5 gap-1"
+            style={{
+              background: activeBanner.gradient,
             }}
-            title="Open Quick Identity Card & Emblem Customizer"
-            className="hover:scale-105 transition cursor-pointer shrink-0"
           >
-            <CyberAvatar avatar={avatar} frame={profile.frame} size="xs" />
-          </button>
-
-          <div className="flex items-center gap-1 pl-2 pr-1.5">
-            {profile.clubTag && (
+            {/* Avatar Crest + Live Status Pulse + Reward Beacon */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setShowCrestMenu((v) => !v);
+              }}
+              title="Open Quick Identity Card & Emblem Customizer"
+              className="relative hover:scale-105 transition cursor-pointer shrink-0"
+            >
+              <CyberAvatar avatar={avatar} frame={profile.frame} size="xs" />
               <span
-                className="hidden sm:inline font-mono text-[9.5px] font-black tracking-tight shrink-0"
-                style={{ color: activeBanner.accentText }}
-              >
-                [{profile.clubTag}]
+                className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-[#060912] ${
+                  connected
+                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                    : 'bg-amber-400'
+                }`}
+              />
+            </button>
+
+            {/* Alias + Club Tag */}
+            <div className="flex items-center gap-1 pl-0.5 pr-0.5">
+              {profile.clubTag && (
+                <span
+                  className="hidden 2xl:inline font-mono text-[9.5px] font-black tracking-tight shrink-0"
+                  style={{ color: activeBanner.accentText }}
+                >
+                  [{profile.clubTag}]
+                </span>
+              )}
+              <input
+                type="text"
+                className="w-[66px] xl:w-[76px] focus:w-24 bg-transparent border-none outline-none text-xs font-bold text-white placeholder:text-slate-500 transition-[width] duration-200"
+                placeholder="Your Alias"
+                value={playerName}
+                maxLength={20}
+                onChange={(e) => onUpdateProfile({ name: e.target.value })}
+                aria-label="Your display name"
+              />
+              <Pencil size={9} className="text-cyan-300/60 shrink-0 pointer-events-none" />
+            </div>
+
+            {/* Live Arcade Bankroll & VIP Chip Pill */}
+            <button
+              type="button"
+              onClick={() => switchNav('arcade')}
+              title={`Arcade Bankroll: $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()} · VIP ${vipRank.title}`}
+              className="hidden lg:inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-black/45 border border-amber-400/35 hover:border-amber-300 text-amber-200 font-mono text-[10px] font-extrabold tracking-tight transition cursor-pointer shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+            >
+              <Coins size={11} className="text-amber-300 shrink-0" />
+              <span>
+                {(careerStats.arcadeBankroll ?? 10000) >= 1000
+                  ? `$${((careerStats.arcadeBankroll ?? 10000) / 1000).toFixed(1)}k`
+                  : `$${careerStats.arcadeBankroll ?? 0}`}
               </span>
-            )}
-            <input
-              type="text"
-              className="w-20 lg:w-24 focus:w-32 bg-transparent border-none outline-none text-xs font-semibold text-white placeholder:text-slate-500 transition-[width] duration-200"
-              placeholder="Your Alias"
-              value={playerName}
-              maxLength={20}
-              onChange={(e) => onUpdateProfile({ name: e.target.value })}
-              aria-label="Your display name"
-            />
-            <Pencil size={10} className="text-slate-400 shrink-0 pointer-events-none" />
-          </div>
+            </button>
 
-          <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
+            <div className="w-px h-5 bg-white/15 mx-0.5 shrink-0" />
 
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.play('click');
-                setCommandOpen(true);
-              }}
-              title="Quick Command Palette (Ctrl+K)"
-              className="h-7 px-2 rounded-lg flex items-center gap-1 text-[10px] font-mono font-semibold text-slate-300 bg-white/[0.04] hover:bg-cyan-400/15 hover:text-cyan-200 border border-white/10 transition cursor-pointer"
-            >
-              <Command size={11} />
-              <span className="hidden 2xl:inline">K</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMute}
-              title={prefs.muted ? 'Unmute Audio' : 'Mute Audio'}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
-            >
-              {prefs.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-            </button>
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
-            >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.play('click');
-                onOpenHelp();
-              }}
-              title="Interactive Help Guide & Tour (? or F1)"
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-amber-300 hover:bg-amber-400/15 hover:text-amber-200 transition cursor-pointer"
-            >
-              <HelpCircle size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.play('click');
-                onOpenSettings();
-              }}
-              title="System & UI Preferences"
-              className="h-7 px-2 rounded-lg flex items-center gap-1.5 text-xs font-semibold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
-            >
-              <Settings size={13} />
-              <span className="hidden xl:inline">Settings</span>
-            </button>
+            {/* Holographic Quick-Action Dock */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  setCommandOpen(true);
+                }}
+                title="Quick Command Palette (Ctrl+K)"
+                className="cyber-hud-icon-btn h-7 px-1.5 rounded-lg flex items-center gap-1 text-[10px] font-mono font-bold text-cyan-200 bg-cyan-400/10 hover:bg-cyan-400/20 border border-cyan-400/30 cursor-pointer"
+              >
+                <Command size={11} />
+                <span className="hidden 2xl:inline">K</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleMute}
+                title={prefs.muted ? 'Unmute Audio Synth' : 'Audio Synth Live (Click to Mute)'}
+                className={`cyber-hud-icon-btn w-7 h-7 rounded-lg flex items-center justify-center border cursor-pointer ${
+                  prefs.muted
+                    ? 'bg-rose-500/12 border-rose-400/30 text-rose-300'
+                    : 'bg-white/[0.06] border-white/12 hover:border-cyan-400/45 text-cyan-200'
+                }`}
+              >
+                {prefs.muted ? (
+                  <VolumeX size={13} />
+                ) : (
+                  <span className="eq-bars" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                className="cyber-hud-icon-btn w-7 h-7 rounded-lg flex items-center justify-center bg-white/[0.05] border border-white/10 text-slate-200 hover:border-cyan-400/45 hover:text-cyan-200 cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  onOpenHelp();
+                }}
+                title="Interactive Help Guide & Tour (? or F1)"
+                className="cyber-hud-icon-btn w-7 h-7 rounded-lg flex items-center justify-center bg-amber-400/12 border border-amber-400/35 text-amber-300 hover:bg-amber-400/25 hover:text-amber-100 cursor-pointer"
+              >
+                <HelpCircle size={13} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  onOpenSettings();
+                }}
+                title="System & UI Preferences"
+                className="cyber-settings-trigger group h-7 px-2 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white cursor-pointer"
+              >
+                <Settings
+                  size={13}
+                  className="text-cyan-200 group-hover:rotate-90 transition-transform duration-300"
+                />
+                <span className="hidden 2xl:inline">Settings</span>
+              </button>
+            </div>
           </div>
 
           <AnimatePresence>
@@ -923,12 +971,65 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
-            <LeaderboardTab
-              playerName={resolvedName}
-              avatar={avatar}
-              stats={careerStats}
-              onClaimMission={onClaimMission}
-            />
+            <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCompeteView('rankings');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      competeView === 'rankings'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Rankings &amp; Missions
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCompeteView('tournaments');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      competeView === 'tournaments'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Trophy size={13} />
+                    <span>8-Player Championships</span>
+                    <span className="px-1.5 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                      NEW
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {competeView === 'rankings' ? (
+                <LeaderboardTab
+                  playerName={resolvedName}
+                  avatar={avatar}
+                  stats={careerStats}
+                  onClaimMission={onClaimMission}
+                />
+              ) : (
+                <TournamentHub
+                  playerName={resolvedName}
+                  avatar={avatar}
+                  arcadeBankroll={careerStats.arcadeBankroll ?? 10000}
+                  connected={connected}
+                  onBalanceDelta={onArcadeDelta}
+                  onLaunchLiveTable={(payload) => {
+                    saveProfile();
+                    onCreateRoom(payload);
+                  }}
+                />
+              )}
+            </div>
           </motion.main>
         )}
 
@@ -958,7 +1059,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   </h2>
                 </div>
 
-                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -972,6 +1073,23 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     }`}
                   >
                     3-Mode Poker Teacher
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('blitz');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'blitz'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Speed Blitz &amp; Odds Dueler</span>
+                    <span className="px-1 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                      NEW
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -994,6 +1112,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <PokerTeacherStudio
                   onPracticeLive={() => handleJoinDirect(POKER_VARIANTS.texas_holdem.houseCode)}
                 />
+              ) : academyView === 'blitz' ? (
+                <PokerBlitzTrainer onAwardXp={(xp) => onArcadeDelta(0, xp)} />
               ) : (
                 <LoungeExplorer
                   feltTheme={prefs.feltTheme}
@@ -1026,6 +1146,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               profile={profile}
               stats={careerStats}
               onClaimDailyCheckIn={onClaimDailyCheckIn}
+              onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
               onResetStats={onResetStats}
             />
           </motion.main>

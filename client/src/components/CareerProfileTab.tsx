@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -8,7 +8,9 @@ import {
   Flame,
   Gift,
   History,
+  Lock,
   RotateCcw,
+  Sparkles,
   TrendingUp,
   Trophy,
 } from 'lucide-react';
@@ -31,8 +33,17 @@ interface CareerProfileTabProps {
   profile: StoredPlayerProfile;
   stats: CareerStats;
   onClaimDailyCheckIn: () => void;
+  onClaimVaultChest?: (chips: number, xp: number) => void;
   onResetStats: () => void;
 }
+
+const VIP_CHESTS = [
+  { id: 'chest-starter', name: 'Cyber Welcome Chest', minXp: 0, minChips: 750, maxChips: 1500, color: 'from-cyan-500/20 to-sky-950/60 border-cyan-400/50 text-cyan-200' },
+  { id: 'chest-gold', name: 'High-Roller Gold Chest', minXp: 250, minChips: 2000, maxChips: 4000, color: 'from-amber-500/20 to-amber-950/60 border-amber-400/50 text-amber-200' },
+  { id: 'chest-quantum', name: 'Quantum Crown Vault', minXp: 750, minChips: 5000, maxChips: 9000, color: 'from-purple-500/20 to-indigo-950/60 border-purple-400/50 text-purple-200' },
+];
+
+const CLAIMED_CHESTS_KEY = 'royal_club_claimed_chests_v1';
 
 export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
   playerName,
@@ -40,8 +51,36 @@ export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
   profile,
   stats,
   onClaimDailyCheckIn,
+  onClaimVaultChest,
   onResetStats,
 }) => {
+  const [claimedChests, setClaimedChests] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(CLAIMED_CHESTS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [lastChestReward, setLastChestReward] = useState<string | null>(null);
+
+  const openVaultChest = (chest: (typeof VIP_CHESTS)[number]) => {
+    if (claimedChests.includes(chest.id)) return;
+    const rewardChips =
+      Math.round(
+        (chest.minChips + Math.random() * (chest.maxChips - chest.minChips)) / 50
+      ) * 50;
+    soundEngine.play('fanfare');
+    const next = [...claimedChests, chest.id];
+    setClaimedChests(next);
+    try {
+      localStorage.setItem(CLAIMED_CHESTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setLastChestReward(`Opened ${chest.name}: +$${rewardChips.toLocaleString()} Arcade Chips & +75 VIP XP!`);
+    onClaimVaultChest?.(rewardChips, 75);
+  };
   const rank = computeVipRank(stats);
   const achievements = evaluateAchievements(stats);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
@@ -161,6 +200,82 @@ export const CareerProfileTab: React.FC<CareerProfileTabProps> = ({
             </span>
           </div>
         ))}
+      </section>
+
+      {/* Holographic VIP Mystery Vault Chests */}
+      <section className="p-5 rounded-2xl bg-white/[0.03] border border-cyan-400/20 backdrop-blur-2xl flex flex-col gap-3.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Sparkles size={16} className="text-amber-300" />
+            <h3
+              className="text-base font-bold text-white"
+              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            >
+              VIP Mystery Vault Chests
+            </h3>
+          </div>
+          <span className="font-mono text-[10.5px] text-slate-400">
+            Unlock &amp; crack chests as you earn VIP XP
+          </span>
+        </div>
+
+        {lastChestReward && (
+          <div className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-xs font-bold text-emerald-200 flex items-center gap-2">
+            <Gift size={14} className="text-emerald-300 shrink-0" />
+            <span>{lastChestReward}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {VIP_CHESTS.map((chest) => {
+            const unlocked = rank.xp >= chest.minXp;
+            const opened = claimedChests.includes(chest.id);
+            return (
+              <div
+                key={chest.id}
+                className={`p-4 rounded-2xl border bg-gradient-to-br flex flex-col justify-between gap-3 ${
+                  unlocked ? chest.color : 'from-white/[0.02] to-black/50 border-white/10 opacity-65'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase">
+                    <span>{chest.minXp === 0 ? 'INSTANT UNLOCK' : `${chest.minXp} VIP XP`}</span>
+                    {opened ? (
+                      <span className="text-emerald-300">CLAIMED</span>
+                    ) : unlocked ? (
+                      <span className="text-amber-300">READY!</span>
+                    ) : (
+                      <Lock size={11} className="text-slate-500" />
+                    )}
+                  </div>
+                  <div className="text-sm font-bold text-white mt-1">{chest.name}</div>
+                  <div className="text-[11px] font-mono text-slate-300 mt-0.5">
+                    Drops ${chest.minChips.toLocaleString()}–${chest.maxChips.toLocaleString()} + 75 XP
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!unlocked || opened}
+                  onClick={() => openVaultChest(chest)}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-45 ${
+                    opened
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                      : unlocked
+                      ? 'bg-white/15 hover:bg-white/25 border-white/30 text-white'
+                      : 'bg-black/40 border-white/10 text-slate-400'
+                  }`}
+                >
+                  {opened
+                    ? '✓ Chest Opened'
+                    : unlocked
+                    ? 'Crack Vault Chest'
+                    : `Need ${chest.minXp - rank.xp} more XP`}
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       {/* 7-Day Daily Check-In Streak + Session P&L Sparkline */}

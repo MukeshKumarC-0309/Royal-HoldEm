@@ -6444,7 +6444,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 9px;
+  padding: 0 7px;
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -6943,4 +6943,126 @@
 
 .royal-concierge-fab {
   animation: conciergeGlow 3s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   FUTURISTIC TOP-RIGHT CYBER COMMAND CAPSULE & LIVE AUDIO EQUALIZER
+   ========================================================================== */
+
+@keyframes cyberBorderFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.cyber-hud-shell {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 14px;
+  background: linear-gradient(
+    115deg,
+    rgba(34, 211, 238, 0.78),
+    rgba(99, 102, 241, 0.48),
+    rgba(251, 191, 36, 0.58),
+    rgba(34, 211, 238, 0.82)
+  );
+  background-size: 260% 260%;
+  animation: cyberBorderFlow 6s ease infinite;
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.65),
+    0 0 22px rgba(34, 211, 238, 0.22);
+}
+
+.cyber-hud-inner {
+  position: relative;
+  border-radius: 12.5px;
+  backdrop-filter: blur(22px);
+  overflow: visible;
+}
+
+.cyber-hud-icon-btn {
+  position: relative;
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+
+.cyber-hud-icon-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+}
+
+.cyber-settings-trigger {
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.28), rgba(99, 102, 241, 0.3));
+  border: 1px solid rgba(103, 232, 249, 0.62);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: all 0.2s ease;
+}
+
+.cyber-settings-trigger:hover {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.42), rgba(99, 102, 241, 0.44));
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+@keyframes eqBounce {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.eq-bars span {
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: #67e8f9;
+  transform-origin: bottom;
+  animation: eqBounce 0.9s ease-in-out infinite;
+}
+
+.eq-bars span:nth-child(2) {
+  animation-delay: 0.22s;
+  background: #34d399;
+}
+
+.eq-bars span:nth-child(3) {
+  animation-delay: 0.44s;
+  background: #a5b4fc;
+}
+
+/* Accent-aware Cyber HUD shell overrides */
+.ui-accent--amber .cyber-hud-shell {
+  background: linear-gradient(115deg, #fbbf24, #f97316, #fde68a, #fbbf24);
+  background-size: 260% 260%;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(251, 191, 36, 0.26);
+}
+.ui-accent--emerald .cyber-hud-shell {
+  background: linear-gradient(115deg, #34d399, #10b981, #22d3ee, #34d399);
+  background-size: 260% 260%;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(16, 185, 129, 0.26);
+}
+.ui-accent--rose .cyber-hud-shell {
+  background: linear-gradient(115deg, #fb7185, #ec4899, #f59e0b, #fb7185);
+  background-size: 260% 260%;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(244, 63, 94, 0.28);
+}
+.ui-accent--violet .cyber-hud-shell {
+  background: linear-gradient(115deg, #a78bfa, #818cf8, #22d3ee, #a78bfa);
+  background-size: 260% 260%;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(139, 92, 246, 0.28);
 }
