@@ -295,6 +295,7 @@ export interface PlayerPublicState {
   holeCards: (Card | null)[]; // null for hidden cards of other players
   revealedHand?: EvaluatedHand;
   winEquityPct?: number; // Live TV-broadcast Monte Carlo win equity during all-in runouts
+  timeBankSec: number; // Remaining pro Time Bank reserve (e.g. 30s -> 15s -> 0s)
 }
 
 export interface ActionLogEntry {
@@ -321,6 +322,19 @@ export interface TableEmoteEvent {
   playerName: string;
   emoji: string;
   label: string;
+  timestamp: number;
+}
+
+export type ThrowableKind = 'tomato' | 'champagne' | 'ice' | 'bomb' | 'cash' | 'crown';
+
+export interface TableThrowableEvent {
+  id: string;
+  fromSeatIndex: number;
+  toSeatIndex: number;
+  senderId: string;
+  senderName: string;
+  targetName: string;
+  item: ThrowableKind;
   timestamp: number;
 }
 

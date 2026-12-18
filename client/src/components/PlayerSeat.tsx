@@ -4,11 +4,13 @@ import type {
   PlayerPublicState,
   ShowdownWinner,
   TableEmoteEvent,
+  ThrowableKind,
 } from '@shared/types';
 import { ChipStack } from './ChipStack';
 import { CyberAvatar } from './CyberAvatar';
 import { EmoteGlyph } from './EmoteBar';
 import { PlayingCard } from './PlayingCard';
+import { THROWABLE_ITEMS } from './TableThrowablesOverlay';
 import { getBannerSpec } from '../types/playerProfile';
 import type { HeroCardScale, StackDisplayMode } from '../types/preferences';
 import {
@@ -44,6 +46,8 @@ interface PlayerSeatProps {
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
   onDiscardCard?: (cardId: string) => void;
+  onThrowItem?: (targetSeatIndex: number, item: ThrowableKind) => void;
+  canThrow?: boolean;
 }
 
 export const PlayerSeat: React.FC<PlayerSeatProps> = ({
@@ -72,6 +76,8 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   onAddBot,
   onRemoveBot,
   onDiscardCard,
+  onThrowItem,
+  canThrow,
 }) => {
   const [remainingRatio, setRemainingRatio] = useState(1);
   const [hudOpen, setHudOpen] = useState(false);
@@ -421,6 +427,30 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                   placeholder="Private scout note (auto-saved)..."
                   className="w-full px-2 py-1 rounded bg-black/60 border border-white/15 text-[10px] text-slate-200 placeholder:text-slate-500 outline-none focus:border-cyan-400"
                 />
+
+                {canThrow && onThrowItem && (
+                  <div className="pt-1 border-t border-white/10">
+                    <div className="text-[9px] font-mono uppercase tracking-widest text-slate-400 mb-1">
+                      Throw Table Item
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {THROWABLE_ITEMS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          title={`Throw ${t.label} at ${player.name}`}
+                          onClick={() => {
+                            onThrowItem(seatIndex, t.id);
+                            setHudOpen(false);
+                          }}
+                          className="h-7 rounded-lg bg-white/[0.05] hover:bg-cyan-400/20 border border-white/10 hover:border-cyan-400/50 flex items-center justify-center text-sm transition hover:scale-110 cursor-pointer"
+                        >
+                          {t.emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

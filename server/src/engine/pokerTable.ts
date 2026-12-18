@@ -50,6 +50,7 @@ export interface InternalPlayer {
   };
   holeCards: Card[];
   revealedHand?: EvaluatedHand;
+  timeBankSec: number;
 }
 
 export interface PokerTableCallbacks {
@@ -324,6 +325,7 @@ export class PokerTable {
         bountiesWon: 0,
       },
       holeCards: [],
+      timeBankSec: 30,
     };
 
     this.seats[targetSeat] = player;
@@ -447,6 +449,7 @@ export class PokerTable {
       p.holeCards = [];
       p.lastAction = undefined;
       p.revealedHand = undefined;
+      p.timeBankSec = 30;
       p.hudStats = {
         handsPlayed: 0,
         vpipCount: 0,
@@ -1462,6 +1465,7 @@ export class PokerTable {
     player.sittingOut = false;
     player.folded = this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN';
     player.allIn = false;
+    player.timeBankSec = 30;
     this.champion = null;
 
     this.addLog(`♻ ${player.name} rebought for $${amount.toLocaleString()}!`, 'system');
@@ -1693,6 +1697,54 @@ export class PokerTable {
     }
   }
 
+  /**
+   * Pro Time Bank: extends active player's turn deadline by +15 seconds
+   * using their personal 30s Time Bank reserve.
+   */
+  public activateTimeBank(playerId: string): { ok: boolean; error?: string } {
+    if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN' || this.activeSeatIndex < 0) {
+      return { ok: false, error: 'Time Bank can only be used during an active betting turn.' };
+    }
+    const active = this.seats[this.activeSeatIndex];
+    if (!active || active.id !== playerId) {
+      return { ok: false, error: 'You can only activate Time Bank on your own turn.' };
+    }
+    if (active.timeBankSec < 15) {
+      return { ok: false, error: 'No Time Bank seconds remaining.' };
+    }
+
+    active.timeBankSec = Math.max(0, active.timeBankSec - 15);
+    const seatIdx = this.activeSeatIndex;
+
+    if (!this.manualTiming) {
+      const base = this.turnDeadline ? Math.max(Date.now(), this.turnDeadline) : Date.now();
+      this.turnDeadline = base + 15000;
+      if (this.turnTimer) {
+        clearTimeout(this.turnTimer);
+      }
+      const remainingMs = Math.max(1000, this.turnDeadline - Date.now());
+      this.turnTimer = setTimeout(() => {
+        if (this.activeSeatIndex !== seatIdx) return;
+        const current = this.seats[seatIdx];
+        if (!current || current.folded || current.allIn || current.eliminated) return;
+        const toCall = Math.max(0, this.currentBet - current.currentBet);
+        if (toCall === 0) {
+          this.handleAction(current.id, 'check');
+        } else {
+          this.handleAction(current.id, 'fold');
+        }
+      }, remainingMs);
+    }
+
+    this.addLog(
+      `⏱ ${active.name} activated +15s Time Bank (${active.timeBankSec}s left).`,
+      'system'
+    );
+    this.callbacks.onSoundEvent?.('turn');
+    this.callbacks.onStateChange();
+    return { ok: true };
+  }
+
   private setActiveSeat(seatIndex: number): void {
     this.activeSeatIndex = seatIndex;
     this.clearTurnTimer();
@@ -1816,6 +1868,7 @@ export class PokerTable {
         holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
         revealedHand: revealCards ? p.revealedHand : undefined,
         winEquityPct: this.isAllInRunout ? this.runoutEquities.get(p.id) : undefined,
+        timeBankSec: p.timeBankSec,
       };
     });
 

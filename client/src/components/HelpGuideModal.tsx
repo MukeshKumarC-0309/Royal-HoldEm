@@ -209,6 +209,11 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Live Table Tools',
     icon: <Shield size={13} />,
     entries: [
+      { name: 'Live Monte Carlo Equity & +EV Advisor', detail: 'The right Equity HUD simulates 200+ rollouts in real time against active opponents, showing Win %, Tie %, detailed outs, and live +EV Call / Value Raise / -EV Fold edge badges.', tag: 'PRO HUD' },
+      { name: 'Pro Time Bank (+15s)', detail: 'Every player receives a 30s Time Bank reserve—click +15s on tough turns to extend your live shot clock in real time.', tag: 'PRO' },
+      { name: 'Multiplayer Animated Table Throwables', detail: 'Click any opponent seat pod to throw Tomatoes, Champagne, Ice Cubes, Bombs, Cash Rain, or Crowns in a live 3D arc visible to the entire table (muted in Zen Mode).', tag: 'SOCIAL' },
+      { name: 'Hand Replay Theater & Copy Summary', detail: 'Open the Replay tab in the side drawer to step street-by-street through completed hands (Preflop → Showdown) with Play/Pause controls and 1-click Copy Hand Summary.', tag: 'REPLAY' },
+      { name: 'Live Session Chip Sparkline', detail: 'Track your real-time bankroll curve, net session profit/loss, and peak stack directly inside the left Bankroll HUD.', tag: 'ANALYTICS' },
       { name: 'Smart HUD & Opponent Scout Notes', detail: 'Click any opponent’s seat pod to view live VPIP%, PFR%, KO count, assign a color tag (Shark/Loose/Aggro/Tight), and save private notes.' },
       { name: 'TV-Broadcast All-In Win Equity %', detail: 'When players are all-in, hole cards flip early and live Monte Carlo win percentages update across Flop, Turn, and River.' },
       { name: 'Pre-Action Auto-Controls', detail: 'Toggle Check/Fold, Auto Check, or Call Any while waiting for your turn to act instantly when action reaches you.' },

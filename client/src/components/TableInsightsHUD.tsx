@@ -1,6 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, ChevronDown, ChevronUp, Palette, Sparkles, Trophy } from 'lucide-react';
-import type { Card, Suit, TableState } from '@shared/types';
+import {
+  Activity,
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
+  Palette,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react';
+import { POKER_VARIANTS, type Card, type TableState } from '@shared/types';
+import { estimateLiveHeroEquity } from '../utils/equityEngine';
 import type { FeltTheme } from './LoungeExplorer';
 
 interface TableInsightsHUDProps {
@@ -15,33 +25,6 @@ const FELT_SWATCHES: { id: FeltTheme; color: string; label: string }[] = [
   { id: 'crimson', color: '#6b1526', label: 'Burgundy' },
   { id: 'obsidian', color: '#1e2430', label: 'Obsidian' },
 ];
-
-function detectLiveDraw(hole: Card[], board: Card[]): string | null {
-  if (board.length < 3 || board.length >= 5) return null;
-  const known = [...hole, ...board];
-  const suitMap = new Map<Suit, number>();
-  for (const c of known) {
-    suitMap.set(c.suit, (suitMap.get(c.suit) || 0) + 1);
-  }
-  const hasFlushDraw = Array.from(suitMap.values()).some((n) => n === 4);
-
-  const uniqueRanks = Array.from(new Set(known.map((c) => c.rank))).sort((a, b) => a - b);
-  let maxSeq = 1;
-  let seq = 1;
-  for (let i = 1; i < uniqueRanks.length; i++) {
-    if (uniqueRanks[i] === uniqueRanks[i - 1] + 1) {
-      seq++;
-      maxSeq = Math.max(maxSeq, seq);
-    } else {
-      seq = 1;
-    }
-  }
-
-  if (hasFlushDraw && maxSeq >= 4) return 'Combo Draw (~15 outs)';
-  if (hasFlushDraw) return 'Flush Draw (9 outs)';
-  if (maxSeq >= 4) return 'Open-Ended Straight (8 outs)';
-  return null;
-}
 
 export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   state,
@@ -60,12 +43,83 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
       ? (hero.chips / state.totalPot).toFixed(1)
       : '—';
 
-  const liveDraw = useMemo(() => {
-    if (!hero || hero.folded || hero.eliminated) return null;
+  const activeOpponents = useMemo(() => {
+    return state.seats.filter(
+      (s) =>
+        s &&
+        s.id !== state.yourPlayerId &&
+        !s.folded &&
+        !s.eliminated &&
+        !s.sittingOut
+    ).length;
+  }, [state.seats, state.yourPlayerId]);
+
+  const heroHoleKey = hero
+    ? hero.holeCards.map((c) => c?.id ?? '').join(',')
+    : '';
+  const boardKey = state.communityCards.map((c) => c.id).join(',');
+
+  const liveEquity = useMemo(() => {
+    if (
+      !hero ||
+      hero.folded ||
+      hero.eliminated ||
+      state.phase === 'WAITING'
+    ) {
+      return null;
+    }
     const validHole = hero.holeCards.filter((c): c is Card => c !== null);
-    if (validHole.length < 2) return null;
-    return detectLiveDraw(validHole, state.communityCards);
-  }, [hero, state.communityCards]);
+    if (validHole.length < 2 || activeOpponents === 0) return null;
+
+    const variantInfo =
+      POKER_VARIANTS[state.settings.variant] ?? POKER_VARIANTS.texas_holdem;
+    const deckType = state.settings.customRules?.deckType ?? variantInfo.deckType;
+
+    return estimateLiveHeroEquity({
+      heroHole: validHole,
+      board: state.communityCards,
+      opponentCount: activeOpponents,
+      variant: state.settings.variant,
+      deckType,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    heroHoleKey,
+    boardKey,
+    activeOpponents,
+    state.phase,
+    state.settings.variant,
+    state.settings.customRules?.deckType,
+    hero?.folded,
+    hero?.eliminated,
+  ]);
+
+  const evBadge = useMemo(() => {
+    if (!liveEquity || toCall <= 0) return null;
+    const edge = liveEquity.equityPct - potOddsPct;
+    if (edge >= 18) {
+      return {
+        label: `+${edge}% EDGE · VALUE RAISE`,
+        tone: 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200',
+      };
+    }
+    if (edge >= 2) {
+      return {
+        label: `+${edge}% EDGE · +EV CALL`,
+        tone: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200',
+      };
+    }
+    if (edge >= -5) {
+      return {
+        label: `CLOSE SPOT (${edge >= 0 ? '+' : ''}${edge}%)`,
+        tone: 'bg-amber-500/20 border-amber-400/50 text-amber-200',
+      };
+    }
+    return {
+      label: `${edge}% EDGE · -EV FOLD`,
+      tone: 'bg-rose-500/20 border-rose-400/50 text-rose-200',
+    };
+  }, [liveEquity, toCall, potOddsPct]);
 
   const biggestPotWon = useMemo(() => {
     let max = 0;
@@ -80,21 +134,72 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   const eliminatedCount = state.seats.filter((s) => s?.eliminated).length;
 
   return (
-    <div className="w-full rounded-2xl bg-[#0a0e17]/84 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[58vh] overflow-y-auto">
+    <div className="w-full rounded-2xl bg-[#0a0e17]/86 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[62vh] overflow-y-auto">
       <button
         className="w-full flex items-center justify-between px-3 py-2.5 bg-white/[0.04] border-b border-white/[0.08] text-[10.5px] font-mono font-bold tracking-[0.14em] text-cyan-300 cursor-pointer"
         onClick={() => setCollapsed((v) => !v)}
-        title="Toggle Telemetry Advisor"
+        title="Toggle Live Equity & Telemetry Advisor"
       >
         <div className="flex items-center gap-2">
           <BarChart3 size={13} className="text-cyan-300" />
-          <span>ADVISOR</span>
+          <span>EQUITY HUD</span>
         </div>
         {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
       </button>
 
       {!collapsed && (
         <div className="p-2.5 flex flex-col gap-2">
+          {/* Live Monte Carlo Win Equity Meter */}
+          {liveEquity && (
+            <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold tracking-wider text-slate-400 uppercase">
+                  <Activity size={10} className="text-cyan-300" />
+                  WIN EQUITY ({liveEquity.opponents} OPP)
+                </span>
+                <span
+                  className={`font-mono text-sm font-black ${
+                    liveEquity.equityPct >= 55
+                      ? 'text-emerald-300'
+                      : liveEquity.equityPct >= 32
+                      ? 'text-amber-300'
+                      : 'text-rose-300'
+                  }`}
+                >
+                  {liveEquity.equityPct}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-black/60 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.max(4, liveEquity.equityPct)}%`,
+                    background:
+                      liveEquity.equityPct >= 55
+                        ? 'linear-gradient(90deg, #10b981, #34d399)'
+                        : liveEquity.equityPct >= 32
+                        ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
+                        : 'linear-gradient(90deg, #e11d48, #fb7185)',
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[9.5px] font-mono text-slate-400">
+                <span>Win {liveEquity.winPct}%</span>
+                <span>Tie {liveEquity.tiePct}%</span>
+              </div>
+            </div>
+          )}
+
+          {/* Smart +EV Decision Callout when Facing a Bet */}
+          {evBadge && (
+            <div
+              className={`px-2.5 py-1.5 rounded-xl border font-mono text-[10px] font-extrabold tracking-wide flex items-center gap-1.5 ${evBadge.tone}`}
+            >
+              <TrendingUp size={11} className="shrink-0" />
+              <span className="truncate">{evBadge.label}</span>
+            </div>
+          )}
+
           {hero && !hero.folded && !hero.eliminated && toCall > 0 ? (
             <div className="p-2.5 rounded-xl bg-cyan-400/10 border border-cyan-400/35">
               <div className="flex items-center justify-between">
@@ -120,10 +225,10 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
             </div>
           )}
 
-          {liveDraw && (
-            <div className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/35 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-200">
+          {liveEquity?.outsLabel && (
+            <div className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/35 flex items-center gap-1.5 text-[10.5px] font-semibold text-indigo-200">
               <Sparkles size={12} className="text-indigo-300 shrink-0" />
-              <span className="truncate">{liveDraw}</span>
+              <span className="truncate">{liveEquity.outsLabel}</span>
             </div>
           )}
 

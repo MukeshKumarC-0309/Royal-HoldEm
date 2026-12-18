@@ -7,6 +7,8 @@ import type {
   RoomSummary,
   TableEmoteEvent,
   TableState,
+  TableThrowableEvent,
+  ThrowableKind,
 } from '@shared/types';
 import { HelpGuideModal, type GuideTargetTab } from './components/HelpGuideModal';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -43,6 +45,7 @@ export const App: React.FC = () => {
   const [tableState, setTableState] = useState<TableState | null>(null);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [activeEmotes, setActiveEmotes] = useState<Record<number, TableEmoteEvent>>({});
+  const [activeThrowables, setActiveThrowables] = useState<TableThrowableEvent[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -296,6 +299,13 @@ export const App: React.FC = () => {
         });
       }, 3400);
     };
+    const onThrowable = (ev: TableThrowableEvent) => {
+      soundEngine.play('deal');
+      setActiveThrowables((prev) => [...prev.slice(-5), ev]);
+      setTimeout(() => {
+        setActiveThrowables((prev) => prev.filter((item) => item.id !== ev.id));
+      }, 1700);
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
@@ -305,6 +315,7 @@ export const App: React.FC = () => {
     socket.on('chat:message', onChatMessage);
     socket.on('table:sound', onSound);
     socket.on('table:emote', onEmote);
+    socket.on('table:throwable', onThrowable);
 
     if (socket.connected) {
       socket.emit('rooms:fetch');
@@ -319,6 +330,7 @@ export const App: React.FC = () => {
       socket.off('chat:message', onChatMessage);
       socket.off('table:sound', onSound);
       socket.off('table:emote', onEmote);
+      socket.off('table:throwable', onThrowable);
     };
   }, []);
 
@@ -363,6 +375,7 @@ export const App: React.FC = () => {
     setTableState(null);
     setChat([]);
     setActiveEmotes({});
+    setActiveThrowables([]);
     socket.emit('rooms:fetch');
   };
 
@@ -464,6 +477,26 @@ export const App: React.FC = () => {
     socket.emit('table:emote', { emoji, label });
   };
 
+  const handleUseTimeBank = () => {
+    socket.emit('table:timeBank', (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      } else {
+        showToast('+15s Time Bank activated!');
+      }
+    });
+  };
+
+  const handleThrowItem = (targetSeatIndex: number, item: ThrowableKind) => {
+    socket.emit(
+      'table:throw',
+      { targetSeatIndex, item },
+      (res: { ok: boolean; error?: string }) => {
+        if (!res.ok && res.error) showToast(res.error);
+      }
+    );
+  };
+
   return (
     <div
       style={{ perspective: '1800px' }}
@@ -489,6 +522,7 @@ export const App: React.FC = () => {
               state={tableState}
               chat={chat}
               activeEmotes={activeEmotes}
+              activeThrowables={activeThrowables}
               prefs={prefs}
               signatureMotto={playerProfile.bio}
               onUpdatePrefs={updatePrefs}
@@ -506,6 +540,8 @@ export const App: React.FC = () => {
               onResetTournament={handleResetTournament}
               onRabbitHunt={handleRabbitHunt}
               onRebuy={handleRebuy}
+              onUseTimeBank={handleUseTimeBank}
+              onThrowItem={handleThrowItem}
               onSendChat={handleSendChat}
               onSendEmote={handleSendEmote}
               onLeaveRoom={handleLeaveRoom}

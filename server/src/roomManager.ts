@@ -472,6 +472,49 @@ export class RoomManager {
     return entry.table.rebuyPlayer(membership.playerId);
   }
 
+  public useTimeBank(socketId: string): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.activateTimeBank(membership.playerId);
+  }
+
+  public sendThrowable(
+    socketId: string,
+    targetSeatIndex: number,
+    item: string
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const sender = entry.table.getPlayerById(membership.playerId);
+    if (!sender) return { ok: false, error: 'You must be seated to throw table items.' };
+    const target = entry.table.seats[targetSeatIndex];
+    if (!target) return { ok: false, error: 'No player in that seat.' };
+    if (target.seatIndex === sender.seatIndex) {
+      return { ok: false, error: 'Pick another player to throw at.' };
+    }
+
+    const allowed = new Set(['tomato', 'champagne', 'ice', 'bomb', 'cash', 'crown']);
+    const safeItem = allowed.has(item) ? item : 'tomato';
+
+    this.io.to(membership.roomId).emit('table:throwable', {
+      id: crypto.randomUUID(),
+      fromSeatIndex: sender.seatIndex,
+      toSeatIndex: target.seatIndex,
+      senderId: sender.id,
+      senderName: sender.name,
+      targetName: target.name,
+      item: safeItem,
+      timestamp: Date.now(),
+    });
+    return { ok: true };
+  }
+
   public sendEmote(socketId: string, emoji: string, label: string): void {
     const membership = this.socketToRoom.get(socketId);
     if (!membership) return;

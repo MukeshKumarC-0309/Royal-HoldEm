@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -7,6 +7,7 @@ import {
   Coins,
   Copy,
   Crown,
+  Film,
   HelpCircle,
   LogOut,
   Maximize2,
@@ -22,11 +23,14 @@ import {
 } from 'lucide-react';
 import {
   POKER_VARIANTS,
+  type Card,
   type ChatMessage,
   type PlayerActionType,
   type ShowdownWinner,
   type TableEmoteEvent,
   type TableState,
+  type TableThrowableEvent,
+  type ThrowableKind,
 } from '@shared/types';
 import { ActionBar } from './ActionBar';
 import { BankrollHUD } from './BankrollHUD';
@@ -36,14 +40,16 @@ import type { FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
 import { SpatialBackdrop } from './SpatialBackdrop';
-import { TableDrawer, type DrawerTab } from './TableDrawer';
+import { TableDrawer, type DrawerTab, type HandReplayRecord } from './TableDrawer';
 import { TableInsightsHUD } from './TableInsightsHUD';
+import { TableThrowablesOverlay } from './TableThrowablesOverlay';
 import type { UserPreferences } from '../types/preferences';
 
 interface PokerTableViewProps {
   state: TableState;
   chat: ChatMessage[];
   activeEmotes: Record<number, TableEmoteEvent>;
+  activeThrowables: TableThrowableEvent[];
   prefs: UserPreferences;
   signatureMotto?: string;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
@@ -61,6 +67,8 @@ interface PokerTableViewProps {
   onResetTournament: () => void;
   onRabbitHunt: () => void;
   onRebuy: () => void;
+  onUseTimeBank: () => void;
+  onThrowItem: (targetSeatIndex: number, item: ThrowableKind) => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
   onSendEmote: (emoji: string, label: string) => void;
   onLeaveRoom: () => void;
@@ -70,6 +78,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   state,
   chat,
   activeEmotes,
+  activeThrowables,
   prefs,
   signatureMotto,
   onUpdatePrefs,
@@ -87,6 +96,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onResetTournament,
   onRabbitHunt,
   onRebuy,
+  onUseTimeBank,
+  onThrowItem,
   onSendChat,
   onSendEmote,
   onLeaveRoom,
@@ -96,6 +107,48 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
+  const recordedReplayRef = useRef<string>('');
+
+  // Capture each completed hand snapshot for the Hand Replay Theater
+  useEffect(() => {
+    if (state.phase !== 'SHOWDOWN' || state.handNumber <= 0) return;
+    const key = `${state.roomId}-${state.handNumber}`;
+    if (recordedReplayRef.current === key) return;
+    recordedReplayRef.current = key;
+
+    const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
+    const heroCards = hero
+      ? hero.holeCards.filter((c): c is Card => c !== null)
+      : [];
+    const handTx = state.transactions.filter((t) => t.handNumber === state.handNumber);
+    const potAwarded = state.winners.reduce((s, w) => s + w.amountWon, 0);
+
+    const record: HandReplayRecord = {
+      id: key,
+      handNumber: state.handNumber,
+      variant: state.settings.variant,
+      timestamp: Date.now(),
+      totalPot: Math.max(state.totalPot, potAwarded),
+      communityCards: [...state.communityCards],
+      heroCards,
+      winners: [...state.winners],
+      transactions: handTx,
+    };
+
+    setHandHistory((prev) => [record, ...prev.filter((r) => r.id !== key)].slice(0, 15));
+  }, [
+    state.phase,
+    state.handNumber,
+    state.roomId,
+    state.settings.variant,
+    state.totalPot,
+    state.communityCards,
+    state.seats,
+    state.yourSeatIndex,
+    state.winners,
+    state.transactions,
+  ]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -329,6 +382,19 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           >
             <ReceiptText size={13} />
             <span className="hidden sm:inline">Ledger ({state.transactions.length})</span>
+          </button>
+
+          <button
+            className={`cyber-btn-ghost cyber-btn-xs ${
+              drawerOpen && drawerTab === 'replay'
+                ? 'border-cyan-400/60 text-cyan-200'
+                : ''
+            }`}
+            onClick={() => openDrawer('replay')}
+            title="Open Hand Replay Theater"
+          >
+            <Film size={13} className="text-amber-300" />
+            <span className="hidden xl:inline">Replay</span>
           </button>
 
           <button
@@ -638,8 +704,16 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               onAddBot={onAddBot}
               onRemoveBot={onRemoveBot}
               onDiscardCard={onDiscard}
+              onThrowItem={onThrowItem}
+              canThrow={isSeated}
             />
           ))}
+
+          {/* Animated Multiplayer Table Throwables Overlay */}
+          <TableThrowablesOverlay
+            events={prefs.muteEmotes ? [] : activeThrowables}
+            rotationOffset={rotationOffset}
+          />
           </div>
         </div>
 
@@ -673,10 +747,11 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onResetTournament={onResetTournament}
           onRabbitHunt={onRabbitHunt}
           onRebuy={onRebuy}
+          onUseTimeBank={onUseTimeBank}
         />
       </footer>
 
-      {/* Slide-Over Ledger, Chat & Hand Log Drawer */}
+      {/* Slide-Over Ledger, Replay, Chat & Hand Log Drawer */}
       <TableDrawer
         open={drawerOpen}
         activeTab={drawerTab}
@@ -685,6 +760,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         chat={chat}
         actionLog={state.actionLog}
         transactions={state.transactions}
+        handHistory={handHistory}
         onSendChat={onSendChat}
       />
     </div>

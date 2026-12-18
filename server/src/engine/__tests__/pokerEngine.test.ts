@@ -401,4 +401,30 @@ describe('PokerTable Engine', () => {
     expect(table.seats[0]!.eliminated).toBe(false);
     expect(table.transactions.some((t) => t.type === 'REBUY' && t.delta === 1000)).toBe(true);
   });
+
+  it('allows the active player to spend +15s Time Bank from their 30s reserve', () => {
+    const table = new PokerTable(
+      'TIMEBANK_TEST',
+      defaultSettings,
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const active = table.seats[table.activeSeatIndex]!;
+    const other = table.getSeatedPlayers().find((p) => p.id !== active.id)!;
+
+    // Non-active player cannot activate Time Bank
+    expect(table.activateTimeBank(other.id).ok).toBe(false);
+
+    // Active player starts with 30s, spends 15s twice, then runs out
+    expect(active.timeBankSec).toBe(30);
+    expect(table.activateTimeBank(active.id).ok).toBe(true);
+    expect(active.timeBankSec).toBe(15);
+    expect(table.activateTimeBank(active.id).ok).toBe(true);
+    expect(active.timeBankSec).toBe(0);
+    expect(table.activateTimeBank(active.id).ok).toBe(false);
+  });
 });

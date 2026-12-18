@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Clock,
   Flame,
   Minus,
   Play,
@@ -22,6 +23,7 @@ interface ActionBarProps {
   onResetTournament: () => void;
   onRabbitHunt: () => void;
   onRebuy: () => void;
+  onUseTimeBank?: () => void;
 }
 
 type PreActionMode = null | 'check_fold' | 'check' | 'call_any';
@@ -36,6 +38,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onResetTournament,
   onRabbitHunt,
   onRebuy,
+  onUseTimeBank,
 }) => {
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const isMyTurn =
@@ -408,6 +411,21 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <span className="hand-strength-label">HAND</span>
             <span className="hand-strength-value">{state.yourBestHand.description}</span>
           </div>
+        )}
+
+        {hero && hero.timeBankSec >= 15 && onUseTimeBank && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.play('click');
+              onUseTimeBank();
+            }}
+            title={`Extend your turn timer by +15s (${hero.timeBankSec}s Time Bank left)`}
+            className="quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold text-amber-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Clock size={11} />
+            <span>+15s ({hero.timeBankSec}s)</span>
+          </button>
         )}
 
         {canRaise && (

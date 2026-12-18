@@ -255,6 +255,26 @@ io.on('connection', (socket) => {
     cb?.(res);
   });
 
+  socket.on('table:timeBank', (cb?: (res: { ok: boolean; error?: string }) => void) => {
+    const res = roomManager.useTimeBank(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
+    'table:throw',
+    (
+      payload: { targetSeatIndex: number; item: string },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const res = roomManager.sendThrowable(
+        socket.id,
+        Number(payload?.targetSeatIndex),
+        String(payload?.item || 'tomato')
+      );
+      cb?.(res);
+    }
+  );
+
   socket.on('chat:send', (payload: { text: string; isEmote?: boolean }) => {
     roomManager.sendChat(socket.id, payload.text, Boolean(payload.isEmote));
   });
