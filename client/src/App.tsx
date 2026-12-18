@@ -14,6 +14,7 @@ import { HelpGuideModal, type GuideTargetTab } from './components/HelpGuideModal
 import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyView } from './components/LobbyView';
 import { PokerTableView } from './components/PokerTableView';
+import { RoyalChatbot } from './components/RoyalChatbot';
 import { SettingsModal } from './components/SettingsModal';
 import { socket } from './socket';
 import {
@@ -49,6 +50,7 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [botOpen, setBotOpen] = useState(false);
   const [externalNavTab, setExternalNavTab] = useState<{
     tab: GuideTargetTab;
     seq: number;
@@ -530,6 +532,7 @@ export const App: React.FC = () => {
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenHelp={() => setHelpOpen(true)}
+              onOpenBot={() => setBotOpen((v) => !v)}
               onTakeSeat={handleTakeSeat}
               onStandUp={handleStandUp}
               onAddBot={handleAddBot}
@@ -575,6 +578,7 @@ export const App: React.FC = () => {
               onToggleMute={handleToggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenHelp={() => setHelpOpen(true)}
+              onOpenBot={() => setBotOpen(true)}
               externalNavTab={externalNavTab}
               onCreateRoom={handleCreateRoom}
               onJoinRoom={handleJoinRoom}
@@ -600,6 +604,17 @@ export const App: React.FC = () => {
           setExternalNavTab((prev) => ({ tab, seq: (prev?.seq ?? 0) + 1 }));
         }}
         onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <RoyalChatbot
+        inLiveTable={Boolean(tableState)}
+        externalOpen={botOpen}
+        onExternalClose={() => setBotOpen(false)}
+        onNavigateTab={(tab) => {
+          setExternalNavTab((prev) => ({ tab, seq: (prev?.seq ?? 0) + 1 }));
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
       />
 
       {bootLoading && (

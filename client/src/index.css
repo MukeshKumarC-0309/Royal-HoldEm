@@ -6891,3 +6891,56 @@
     transform: translateY(-2px) scale(1.03);
   }
 }
+
+/* ==========================================================================
+   OVERALL UI POLISH: GLASS SHIMMER, CUSTOM SCROLLBARS & CONCIERGE FAB
+   ========================================================================== */
+
+.cyber-dock-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.06) 45%,
+    rgba(34, 211, 238, 0.09) 50%,
+    transparent 75%
+  );
+  transform: translateX(-110%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cyber-dock-card:hover::after {
+  transform: translateX(110%);
+}
+
+/* Sleek Dark Glass Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(5, 8, 16, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.5);
+}
+
+@keyframes conciergeGlow {
+  0%, 100% {
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.8), 0 0 18px rgba(34, 211, 238, 0.32);
+  }
+  50% {
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.8), 0 0 30px rgba(34, 211, 238, 0.6);
+  }
+}
+
+.royal-concierge-fab {
+  animation: conciergeGlow 3s ease-in-out infinite;
+}

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
   BookOpen,
+  Bot,
   Command,
   Dices,
   Flame,
@@ -44,6 +45,7 @@ interface CommandPaletteProps {
   onOpenHostModal: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onOpenBot: () => void;
   onToggleMute: () => void;
   onSelectFelt: (theme: FeltTheme) => void;
 }
@@ -57,6 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenHostModal,
   onOpenSettings,
   onOpenHelp,
+  onOpenBot,
   onToggleMute,
   onSelectFelt,
 }) => {
@@ -101,11 +104,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         id: 'nav-arcade',
-        title: 'Open Poker Arcade (6 Games)',
-        subtitle: 'Video Poker, Blackjack 21, Three Card, Hi-Lo, Flip & Wheel',
+        title: 'Open Poker Arcade (9 Games)',
+        subtitle: 'Crash, Cyber Mines, Casino War, Blackjack, Video Poker, Wheel & more',
         category: 'Navigation',
         icon: <Dices size={14} className="text-emerald-300" />,
-        keywords: 'arcade blackjack video poker three card hi lo spin wheel casino',
+        keywords: 'arcade crash mines war blackjack video poker three card hi lo spin wheel casino',
         run: () => onNavigate('arcade'),
       },
       {
@@ -128,11 +131,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         id: 'nav-academy',
-        title: 'Poker Academy & Range Matrix',
-        subtitle: '13×13 preflop chart, hand rankings & odds trainer',
+        title: '3-Mode Poker Teacher & Pro Math Lab',
+        subtitle: 'Beginner, Intermediate & Pro GTO Math (EV/MDF/Monte Carlo) + 13×13 Matrix',
         category: 'Navigation',
         icon: <GraduationCap size={14} className="text-sky-300" />,
-        keywords: 'academy training matrix odds ranges rules',
+        keywords: 'academy teacher learn beginner intermediate pro math gto ev mdf pot odds matrix',
         run: () => onNavigate('academy'),
       },
       {
@@ -164,6 +167,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <PlusCircle size={14} className="text-cyan-300" />,
         keywords: 'host create private room code friends',
         run: onOpenHostModal,
+      },
+      {
+        id: 'act-bot',
+        title: 'Ask Royal Concierge FAQ Chatbot',
+        subtitle: 'Instant answers for rules, poker math, shortcuts & app features',
+        category: 'Quick Actions',
+        icon: <Bot size={14} className="text-cyan-300" />,
+        keywords: 'bot chatbot faq ask question coach assistant help',
+        run: onOpenBot,
       },
       {
         id: 'act-help',
@@ -223,6 +235,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenHostModal,
     onOpenSettings,
     onOpenHelp,
+    onOpenBot,
     onSelectFelt,
     onToggleMute,
   ]);

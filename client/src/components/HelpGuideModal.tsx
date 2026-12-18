@@ -226,7 +226,9 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Arcade & Career',
     icon: <Dices size={13} />,
     entries: [
-      { name: '6 Instant Arcade Games', detail: 'Play Video Poker 5-Draw, Cyber Blackjack 21, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Multiplier Wheel.' },
+      { name: '9 Instant Arcade Games', detail: 'Play Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Multiplier Wheel.', tag: '9 GAMES' },
+      { name: '3-Mode Poker Teacher & Pro Math Lab', detail: 'Open Academy to choose Beginner Foundations, Intermediate Tactics, or Pro Probability & GTO Math with live EV/MDF sliders, Monte Carlo equity sandbox, and mastery quizzes.', tag: 'ACADEMY' },
+      { name: 'Royal Concierge FAQ Chatbot', detail: 'Tap "Ask FAQ Bot" in the bottom-right corner (or inside the table Rules menu) for instant answers on rules, math formulas, modes, and 1-click navigation.', tag: 'BOT' },
       { name: '7-Day VIP Check-In Streak', detail: 'Claim escalating daily rewards in the Career tab (+$1,000 up to +$10,000 Arcade chips + VIP XP) and monitor your Session Trajectory sparkline.' },
       { name: 'Daily Missions & Season 01 Leaderboard', detail: 'Complete live & arcade quests in Compete to claim bonus VIP XP and climb global rankings.' },
     ],

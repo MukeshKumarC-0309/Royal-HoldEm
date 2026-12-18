@@ -5,9 +5,11 @@ import {
   ArrowUp,
   Coins,
   Crown,
+  Diamond,
   Flame,
   Layers,
   RefreshCw,
+  Rocket,
   Shield,
   Sparkles,
   Spade,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Card, Rank, Suit } from '@shared/types';
 import { soundEngine } from '../utils/soundEngine';
+import { CyberMinesGame, CasinoWarGame, RoyalCrashGame } from './ArcadeExtraGames';
 import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
 import { PlayingCard } from './PlayingCard';
 
@@ -25,7 +28,10 @@ type ArcadeGame =
   | 'three_card'
   | 'hi_lo'
   | 'holdem_flip'
-  | 'wheel';
+  | 'wheel'
+  | 'crash'
+  | 'mines'
+  | 'war';
 
 interface ArcadeTabProps {
   bankroll: number;
@@ -611,7 +617,7 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
-            Instant-Play Casino Suite
+            Instant-Play Casino Suite · 9 Games
           </span>
           <h2
             className="text-2xl sm:text-3xl font-bold text-white mt-0.5"
@@ -650,15 +656,18 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
         </div>
       </div>
 
-      {/* Laser Game Switcher */}
-      <div className="cyber-nav-rail w-fit max-w-full overflow-x-auto">
+      {/* 9-Game Clean Flex-Wrap Switcher (Zero Horizontal Scrollbar) */}
+      <div className="flex flex-wrap items-center gap-1.5">
         {[
-          { id: 'video_poker' as const, label: 'Video Poker 5-Draw', icon: <Spade size={13} /> },
-          { id: 'blackjack' as const, label: 'Cyber Blackjack 21', icon: <Shield size={13} /> },
-          { id: 'three_card' as const, label: 'Three Card Poker', icon: <Layers size={13} /> },
+          { id: 'video_poker' as const, label: 'Video Poker', icon: <Spade size={13} /> },
+          { id: 'blackjack' as const, label: 'Blackjack 21', icon: <Shield size={13} /> },
+          { id: 'crash' as const, label: 'Royal Crash', icon: <Rocket size={13} />, badge: 'NEW' },
+          { id: 'mines' as const, label: 'Cyber Mines', icon: <Diamond size={13} />, badge: 'NEW' },
+          { id: 'war' as const, label: 'Casino War', icon: <Flame size={13} />, badge: 'NEW' },
+          { id: 'three_card' as const, label: 'Three Card', icon: <Layers size={13} /> },
           { id: 'hi_lo' as const, label: 'Hi-Lo Streak', icon: <ArrowUp size={13} /> },
-          { id: 'holdem_flip' as const, label: "All-In Hold'em Flip", icon: <Swords size={13} /> },
-          { id: 'wheel' as const, label: 'Royal Multiplier Wheel', icon: <Crown size={13} /> },
+          { id: 'holdem_flip' as const, label: "Hold'em Flip", icon: <Swords size={13} /> },
+          { id: 'wheel' as const, label: 'Royal Wheel', icon: <Crown size={13} /> },
         ].map((g) => {
           const active = game === g.id;
           return (
@@ -669,18 +678,19 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
                 soundEngine.play('click');
                 setGame(g.id);
               }}
-              className={`cyber-nav-tab whitespace-nowrap ${active ? 'is-active' : ''}`}
+              className={`relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                active
+                  ? 'bg-cyan-400/18 border-cyan-400 text-white shadow-[0_0_20px_rgba(34,211,238,0.18)]'
+                  : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
+              }`}
             >
-              {active && <span className="cyber-nav-glow" />}
-              {active && (
-                <motion.span
-                  layoutId="arcade-laser"
-                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                  className="cyber-nav-laser"
-                />
-              )}
               {g.icon}
               <span>{g.label}</span>
+              {'badge' in g && g.badge && (
+                <span className="px-1.5 py-0.2 rounded bg-amber-400/20 border border-amber-400/50 text-[8.5px] font-mono font-black text-amber-300">
+                  {g.badge}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1243,6 +1253,18 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
             </div>
           </MagneticButton>
         </SpotlightBentoCard>
+      )}
+
+      {game === 'crash' && (
+        <RoyalCrashGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'mines' && (
+        <CyberMinesGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'war' && (
+        <CasinoWarGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
       )}
     </div>
   );

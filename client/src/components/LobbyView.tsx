@@ -58,6 +58,7 @@ import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
 import { ModeCarousel3D } from './ModeCarousel3D';
+import { PokerTeacherStudio } from './PokerTeacherStudio';
 import { SpatialBackdrop } from './SpatialBackdrop';
 
 type HomeNavTab =
@@ -98,6 +99,7 @@ interface LobbyViewProps {
   onToggleMute: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onOpenBot: () => void;
   externalNavTab?: { tab: HomeNavTab; seq: number } | null;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
@@ -167,11 +169,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onToggleMute,
   onOpenSettings,
   onOpenHelp,
+  onOpenBot,
   externalNavTab,
   onCreateRoom,
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
+  const [academyView, setAcademyView] = useState<'teacher' | 'tools'>('teacher');
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -800,8 +804,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {
                   id: 'arcade' as const,
                   icon: <Dices size={17} className="text-emerald-300" />,
-                  title: 'Poker Arcade',
-                  desc: `Video Poker, Blackjack & Spin ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
+                  title: 'Poker Arcade (9 Games)',
+                  desc: `Crash, Mines, War, Blackjack & more ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
                 },
                 {
                   id: 'custom' as const,
@@ -941,25 +945,65 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
             <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
-              <div>
-                <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
-                  Training &amp; Telemetry
-                </span>
-                <h2
-                  className="text-2xl sm:text-3xl font-bold text-white mt-1"
-                  style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-                >
-                  Poker Academy
-                </h2>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
+                    3-Mode Poker Teacher &amp; GTO Telemetry
+                  </span>
+                  <h2
+                    className="text-2xl sm:text-3xl font-bold text-white mt-1"
+                    style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+                  >
+                    Poker Academy
+                  </h2>
+                </div>
+
+                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('teacher');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      academyView === 'teacher'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    3-Mode Poker Teacher
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('tools');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      academyView === 'tools'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    13×13 Matrix &amp; Rankings
+                  </button>
+                </div>
               </div>
-              <LoungeExplorer
-                feltTheme={prefs.feltTheme}
-                cardBackTheme={prefs.cardBackTheme}
-                onFeltThemeChange={(feltTheme) => onUpdatePrefs({ feltTheme })}
-                onCardBackThemeChange={(cardBackTheme) =>
-                  onUpdatePrefs({ cardBackTheme })
-                }
-              />
+
+              {academyView === 'teacher' ? (
+                <PokerTeacherStudio
+                  onPracticeLive={() => handleJoinDirect(POKER_VARIANTS.texas_holdem.houseCode)}
+                />
+              ) : (
+                <LoungeExplorer
+                  feltTheme={prefs.feltTheme}
+                  cardBackTheme={prefs.cardBackTheme}
+                  onFeltThemeChange={(feltTheme) => onUpdatePrefs({ feltTheme })}
+                  onCardBackThemeChange={(cardBackTheme) =>
+                    onUpdatePrefs({ cardBackTheme })
+                  }
+                />
+              )}
             </div>
           </motion.main>
         )}
@@ -1190,6 +1234,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         onOpenHostModal={() => setShowHostModal(true)}
         onOpenSettings={onOpenSettings}
         onOpenHelp={onOpenHelp}
+        onOpenBot={onOpenBot}
         onToggleMute={onToggleMute}
         onSelectFelt={(feltTheme) => onUpdatePrefs({ feltTheme })}
       />

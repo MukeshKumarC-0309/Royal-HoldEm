@@ -57,6 +57,7 @@ interface PokerTableViewProps {
   onToggleMute: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onOpenBot: () => void;
   onTakeSeat: (seatIndex: number) => void;
   onStandUp: () => void;
   onAddBot: (seatIndex?: number) => void;
@@ -86,6 +87,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onToggleMute,
   onOpenSettings,
   onOpenHelp,
+  onOpenBot,
   onTakeSeat,
   onStandUp,
   onAddBot,
@@ -471,17 +473,30 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             {variantInfo.keyRule}
           </p>
           <p className="text-[11px] text-slate-400">{variantInfo.tagline}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setRulesOpen(false);
-              onOpenHelp();
-            }}
-            className="mt-1.5 w-full py-2 px-3 rounded-xl bg-cyan-400/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-400/25 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-          >
-            <BookOpen size={13} />
-            <span>Open Full Interactive Help Guide (?)</span>
-          </button>
+          <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setRulesOpen(false);
+                onOpenHelp();
+              }}
+              className="py-2 px-2.5 rounded-xl bg-cyan-400/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-400/25 text-[10.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer"
+            >
+              <BookOpen size={12} />
+              <span>Help Guide</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRulesOpen(false);
+                onOpenBot();
+              }}
+              className="py-2 px-2.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-200 hover:bg-amber-400/25 text-[10.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer"
+            >
+              <Bot size={12} />
+              <span>Ask FAQ Bot</span>
+            </button>
+          </div>
         </div>
       )}
 
