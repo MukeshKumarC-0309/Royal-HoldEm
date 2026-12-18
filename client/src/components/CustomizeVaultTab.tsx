@@ -191,7 +191,7 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
 
       {/* SECTION 01: PLAYER IDENTITY STUDIO */}
       {section === 'identity' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.35fr] gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.45fr] gap-6 items-start">
           {/* Left: Live 3D VIP Player Card + Live Seat Pod Preview */}
           <div className="flex flex-col gap-4">
             <SpotlightBentoCard
@@ -318,10 +318,10 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
           {/* Right: Identity Customization Controls */}
           <SpotlightBentoCard
             tilt={false}
-            className="p-5 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col gap-5"
+            className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col gap-6"
           >
             {/* Alias + Club Tag + Region */}
-            <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr] gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr] gap-4">
               <div>
                 <label className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-1.5">
                   Display Alias
@@ -387,11 +387,11 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
             </div>
 
             {/* 16 Cyber Emblems */}
-            <div>
-              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+            <div className="pt-1 border-t border-white/[0.07]">
+              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-3 mt-2">
                 Emblem Crest (16 Designs)
               </span>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
                 {PLAYER_EMBLEMS.map((emb) => {
                   const selected = profile.avatar === emb.id;
                   return (
@@ -417,11 +417,11 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
             </div>
 
             {/* 6 Animated Avatar Frames */}
-            <div>
-              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+            <div className="pt-1 border-t border-white/[0.07]">
+              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-3 mt-2">
                 Avatar Aura Frame
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {AVATAR_FRAMES.map((fr) => (
                   <button
                     key={fr.id}
@@ -450,11 +450,11 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
             </div>
 
             {/* 6 Seat Nameplate Banners */}
-            <div>
-              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+            <div className="pt-1 border-t border-white/[0.07]">
+              <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-3 mt-2">
                 Seat Nameplate Banner Skin
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {PLAYER_BANNERS.map((bn) => (
                   <button
                     key={bn.id}
@@ -483,12 +483,12 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
             </div>
 
             {/* Prestige Title + Playstyle Archetype */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="pt-2 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2.5 mt-1">
                   Prestige Title
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {PRESTIGE_TITLES.map((t) => (
                     <button
                       key={t}
@@ -510,10 +510,10 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
               </div>
 
               <div>
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2.5 mt-1">
                   Playstyle Archetype
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {PLAYSTYLE_ARCHETYPES.map((arch) => (
                     <button
                       key={arch}
@@ -540,7 +540,7 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
 
       {/* SECTION 02: FIRST-PERSON PLAYER POV & CONTROLS */}
       {section === 'pov' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-6 items-stretch">
           {/* Live First-Person Camera & Card Face Preview */}
           <SpotlightBentoCard
             tilt={false}
@@ -604,7 +604,7 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
           {/* POV Controls */}
           <SpotlightBentoCard
             tilt={false}
-            className="p-5 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col gap-5"
+            className="p-6 rounded-2xl bg-white/[0.035] border border-white/10 backdrop-blur-2xl flex flex-col gap-6"
           >
             {/* Table Camera POV Angle */}
             <div>
@@ -800,7 +800,7 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
 
       {/* SECTION 03: TABLE FELT, RAIL & DECK VAULT */}
       {section === 'table' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1.15fr] gap-6 items-stretch">
           <section className="p-6 rounded-2xl bg-white/[0.03] border border-white/[0.09] backdrop-blur-2xl flex items-center justify-center">
             <div className="w-full">
               <div className={`vault-mini-rail theme-rail--${prefs.railTheme}`}>
@@ -824,7 +824,7 @@ export const CustomizeVaultTab: React.FC<CustomizeVaultTabProps> = ({
             </div>
           </section>
 
-          <section className="p-5 rounded-2xl bg-white/[0.035] border border-white/[0.09] backdrop-blur-2xl flex flex-col gap-5">
+          <section className="p-6 rounded-2xl bg-white/[0.035] border border-white/[0.09] backdrop-blur-2xl flex flex-col gap-6">
             <div>
               <span className="block text-[10px] font-mono font-bold tracking-[0.16em] text-cyan-300 uppercase mb-2.5">
                 Spatial Baize Felt

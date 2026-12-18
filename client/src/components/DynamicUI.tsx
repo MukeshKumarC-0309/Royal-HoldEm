@@ -100,14 +100,14 @@ export const SpotlightBentoCard: React.FC<SpotlightBentoCardProps> = ({
       animate={{ rotateX: tiltRot.rx, rotateY: tiltRot.ry }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
       style={{ transformStyle: 'preserve-3d' }}
-      className={`group relative overflow-hidden ${className}`}
+      className={`group relative isolate overflow-hidden ${className}`}
     >
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-0"
+        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 -z-10"
         style={{ background }}
       />
-      <div className="relative z-10 w-full h-full">{children}</div>
+      {children}
     </motion.div>
   );
 };
