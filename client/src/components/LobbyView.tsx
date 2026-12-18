@@ -887,7 +887,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   id: 'arcade' as const,
                   icon: <Dices size={17} className="text-emerald-300" />,
                   title: 'Poker Arcade (11 Games)',
-                  desc: `Plinko, Roulette, Crash, Mines & more ($${(careerStats.arcadeBankroll ?? 10000).toLocaleString()})`,
+                  desc: `11 mini-games · Bankroll $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()}`,
                 },
                 {
                   id: 'custom' as const,

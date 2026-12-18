@@ -176,7 +176,7 @@ export const TableDrawer: React.FC<TableDrawerProps> = ({
       )
       .join(' | ');
     const summary = [
-      `Royal Club Hand #${activeReplay.handNumber} (${vName})`,
+      `APEX ROYALE Hand #${activeReplay.handNumber} (${vName})`,
       `Pot: $${activeReplay.totalPot.toLocaleString()}`,
       `Hero: ${heroTxt} | Board: ${boardTxt}`,
       `Result: ${winTxt || 'Completed'}`,

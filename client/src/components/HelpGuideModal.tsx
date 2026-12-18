@@ -301,7 +301,7 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Royal Club Interactive Help Guide"
+            aria-label="APEX ROYALE Interactive Help Guide"
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}

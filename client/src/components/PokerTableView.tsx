@@ -379,7 +379,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </button>
 
           <button
-            className="hidden 2xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            className="!hidden 2xl:!inline-flex cyber-btn-ghost cyber-btn-xs"
             onClick={copyInviteLink}
             title="Copy direct shareable invite URL (?join=CODE)"
           >
@@ -395,7 +395,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           {state.isHost && (
             <button
-              className={`hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs ${
+              className={`!hidden xl:!inline-flex cyber-btn-ghost cyber-btn-xs ${
                 state.runItTwiceEnabled
                   ? 'border-amber-400/70 text-amber-200 bg-amber-400/15'
                   : ''
@@ -411,7 +411,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           )}
 
           <button
-            className="hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            className="!hidden xl:!inline-flex cyber-btn-ghost cyber-btn-xs"
             onClick={() => {
               const order = ['classic', 'broadcast', 'cinematic'] as const;
               const next = order[(order.indexOf(prefs.tableCameraPov) + 1) % order.length];
@@ -430,7 +430,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </button>
 
           <button
-            className="hidden xl:inline-flex cyber-btn-ghost cyber-btn-xs"
+            className="!hidden xl:!inline-flex cyber-btn-ghost cyber-btn-xs"
             onClick={() => {
               const order = ['chips', 'bb', 'both'] as const;
               const next = order[(order.indexOf(prefs.stackDisplayMode) + 1) % order.length];
@@ -453,7 +453,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               title="Add an AI player to an empty seat (Host only)"
             >
               <Bot size={13} className="text-cyan-300" />
-              <span className="hidden lg:inline">Add Bot</span>
+              <span className="hidden 2xl:inline">Add Bot</span>
             </button>
           )}
 
@@ -464,7 +464,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               title="Stand up to spectate"
             >
               <UserMinus size={13} />
-              <span className="hidden lg:inline">Stand</span>
+              <span className="hidden 2xl:inline">Stand</span>
             </button>
           )}
 
@@ -478,7 +478,8 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             title="Open Audited Transaction Ledger"
           >
             <ReceiptText size={13} />
-            <span className="hidden sm:inline">Ledger ({state.transactions.length})</span>
+            <span className="hidden sm:inline">Ledger</span>
+            <span className="hidden 2xl:inline">({state.transactions.length})</span>
           </button>
 
           <button
@@ -665,12 +666,15 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                     )}
                   </div>
 
-                  {/* Live Dealer Action Telemetry Ticker */}
-                  {state.actionLog.length > 0 && (
-                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[72%] px-3 py-0.5 rounded-full bg-black/55 border border-white/10 text-[10px] font-mono text-cyan-200/85 truncate pointer-events-none">
-                      {state.actionLog[state.actionLog.length - 1]?.text}
-                    </div>
-                  )}
+                  {/* Live Dealer Action Telemetry Ticker (shown when open felt bottom is unobstructed) */}
+                  {state.actionLog.length > 0 &&
+                    !showdownSummary &&
+                    !state.champion &&
+                    (!isSeated || state.phase === 'WAITING') && (
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[72%] px-3 py-0.5 rounded-full bg-black/55 border border-white/10 text-[10px] font-mono text-cyan-200/85 truncate pointer-events-none">
+                        {state.actionLog[state.actionLog.length - 1]?.text}
+                      </div>
+                    )}
 
                   {/* Embossed Center Felt Watermark */}
                   <div className="felt-watermark">
@@ -683,26 +687,30 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
                   {/* Center Pot & Board Area */}
                   <div className="table-center-stage">
-                    <div className="pot-header-row">
-                      <span className="phase-badge">{phaseLabel[state.phase]}</span>
-                      {state.totalPot > 0 && (
-                        <div className="center-pot-cluster">
+                    <div
+                      className={`pot-header-row ${
+                        state.champion || showdownSummary ? 'opacity-0 pointer-events-none' : ''
+                      }`}
+                    >
+                      <div className="pot-header-inline">
+                        <span className="phase-badge">{phaseLabel[state.phase]}</span>
+                        {state.totalPot > 0 && (
                           <ChipStack
                             amount={state.totalPot}
                             size="md"
                             label="POT"
                             className="center-pot-chips"
                           />
-                          {state.pots.length > 1 && (
-                            <div className="side-pots-row">
-                              {state.pots.map((pot, idx) => (
-                                <span key={idx} className="side-pot-pill">
-                                  {idx === 0 ? 'Main' : `Side ${idx}`}: $
-                                  {pot.amount.toLocaleString()}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                        )}
+                      </div>
+                      {state.totalPot > 0 && state.pots.length > 1 && (
+                        <div className="side-pots-row">
+                          {state.pots.map((pot, idx) => (
+                            <span key={idx} className="side-pot-pill">
+                              {idx === 0 ? 'Main' : `Side ${idx}`}: $
+                              {pot.amount.toLocaleString()}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>

@@ -122,15 +122,15 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '8'],
     phrases: ['poker modes', 'all 8 modes', 'bomb pot', 'royal 20'],
     answer:
-      'Royal Club features 8 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT — 4×BB ante straight to Flop), and Royal Flush 20 (ROYAL20 — pure 10–A deck). Swipe left/right on the 3D Arena carousel or use keys 1–8 to switch!',
+      'APEX ROYALE features 8 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT — 4×BB ante straight to Flop), and Royal Flush 20 (ROYAL20 — pure 10–A deck). Swipe left/right on the 3D Arena carousel or use keys 1–8 to switch!',
     action: { label: 'Go to 3D Arena', targetTab: 'home' },
   },
   {
-    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video'],
-    phrases: ['mini games', '9 games', 'arcade games', 'royal crash', 'cyber mines'],
+    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video', 'plinko', 'roulette', '11'],
+    phrases: ['mini games', '11 games', '11 mini-games', 'arcade games', 'royal crash', 'cyber mines', 'cyber plinko', 'royal roulette'],
     answer:
-      'The Poker Arcade now has 9 instant-play games using your free rechargeable Arcade Bankroll: Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and the Royal Multiplier Wheel — all earning VIP XP!',
-    action: { label: 'Open 9-Game Arcade', targetTab: 'arcade' },
+      'The Poker Arcade features 11 instant-play games using your free rechargeable Arcade Bankroll: Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, Royal Multiplier Wheel, Cyber Plinko, and Royal Roulette — all earning VIP XP!',
+    action: { label: 'Open 11-Game Arcade', targetTab: 'arcade' },
     followUps: ['How do I reload Arcade chips?', 'How do Daily Streaks work?'],
   },
   {
@@ -185,7 +185,7 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     keywords: ['run', 'twice', 'rit', 'flash', 'bluff', 'show', 'icm', 'nash', 'push', 'fold', 'plinko', 'roulette', 'club', 'clubs', 'leak', 'analytics', 'brm', 'invite', 'link'],
     phrases: ['run it twice', 'show cards', 'flash bluff', 'icm calculator', 'push fold', 'cyber plinko', 'royal roulette', 'invite link', 'leak finder'],
     answer:
-      'Royal Club Apex includes: Host Run It Twice (RIT 2× dual-board All-In splits), Flash Cards on uncontested wins, 1-click ?join=CODE Invite Links, 11 Arcade Games (including Cyber Plinko & Royal Roulette), Academy Push/Fold Nash Chart + Exact ICM Calculator, Compete Clubs & Rivals Directory, and Career Pro Analytics & Leak Finder!',
+      'APEX ROYALE includes: Host Run It Twice (RIT 2× dual-board All-In splits), Flash Cards on uncontested wins, 1-click ?join=CODE Invite Links, 11 Arcade Games (including Cyber Plinko & Royal Roulette), Academy Push/Fold Nash Chart + Exact ICM Calculator, Compete Clubs & Rivals Directory, and Career Pro Analytics & Leak Finder!',
     action: { label: 'Open Full Help Guide', openHelp: true },
   },
   {
@@ -214,7 +214,7 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
 const QUICK_PROMPTS = [
   'How do Pot Odds work?',
   'How to host with friends?',
-  'What are the 9 mini-games?',
+  'What are the 11 mini-games?',
   'Explain Short Deck 6+',
   'How do I learn poker math?',
   'How to customize UI & POV?',
@@ -228,14 +228,14 @@ function findBestAnswer(query: string): {
   const q = query.toLowerCase().trim();
   if (!q) {
     return {
-      text: 'Ask me anything about Royal Club features, poker rules, probability math, or shortcuts!',
+      text: 'Ask me anything about APEX ROYALE features, poker rules, probability math, or shortcuts!',
     };
   }
 
   if (/^(hi|hello|hey|yo|sup|hola)\b/.test(q)) {
     return {
-      text: 'Hey! I’m the Royal Club AI Concierge. Ask me about any of the 8 poker modes, 9 Arcade mini-games, customization settings, or poker math like Pot Odds, EV, MDF & blockers!',
-      followUps: ['How do I learn poker math?', 'How to host with friends?', 'What are the 9 mini-games?'],
+      text: 'Hey! I’m the APEX ROYALE AI Concierge. Ask me about any of the 8 poker modes, 11 Arcade mini-games, customization settings, or poker math like Pot Odds, EV, MDF & blockers!',
+      followUps: ['How do I learn poker math?', 'How to host with friends?', 'What are the 11 mini-games?'],
     };
   }
 
@@ -380,7 +380,7 @@ export const RoyalChatbot: React.FC<RoyalChatbotProps> = ({
         {open && (
           <motion.div
             role="dialog"
-            aria-label="Royal Club FAQ & Poker Coach Chatbot"
+            aria-label="APEX ROYALE FAQ & Poker Coach Chatbot"
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.95 }}

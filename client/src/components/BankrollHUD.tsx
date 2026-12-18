@@ -62,7 +62,7 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
   }, [state.seats, state.yourSeatIndex, state.transactions]);
 
   return (
-    <div className="w-full rounded-2xl bg-[#0a0e17]/86 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[62vh] flex flex-col">
+    <div className="w-full rounded-2xl bg-[#0a0e17]/86 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[76vh] flex flex-col">
       <button
         className="w-full flex items-center justify-between px-3 py-2.5 bg-white/[0.04] border-b border-white/[0.08] text-[10.5px] font-mono font-bold tracking-[0.14em] text-cyan-300 cursor-pointer"
         onClick={() => setCollapsed((v) => !v)}
@@ -117,7 +117,7 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
               </div>
               <svg
                 viewBox={`0 0 ${sparkline.w} ${sparkline.h}`}
-                className="w-full h-[38px] overflow-visible"
+                className="w-full h-[30px] overflow-visible"
               >
                 <defs>
                   <linearGradient id="sparkFillPos" x1="0" y1="0" x2="0" y2="1">
@@ -176,7 +176,7 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                 return (
                   <div
                     key={p.id}
-                    className={`flex items-center gap-2 px-2 py-1.5 rounded-xl border ${
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded-xl border ${
                       p.eliminated
                         ? 'opacity-45 bg-rose-500/10 border-rose-500/20'
                         : isYou

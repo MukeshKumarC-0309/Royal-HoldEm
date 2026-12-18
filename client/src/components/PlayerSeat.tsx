@@ -316,7 +316,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         {!isHero && scoutTag !== 'none' && (
           <span
             title={`Tagged: ${OPPONENT_TAG_META[scoutTag].label}`}
-            className="absolute -top-1.5 -right-1.5 z-20 px-1.5 py-0.5 rounded font-mono text-[8px] font-black uppercase tracking-wider border"
+            className="absolute -top-2 left-1 z-20 px-1.5 py-0.5 rounded font-mono text-[8px] font-black uppercase tracking-wider border shadow"
             style={{
               backgroundColor: OPPONENT_TAG_META[scoutTag].bg,
               borderColor: OPPONENT_TAG_META[scoutTag].color,

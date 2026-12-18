@@ -115,7 +115,7 @@ export const ClubsRivalsHub: React.FC<ClubsRivalsHubProps> = ({
         </div>
 
         <p className="text-xs text-slate-400 leading-relaxed">
-          Join an official Royal Club syndicate to equip its glowing <code className="text-cyan-300">[TAG]</code> across your live seat pod, calling card, and header badge.
+          Join an official APEX ROYALE syndicate to equip its glowing <code className="text-cyan-300">[TAG]</code> across your live seat pod, calling card, and header badge.
         </p>
 
         <div className="flex flex-col gap-2.5">

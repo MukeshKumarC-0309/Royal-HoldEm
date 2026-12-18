@@ -409,17 +409,18 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
                   <button
                     key={cnt}
                     type="button"
+                    title={cnt === 3 ? 'Crazy Pineapple — Discard 1 card after Flop' : `${cnt} Hole Cards`}
                     onClick={() => {
                       soundEngine.play('click');
                       setHoleCards(cnt);
                     }}
-                    className={`py-2 text-xs font-mono font-bold border cursor-pointer transition ${
+                    className={`py-2 text-xs font-mono font-bold whitespace-nowrap border cursor-pointer transition ${
                       holeCards === cnt
                         ? 'bg-cyan-400/20 border-cyan-400 text-cyan-200'
                         : 'bg-white/[0.04] border-white/10 text-slate-300'
                     }`}
                   >
-                    {cnt === 3 ? '3 (Discard)' : `${cnt} Cards`}
+                    {cnt === 3 ? '3C Drop' : `${cnt}C`}
                   </button>
                 ))}
               </div>
@@ -460,8 +461,8 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
               <label className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-2">
                 <Trophy size={12} className="text-emerald-300" /> Mystery Bounty
               </label>
-              <div className="grid grid-cols-3 gap-1">
-                {[0, 300, 750].map((val) => (
+              <div className="grid grid-cols-4 gap-1">
+                {[0, 300, 500, 750].map((val) => (
                   <button
                     key={val}
                     type="button"
@@ -469,7 +470,7 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
                       soundEngine.play('click');
                       setBounty(val);
                     }}
-                    className={`py-1.5 text-[11px] font-mono font-semibold border cursor-pointer ${
+                    className={`py-1.5 text-[10.5px] font-mono font-semibold border cursor-pointer ${
                       bounty === val
                         ? 'bg-emerald-400/20 border-emerald-400 text-emerald-200'
                         : 'bg-white/[0.04] border-white/10 text-slate-300'

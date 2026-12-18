@@ -165,7 +165,7 @@ export function evaluateAchievements(stats: CareerStats): AchievementDef[] {
     {
       id: 'all_variants',
       title: 'Grand Master',
-      desc: 'Play all 4 Royal Club poker variants.',
+      desc: 'Play 4 different APEX ROYALE poker variants.',
       icon: 'crown',
       unlocked: stats.variantsPlayed.length >= 4,
       progressText: `${stats.variantsPlayed.length}/4 variants`,
@@ -206,7 +206,7 @@ export function evaluateDailyMissions(stats: CareerStats): DailyMissionDef[] {
     {
       id: 'mission_5_hands',
       title: 'Warm-Up Grind',
-      desc: 'Play 5 live hands at any Royal Club table.',
+      desc: 'Play 5 live hands at any APEX ROYALE table.',
       rewardXp: 150,
       current: Math.min(5, stats.handsPlayed),
       target: 5,

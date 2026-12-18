@@ -227,7 +227,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 40px 44px;
+  padding: 18px 18px 34px;
 }
 
 .poker-table-container {
@@ -398,16 +398,24 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   z-index: 6;
-  padding-bottom: 6px;
+  padding-top: 36px;
+  padding-bottom: 14px;
 }
 
 .pot-header-row {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+}
+
+.pot-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .phase-badge {
@@ -449,21 +457,26 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 112px;
+  gap: 7px;
+  min-height: 98px;
 }
 
 .board-slot {
-  width: 76px;
-  height: 108px;
+  width: 68px;
+  height: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.board-slot .playing-card--lg {
+  width: 68px;
+  height: 96px;
+}
+
 .board-slot-placeholder {
-  width: 74px;
-  height: 104px;
+  width: 66px;
+  height: 92px;
   border-radius: 9px;
   border: 1.5px dashed rgba(232, 198, 114, 0.16);
   background: rgba(0, 0, 0, 0.1);
@@ -471,13 +484,14 @@
 
 .showdown-banner {
   position: absolute;
-  bottom: 24px;
-  padding: 8px 20px;
+  top: 42px;
+  padding: 6px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(24, 19, 10, 0.94), rgba(42, 31, 13, 0.94));
-  border: 1.5px solid rgba(242, 208, 121, 0.72);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(212, 175, 55, 0.28);
+  background: linear-gradient(135deg, rgba(24, 19, 10, 0.96), rgba(42, 31, 13, 0.96));
+  border: 1.5px solid rgba(242, 208, 121, 0.78);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.78), 0 0 22px rgba(212, 175, 55, 0.3);
   text-align: center;
+  z-index: 28;
   animation: bannerPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -786,15 +800,15 @@
 /* 0 = Bottom Center (Hero) */
 .seat-slot--0 { left: 50%; top: 96%; z-index: 24; }
 /* 1 = Bottom Left */
-.seat-slot--1 { left: 10%; top: 76%; }
+.seat-slot--1 { left: 6%; top: 82%; }
 /* 2 = Top Left */
-.seat-slot--2 { left: 12%; top: 18%; }
+.seat-slot--2 { left: 9%; top: 17%; }
 /* 3 = Top Center */
-.seat-slot--3 { left: 50%; top: -4%; }
+.seat-slot--3 { left: 50%; top: -3%; }
 /* 4 = Top Right */
-.seat-slot--4 { left: 88%; top: 18%; }
+.seat-slot--4 { left: 91%; top: 17%; }
 /* 5 = Bottom Right */
-.seat-slot--5 { left: 90%; top: 76%; }
+.seat-slot--5 { left: 94%; top: 82%; }
 
 /* Felt zone (bet chips + dealer button projected inward onto the felt) */
 .seat-felt-zone {
@@ -806,12 +820,12 @@
   z-index: 15;
 }
 
-.seat-felt-zone--slot-0 { bottom: 96px; left: 50%; transform: translateX(-50%); }
-.seat-felt-zone--slot-1 { right: -102px; top: -18px; }
-.seat-felt-zone--slot-2 { right: -96px; bottom: -36px; }
-.seat-felt-zone--slot-3 { top: 82px; left: 50%; transform: translateX(-50%); }
-.seat-felt-zone--slot-4 { left: -96px; bottom: -36px; }
-.seat-felt-zone--slot-5 { left: -102px; top: -18px; }
+.seat-felt-zone--slot-0 { bottom: 60px; left: calc(50% + 106px); transform: translateX(-50%); }
+.seat-felt-zone--slot-1 { right: -64px; bottom: 8px; }
+.seat-felt-zone--slot-2 { right: -62px; top: 14px; }
+.seat-felt-zone--slot-3 { top: 68px; left: calc(50% + 116px); transform: translateX(-50%); }
+.seat-felt-zone--slot-4 { left: -62px; top: 14px; }
+.seat-felt-zone--slot-5 { left: -64px; bottom: 8px; }
 
 /* Ivory & Gold Dealer Button Puck */
 .dealer-puck {
@@ -2255,12 +2269,12 @@
 
 .dealer-station {
   position: absolute;
-  top: 14px;
+  top: 8px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(0.84);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   z-index: 5;
   pointer-events: none;
 }
@@ -3895,12 +3909,13 @@
 
 .theme-live-preview {
   border-radius: 18px;
-  padding: 20px;
+  padding: 24px 20px;
+  min-height: 220px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 22px;
   background: radial-gradient(ellipse at 50% 45%, #176947 0%, #0d472f 58%, #07281a 100%);
   border: 2.5px solid rgba(201, 157, 67, 0.45);
   box-shadow: inset 0 8px 26px rgba(0, 0, 0, 0.65);

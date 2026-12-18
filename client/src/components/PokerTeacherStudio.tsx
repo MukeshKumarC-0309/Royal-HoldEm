@@ -220,7 +220,7 @@ const LESSONS_BY_MODE: Record<TeacherMode, LessonCard[]> = {
       tag: 'LESSON 2.4',
       title: 'Exploiting Table HUD Stats (VPIP / PFR)',
       summary:
-        'Royal Club tracks every opponent’s live VPIP (Voluntarily Put $ In Pot) and PFR (Pre-Flop Raise) — click any seat pod to exploit leaks!',
+        'APEX ROYALE tracks every opponent’s live VPIP (Voluntarily Put $ In Pot) and PFR (Pre-Flop Raise) — click any seat pod to exploit leaks!',
       bullets: [
         'Calling Station / Whale (VPIP > 45%, PFR < 12%): STOP bluffing them! Bet relentlessly for thin value with Top Pair or better.',
         'Nit / Rock (VPIP < 16%): Steal their blinds relentlessly and fold marginal hands when they wake up with a big raise.',
@@ -268,7 +268,7 @@ const LESSONS_BY_MODE: Record<TeacherMode, LessonCard[]> = {
       bullets: [
         'Pure Bluff Break-Even: If you bet $100 into a $100 pot (100% pot), your bluff only needs to work 50% of the time (Bet / (Pot + Bet)) to print profit!',
         'Semi-Bluff Double Engine: Betting a Flush Draw combines BOTH Fold Equity (winning immediately when villain folds) AND Showdown Equity (~35% chance to hit your flush when called).',
-        'Royal Club’s Live Equity HUD computes your real-time EV edge on every bet you face!',
+        'APEX ROYALE’s Live Equity HUD computes your real-time EV edge on every bet you face!',
       ],
     },
     {
@@ -609,7 +609,7 @@ export const PokerTeacherStudio: React.FC<PokerTeacherStudioProps> = ({
               >
                 <div className="min-w-0">
                   <div className="text-[9.5px] font-mono text-cyan-300">{l.tag}</div>
-                  <div className="text-xs font-bold truncate mt-0.5">{l.title}</div>
+                  <div className="text-xs font-bold leading-snug line-clamp-2 mt-0.5">{l.title}</div>
                 </div>
                 {isDone ? (
                   <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />

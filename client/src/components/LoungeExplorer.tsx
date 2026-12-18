@@ -528,13 +528,13 @@ export const LoungeExplorer: React.FC<LoungeExplorerProps> = ({
           </div>
 
           <div className={`theme-live-preview theme-felt--${feltTheme}`}>
-            <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-200 uppercase">
+            <span className="relative z-10 px-3 py-1 rounded-full bg-black/45 border border-cyan-400/35 font-mono text-[10px] font-bold tracking-[0.16em] text-cyan-200 uppercase">
               Live Table Preview
             </span>
-            <div className="flex gap-2.5">
-              <PlayingCard card={null} size="md" />
-              <PlayingCard card={mk(14, 'spades')} size="md" />
-              <PlayingCard card={mk(13, 'hearts')} size="md" />
+            <div className="relative z-10 flex items-center justify-center gap-3">
+              <PlayingCard card={null} size="sm" />
+              <PlayingCard card={mk(14, 'spades')} size="sm" />
+              <PlayingCard card={mk(13, 'hearts')} size="sm" />
             </div>
           </div>
         </div>

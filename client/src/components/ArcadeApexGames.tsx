@@ -45,18 +45,18 @@ export const CyberPlinkoGame: React.FC<ApexGameProps> = ({
     setDropping(true);
     setLandedBucket(null);
 
-    // Simulate 8 independent left/right peg bounces -> slot 0..8
+    // Simulate 8 independent left/right peg bounces -> slot 0..8 aligned to centered 9-bucket width
     const rows = 8;
     let rightCount = 0;
-    const path: { x: number; y: number }[] = [{ x: 50, y: 6 }];
+    const path: { x: number; y: number }[] = [{ x: 50, y: 8 }];
 
     for (let r = 1; r <= rows; r++) {
       const goRight = Math.random() < 0.5;
       if (goRight) rightCount++;
-      const offsetFromCenter = (rightCount - r / 2) * 7.8;
+      const offsetCols = rightCount - r / 2;
       path.push({
-        x: 50 + offsetFromCenter,
-        y: 6 + (r / rows) * 80,
+        x: 50 + offsetCols * (100 / 9),
+        y: 8 + (r / rows) * 82,
       });
     }
 
@@ -123,63 +123,69 @@ export const CyberPlinkoGame: React.FC<ApexGameProps> = ({
         </div>
       </div>
 
-      {/* Plinko Peg Pyramid Stage */}
-      <div className="relative rounded-2xl bg-[#040710] border border-white/10 p-4 h-[270px] flex flex-col justify-between overflow-hidden">
-        {/* 8 Rows of Glowing Pegs */}
-        <div className="relative flex-1 flex flex-col justify-around items-center py-2">
-          {Array.from({ length: 8 }).map((_, rowIdx) => (
-            <div key={rowIdx} className="flex items-center justify-center gap-5 sm:gap-7">
-              {Array.from({ length: rowIdx + 3 }).map((__, pegIdx) => (
-                <span
-                  key={pegIdx}
-                  className="w-2 h-2 rounded-full bg-cyan-300/75 shadow-[0_0_8px_rgba(34,211,238,0.6)]"
-                />
-              ))}
-            </div>
-          ))}
-
-          {/* Animated Falling Plasma Ball */}
-          {ballPath.length > 0 && (
-            <motion.div
-              key={ballPath.map((p) => p.x.toFixed(1)).join('-')}
-              initial={{
-                left: `${ballPath[0].x}%`,
-                top: `${ballPath[0].y}%`,
-                scale: 0.8,
-              }}
-              animate={{
-                left: ballPath.map((p) => `${p.x}%`),
-                top: ballPath.map((p) => `${p.y}%`),
-                scale: [0.9, 1.15, 1],
-              }}
-              transition={{ duration: 0.92, ease: 'easeInOut' }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-300 border-2 border-white shadow-[0_0_20px_#fbbf24]"
-            />
-          )}
-        </div>
-
-        {/* 9 Multiplier Landing Buckets */}
-        <div className="grid grid-cols-9 gap-1.5 pt-2">
-          {buckets.map((m, i) => {
-            const hit = landedBucket === i;
-            const hot = m >= 3;
-            return (
+      {/* Plinko Peg Pyramid Stage (Aligned Pyramid + 9 Buckets inside Shared Max-Width Column) */}
+      <div className="rounded-2xl bg-[#040710] border border-white/10 p-4 overflow-hidden">
+        <div className="relative w-full max-w-[460px] mx-auto h-[265px] flex flex-col justify-between">
+          {/* 8 Rows of Glowing Pegs */}
+          <div className="relative flex-1 flex flex-col justify-around items-center py-2">
+            {Array.from({ length: 8 }).map((_, rowIdx) => (
               <div
-                key={i}
-                className={`py-1.5 rounded-lg text-center font-mono text-[10.5px] font-black border transition-all ${
-                  hit
-                    ? 'scale-110 bg-amber-400 text-slate-950 border-white shadow-[0_0_20px_#fbbf24]'
-                    : hot
-                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                    : m >= 1
-                    ? 'bg-cyan-400/15 border-cyan-400/40 text-cyan-200'
-                    : 'bg-white/[0.04] border-white/10 text-slate-400'
-                }`}
+                key={rowIdx}
+                className="flex items-center justify-center"
+                style={{ gap: '40px' }}
               >
-                {m}×
+                {Array.from({ length: rowIdx + 2 }).map((__, pegIdx) => (
+                  <span
+                    key={pegIdx}
+                    className="w-2 h-2 rounded-full bg-cyan-300/80 shadow-[0_0_8px_rgba(34,211,238,0.65)]"
+                  />
+                ))}
               </div>
-            );
-          })}
+            ))}
+
+            {/* Animated Falling Plasma Ball */}
+            {ballPath.length > 0 && (
+              <motion.div
+                key={ballPath.map((p) => p.x.toFixed(1)).join('-')}
+                initial={{
+                  left: `${ballPath[0].x}%`,
+                  top: `${ballPath[0].y}%`,
+                  scale: 0.8,
+                }}
+                animate={{
+                  left: ballPath.map((p) => `${p.x}%`),
+                  top: ballPath.map((p) => `${p.y}%`),
+                  scale: [0.9, 1.15, 1],
+                }}
+                transition={{ duration: 0.92, ease: 'easeInOut' }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-300 border-2 border-white shadow-[0_0_20px_#fbbf24]"
+              />
+            )}
+          </div>
+
+          {/* 9 Multiplier Landing Buckets Directly Beneath the 8th Peg Row */}
+          <div className="grid grid-cols-9 gap-1.5 pt-2">
+            {buckets.map((m, i) => {
+              const hit = landedBucket === i;
+              const hot = m >= 3;
+              return (
+                <div
+                  key={i}
+                  className={`py-1.5 rounded-lg text-center font-mono text-[10.5px] font-black border transition-all ${
+                    hit
+                      ? 'scale-110 bg-amber-400 text-slate-950 border-white shadow-[0_0_20px_#fbbf24]'
+                      : hot
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                      : m >= 1
+                      ? 'bg-cyan-400/15 border-cyan-400/40 text-cyan-200'
+                      : 'bg-white/[0.04] border-white/10 text-slate-400'
+                  }`}
+                >
+                  {m}×
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
