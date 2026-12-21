@@ -37,11 +37,13 @@ interface PlayerSeatProps {
   effectiveBigBlind: number;
   heroCardScale: HeroCardScale;
   stackDisplayMode: StackDisplayMode;
+  cardPeelMode?: boolean;
   winnerInfo?: ShowdownWinner;
   activeEmote?: TableEmoteEvent;
   canSitHere: boolean;
   canManageBots: boolean;
   isTableHost: boolean;
+  onHeroAvatarEgg?: () => void;
   onTakeSeat: (seatIndex: number) => void;
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
@@ -67,11 +69,13 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   effectiveBigBlind,
   heroCardScale,
   stackDisplayMode,
+  cardPeelMode = false,
   winnerInfo,
   activeEmote,
   canSitHere,
   canManageBots,
   isTableHost,
+  onHeroAvatarEgg,
   onTakeSeat,
   onAddBot,
   onRemoveBot,
@@ -83,6 +87,13 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   const [hudOpen, setHudOpen] = useState(false);
   const [scoutTag, setScoutTag] = useState<OpponentColorTag>('none');
   const [scoutNote, setScoutNote] = useState('');
+  const [peelRevealed, setPeelRevealed] = useState(false);
+  const [iceVeinsFlex, setIceVeinsFlex] = useState(false);
+  const heroPokesRef = React.useRef<{ count: number; last: number }>({ count: 0, last: 0 });
+
+  useEffect(() => {
+    setPeelRevealed(false);
+  }, [handNumber]);
 
   useEffect(() => {
     if (!player || isHero) return;
@@ -154,13 +165,25 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   const isWinner = Boolean(winnerInfo);
   const hasCards = player.holeCards.length > 0 && !player.eliminated;
   const bannerSpec = player.profile?.banner ? getBannerSpec(player.profile.banner) : null;
+  const isHotStreak = Boolean((player.winStreak ?? 0) >= 2 && !player.eliminated);
+  const isUnlimited = Boolean(player.unlimitedBankroll);
+  const showPeelShield = Boolean(
+    cardPeelMode &&
+      isHero &&
+      !peelRevealed &&
+      !isShowdown &&
+      !player.folded &&
+      !player.needsDiscard &&
+      hasCards
+  );
   const bbCount = (player.chips / Math.max(1, effectiveBigBlind)).toFixed(1);
-  const stackLabel =
-    stackDisplayMode === 'bb'
-      ? `${bbCount} BB`
-      : stackDisplayMode === 'both'
-      ? `$${player.chips.toLocaleString()} · ${bbCount}BB`
-      : `$${player.chips.toLocaleString()}`;
+  const stackLabel = isUnlimited
+    ? '∞ UNLIMITED'
+    : stackDisplayMode === 'bb'
+    ? `${bbCount} BB`
+    : stackDisplayMode === 'both'
+    ? `$${player.chips.toLocaleString()} · ${bbCount}BB`
+    : `$${player.chips.toLocaleString()}`;
   const heroCardSize =
     player.holeCards.length >= 4
       ? heroCardScale === 'jumbo'
@@ -216,7 +239,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         isActive ? 'is-active-turn' : ''
       } ${player.folded && !player.eliminated ? 'is-folded' : ''} ${
         player.eliminated ? 'is-eliminated' : ''
-      } ${isWinner ? 'is-winner-seat' : ''}`}
+      } ${isWinner ? 'is-winner-seat' : ''} ${isHotStreak ? 'is-hot-streak' : ''}`}
     >
       {/* Bet chips & Dealer puck placed inward toward the felt */}
       <div className={`seat-felt-zone seat-felt-zone--slot-${visualSlot}`}>
@@ -233,12 +256,20 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
       {/* Hole Cards */}
       {hasCards && (
         <div
-          className={`seat-cards seat-cards--count-${player.holeCards.length} ${
+          onMouseEnter={showPeelShield ? () => setPeelRevealed(true) : undefined}
+          onMouseLeave={cardPeelMode && isHero ? () => setPeelRevealed(false) : undefined}
+          onClick={showPeelShield ? () => setPeelRevealed(true) : undefined}
+          className={`seat-cards relative seat-cards--count-${player.holeCards.length} ${
             isHero ? 'seat-cards--hero' : 'seat-cards--opponent'
           } ${player.folded ? 'seat-cards--folded' : ''} ${
             isHero && player.needsDiscard ? 'seat-cards--discard-mode' : ''
           }`}
         >
+          {showPeelShield && (
+            <div className="card-peel-shield" title="Hover or tap to squeeze-peel your hole cards">
+              <span>HOVER TO PEEL</span>
+            </div>
+          )}
           {player.winEquityPct !== undefined && !player.folded && !player.eliminated && (
             <div
               className="absolute -top-6 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded font-mono text-[10px] font-black tracking-wider whitespace-nowrap border shadow-[0_6px_16px_rgba(0,0,0,0.8)]"
@@ -294,12 +325,18 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
       )}
 
       {/* Floating Live Table Emote Bubble */}
-      {activeEmote && (
-        <div key={activeEmote.id} className="seat-emote-bubble">
-          <EmoteGlyph code={activeEmote.emoji} size={15} />
-          {activeEmote.label && (
-            <span className="seat-emote-label">{activeEmote.label}</span>
-          )}
+      {(activeEmote || iceVeinsFlex) && (
+        <div key={activeEmote?.id ?? 'ice-veins'} className="seat-emote-bubble">
+          {iceVeinsFlex ? (
+            <span className="seat-emote-label text-cyan-200">😎 ICE IN MY VEINS</span>
+          ) : activeEmote ? (
+            <>
+              <EmoteGlyph code={activeEmote.emoji} size={15} />
+              {activeEmote.label && (
+                <span className="seat-emote-label">{activeEmote.label}</span>
+              )}
+            </>
+          ) : null}
         </div>
       )}
 
@@ -469,8 +506,28 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           </button>
         )}
 
-        {/* Vector Emblem Medallion + Countdown Ring */}
-        <div className="avatar-medallion">
+        {/* Vector Emblem Medallion + Countdown Ring (6× tap on Hero avatar -> Ice In My Veins Egg!) */}
+        <div
+          className="avatar-medallion"
+          onClick={(e) => {
+            if (!isHero) return;
+            e.stopPropagation();
+            const now = Date.now();
+            if (now - heroPokesRef.current.last > 2000) {
+              heroPokesRef.current = { count: 1, last: now };
+            } else {
+              heroPokesRef.current = { count: heroPokesRef.current.count + 1, last: now };
+            }
+            if (heroPokesRef.current.count >= 6) {
+              heroPokesRef.current.count = 0;
+              setIceVeinsFlex(true);
+              setTimeout(() => setIceVeinsFlex(false), 3200);
+              onHeroAvatarEgg?.();
+            } else {
+              setHudOpen((v) => !v);
+            }
+          }}
+        >
           {isActive && turnDeadline && (
             <svg className="timer-ring" viewBox="0 0 60 60">
               <circle
@@ -527,6 +584,14 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             <span className="player-name">{player.name}</span>
             {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
+            {isHotStreak && (
+              <span
+                title={`On Fire — ${player.winStreak} consecutive hands won!`}
+                className="px-1 rounded text-[9px] font-mono font-black bg-orange-500/25 text-orange-200 border border-orange-400/60 shrink-0"
+              >
+                🔥{player.winStreak}×
+              </span>
+            )}
             {player.hasSquid !== undefined && !player.eliminated && (
               <span
                 title={
@@ -552,7 +617,11 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
               {player.profile.title}
             </div>
           )}
-          <div className={`player-stack ${player.chips === 0 ? 'is-zero' : ''}`}>
+          <div
+            className={`player-stack ${player.chips === 0 ? 'is-zero' : ''} ${
+              isUnlimited ? '!text-amber-300 tracking-wider drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]' : ''
+            }`}
+          >
             {stackLabel}
           </div>
         </div>

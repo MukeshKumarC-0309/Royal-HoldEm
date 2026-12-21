@@ -84,6 +84,7 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
   EV_CASHOUT: 'EV CASHOUT',
   TOP_UP: 'TOP-UP',
   REBUY: 'REBUY',
+  FOUNDER_MINT: '∞ VAULT',
   UNCALLED_RETURN: 'RETURN',
   ELIMINATED: 'BUSTED',
 };

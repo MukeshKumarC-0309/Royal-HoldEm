@@ -14,18 +14,25 @@ export type SoundKind =
 class CasinoSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private ambientNodes: { oscs: OscillatorNode[]; gain: GainNode } | null = null;
   public muted = false;
   public volume = 0.8; // 0..1
   public soundPack: 'casino' | 'cyber' | 'soft' = 'casino';
   public uiClickSounds = true;
+  public ambientLounge = false;
 
   public configure(opts: {
     muted?: boolean;
     volume?: number;
     soundPack?: 'casino' | 'cyber' | 'soft';
     uiClickSounds?: boolean;
+    ambientLounge?: boolean;
   }): void {
-    if (opts.muted !== undefined) this.muted = opts.muted;
+    if (opts.muted !== undefined) {
+      this.muted = opts.muted;
+      if (this.muted) this.stopAmbientLounge();
+      else if (this.ambientLounge) this.startAmbientLounge();
+    }
     if (opts.volume !== undefined) {
       this.volume = Math.max(0, Math.min(1, opts.volume));
       if (this.masterGain && this.ctx) {
@@ -34,6 +41,138 @@ class CasinoSoundEngine {
     }
     if (opts.soundPack !== undefined) this.soundPack = opts.soundPack;
     if (opts.uiClickSounds !== undefined) this.uiClickSounds = opts.uiClickSounds;
+    if (opts.ambientLounge !== undefined) {
+      this.ambientLounge = opts.ambientLounge;
+      if (this.ambientLounge && !this.muted) this.startAmbientLounge();
+      else this.stopAmbientLounge();
+    }
+  }
+
+  public startAmbientLounge(): void {
+    if (this.ambientNodes || this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.024, ctx.currentTime + 1.2);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      filter.connect(gain).connect(this.outputNode ?? ctx.destination);
+
+      // Warm midnight jazz-lounge minor-9th drone pad (A2, E3, B3, C#4)
+      const freqs = [110, 164.81, 246.94, 277.18];
+      const oscs = freqs.map((f, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        osc.detune.value = (idx - 1.5) * 4;
+        osc.connect(filter);
+        osc.start();
+        return osc;
+      });
+      this.ambientNodes = { oscs, gain };
+    } catch {
+      // Ignore autoplay blocks until user gesture
+    }
+  }
+
+  public stopAmbientLounge(): void {
+    if (!this.ambientNodes) return;
+    const { oscs, gain } = this.ambientNodes;
+    this.ambientNodes = null;
+    try {
+      const now = this.ctx?.currentTime ?? 0;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0.0001, now, 0.12);
+      setTimeout(() => {
+        oscs.forEach((o) => {
+          try {
+            o.stop();
+            o.disconnect();
+          } catch {
+            // ignore
+          }
+        });
+      }, 400);
+    } catch {
+      // ignore
+    }
+  }
+
+  public playSynthNote(freq: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      gain.gain.setValueAtTime(0.095, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+      osc.connect(gain).connect(this.outputNode ?? ctx.destination);
+      osc2.connect(gain);
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 0.44);
+      osc2.stop(now + 0.44);
+    } catch {
+      // ignore
+    }
+  }
+
+  public playChipRiffle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    try {
+      for (let i = 0; i < 6; i++) {
+        const t = now + i * 0.036;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(2600 + i * 190, t);
+        osc.frequency.exponentialRampToValueAtTime(1900, t + 0.04);
+        gain.gain.setValueAtTime(0.055, t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.048);
+        osc.connect(gain).connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.055);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  public playEasterEggChime(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    try {
+      notes.forEach((f, idx) => {
+        const t = now + idx * 0.065;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.46);
+        osc.connect(gain).connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.48);
+      });
+    } catch {
+      // ignore
+    }
   }
 
   private get outputNode(): AudioNode | null {

@@ -282,6 +282,7 @@ export type TransactionType =
   | 'EV_CASHOUT'
   | 'TOP_UP'
   | 'REBUY'
+  | 'FOUNDER_MINT'
   | 'UNCALLED_RETURN'
   | 'ELIMINATED';
 
@@ -378,6 +379,8 @@ export interface PlayerPublicState {
   straddled?: boolean;
   hasSquid?: boolean; // Squid Game: true = still needs a pot win to become Safe
   sitOutNextHand?: boolean;
+  unlimitedBankroll?: boolean; // Exclusive Founder ∞ Unlimited Bankroll mode
+  winStreak?: number; // Consecutive hands won (2+ ignites Hot-Streak Flame Aura)
   timeBankSec: number; // Remaining pro Time Bank reserve (e.g. 30s -> 15s -> 0s)
   shownCards?: boolean; // Player voluntarily flashed hole cards after uncontested win
 }
@@ -564,6 +567,7 @@ export interface CreateRoomPayload {
   startingChips: number;
   turnTimeoutSec: number;
   botCount?: number;
+  founderKey?: string;
 }
 
 export interface JoinRoomPayload {
@@ -571,6 +575,7 @@ export interface JoinRoomPayload {
   playerName: string;
   avatar: string;
   profile?: PlayerProfileMeta;
+  founderKey?: string;
 }
 
 export interface PlayerActionPayload {

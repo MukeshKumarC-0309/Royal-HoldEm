@@ -83,8 +83,10 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
           <div className="grid grid-cols-2 gap-1.5">
             <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
               <div className="text-[9px] font-mono tracking-wider text-slate-400">IN PLAY</div>
-              <div className="font-mono text-xs font-bold text-white mt-0.5">
-                ${state.totalChipsInPlay.toLocaleString()}
+              <div className="font-mono text-xs font-bold text-white mt-0.5 whitespace-nowrap">
+                {rankedPlayers.some((p) => p.unlimitedBankroll)
+                  ? '∞ VIP'
+                  : `$${state.totalChipsInPlay.toLocaleString()}`}
               </div>
             </div>
             <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
@@ -161,7 +163,12 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
               </svg>
               <div className="flex justify-between text-[8.5px] font-mono text-slate-500 mt-0.5">
                 <span>Start</span>
-                <span>Peak ${sparkline.peak.toLocaleString()}</span>
+                <span>
+                  Peak{' '}
+                  {state.yourSeatIndex >= 0 && state.seats[state.yourSeatIndex]?.unlimitedBankroll
+                    ? '∞'
+                    : `$${sparkline.peak.toLocaleString()}`}
+                </span>
               </div>
             </div>
           )}
@@ -197,6 +204,8 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                         className={`font-mono text-[9.5px] ${
                           p.eliminated
                             ? 'text-rose-400'
+                            : p.unlimitedBankroll
+                            ? 'text-amber-300'
                             : net > 0
                             ? 'text-emerald-300'
                             : net < 0
@@ -206,6 +215,8 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                       >
                         {p.eliminated
                           ? 'ELIMINATED'
+                          : p.unlimitedBankroll
+                          ? '∞ Founder Vault'
                           : net === 0
                           ? 'Even'
                           : `${net > 0 ? '+' : '-'}$${Math.abs(net).toLocaleString()}`}
@@ -213,10 +224,14 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                     </div>
                     <span
                       className={`font-mono text-xs font-bold ${
-                        p.chips === 0 ? 'text-rose-400' : 'text-cyan-200'
+                        p.unlimitedBankroll
+                          ? 'text-amber-300'
+                          : p.chips === 0
+                          ? 'text-rose-400'
+                          : 'text-cyan-200'
                       }`}
                     >
-                      ${p.chips.toLocaleString()}
+                      {p.unlimitedBankroll ? '∞' : `$${p.chips.toLocaleString()}`}
                     </span>
                   </div>
                 );

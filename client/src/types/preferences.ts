@@ -8,6 +8,7 @@ export type StackDisplayMode = 'chips' | 'bb' | 'both';
 export type TableLighting = 'studio' | 'neon' | 'spotlight';
 export type UiAccentTheme = 'cyan' | 'amber' | 'emerald' | 'rose' | 'violet';
 export type SoundPackId = 'casino' | 'cyber' | 'soft';
+export type TransitionStyle = 'flip3d' | 'warp' | 'iris' | 'glide';
 
 export interface UserPreferences {
   feltTheme: FeltTheme;
@@ -44,6 +45,9 @@ export interface UserPreferences {
   stackDisplayMode: StackDisplayMode;
   customBetPresets: [number, number, number]; // 3 custom pot-% quick raise triggers
   tableLighting: TableLighting;
+  transitionStyle: TransitionStyle;
+  cardPeelMode: boolean;
+  ambientLounge: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -80,6 +84,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   stackDisplayMode: 'chips',
   customBetPresets: [33, 66, 100],
   tableLighting: 'studio',
+  transitionStyle: 'flip3d',
+  cardPeelMode: false,
+  ambientLounge: false,
 };
 
 const STORAGE_KEY = 'royal_holdem_prefs_v1';

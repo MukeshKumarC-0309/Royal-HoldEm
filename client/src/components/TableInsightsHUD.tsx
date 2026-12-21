@@ -107,10 +107,17 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   const potOddsPct =
     toCall > 0 ? Math.round((toCall / (state.totalPot + toCall)) * 100) : 0;
 
-  const spr =
-    hero && state.totalPot > 0
-      ? (hero.chips / state.totalPot).toFixed(1)
-      : '—';
+  const spr = hero?.unlimitedBankroll
+    ? '∞'
+    : hero && state.totalPot > 0
+    ? (hero.chips / state.totalPot).toFixed(1)
+    : '—';
+  const shortPhase =
+    state.phase === 'PREFLOP'
+      ? 'PRE'
+      : state.phase === 'SHOWDOWN'
+      ? 'SHOW'
+      : state.phase;
 
   const activeOpponents = useMemo(() => {
     return state.seats.filter(
@@ -289,7 +296,7 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
                 SPR / STREET
               </span>
               <span className="font-mono text-[11px] font-bold text-cyan-300 text-right truncate">
-                {spr}× · {state.phase}
+                {spr === '∞' ? '∞' : `${spr}×`} · {shortPhase}
               </span>
             </div>
           )}

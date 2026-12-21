@@ -119,6 +119,20 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
       'In Crazy Pineapple (code PINE3C), every player is dealt 3 hole cards preflop. Right after the 3-card Flop lands, you click 1 of your 3 cards to discard face-down before Flop betting begins!',
   },
   {
+    keywords: ['easter', 'egg', 'eggs', 'secret', 'secrets', 'konami', 'cheat', '72o'],
+    phrases: ['easter egg', 'secret commands', 'hidden features'],
+    answer:
+      'Shhh... 🥚 APEX ROYALE hides 10 secret Easter Eggs! Try the classic Konami Code on your keyboard, play ♠ ♥ ♦ ♣ in order on the loading screen synth pad, tap the loading crown 7×, double-click the pot chips, tap the dealer card shoe 5×, or type /barrelroll, /disco, /confetti, /flip, or /magic8 in live table chat!',
+    action: { label: 'Open Settings (Transition Engine & Intro Replay)', openSettings: true },
+  },
+  {
+    keywords: ['transition', 'transitions', 'peel', 'squeeze', 'ambient', 'lounge', 'riffle'],
+    phrases: ['card peel', 'screen transitions', 'ambient lounge'],
+    answer:
+      'Open Settings → Appearance to choose between 4 transition engines (3D Card Flip, Cyber Warp, Holo Iris, Silk Glide) or replay the interactive Loading Screen anytime! You can also enable VIP Card-Peel Squeeze mode under Player POV, toggle the Ambient Lounge Synth under Audio, and click "Riffle" at live tables to shuffle clay chips.',
+    action: { label: 'Open Settings Center', openSettings: true },
+  },
+  {
     keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '12', 'courchevel', 'irish', 'spit', 'double', 'board', 'plo3'],
     phrases: ['poker modes', 'all 12 modes', 'double board', '3-card omaha', 'courchevel', 'irish poker'],
     answer:

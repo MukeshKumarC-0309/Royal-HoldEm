@@ -61,6 +61,8 @@ export interface InternalPlayer {
   straddled: boolean;
   hasSquid: boolean;
   sitOutNextHand: boolean;
+  unlimitedBankroll: boolean;
+  winStreak: number;
   timeBankSec: number;
   shownCards: boolean;
 }
@@ -75,6 +77,7 @@ export interface PokerTableCallbacks {
 const MAX_SEATS = 6;
 const SHOWDOWN_DELAY_MS = 5600;
 const RUNOUT_STEP_MS = 1150;
+export const FOUNDER_UNLIMITED_STACK = 10_000_000;
 
 export class PokerTable {
   public readonly roomId: string;
@@ -324,6 +327,7 @@ export class PokerTable {
     seatIndex?: number;
     isBot?: boolean;
     chips?: number;
+    unlimitedBankroll?: boolean;
   }): { ok: boolean; error?: string; player?: InternalPlayer } {
     const existing = this.getPlayerById(params.id);
     if (existing) {
@@ -345,7 +349,10 @@ export class PokerTable {
       }
     }
 
-    const buyIn = params.chips ?? this.settings.startingChips;
+    const isUnlimited = Boolean(params.unlimitedBankroll && !params.isBot);
+    const buyIn = isUnlimited
+      ? FOUNDER_UNLIMITED_STACK
+      : params.chips ?? this.settings.startingChips;
     const inActiveHand = this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN';
     const player: InternalPlayer = {
       id: params.id,
@@ -380,6 +387,8 @@ export class PokerTable {
       straddled: false,
       hasSquid: this.squidGameEnabled,
       sitOutNextHand: false,
+      unlimitedBankroll: isUnlimited,
+      winStreak: 0,
       timeBankSec: 30,
       shownCards: false,
     };
@@ -1617,6 +1626,13 @@ export class PokerTable {
     const spinBoost = this.spinMultiplier > 1 ? this.spinMultiplier : 1;
 
     for (const p of this.getSeatedPlayers()) {
+      // Auto-replenish exclusive Founder Unlimited Bankroll so Founder never busts out
+      if (p.unlimitedBankroll && !p.isBot && p.chips < FOUNDER_UNLIMITED_STACK) {
+        p.chips = FOUNDER_UNLIMITED_STACK;
+        p.eliminated = false;
+        p.eliminatedAtHand = undefined;
+        continue;
+      }
       if (!p.eliminated && p.chips <= 0) {
         p.chips = 0;
         p.eliminated = true;
@@ -1819,6 +1835,7 @@ export class PokerTable {
       this.badBeatJackpot += Math.max(5, Math.floor(totalPot * 0.02));
       this.maybeAwardSevenDeuceBounty(winner);
       this.processSquidProgress([winner.id]);
+      this.updateWinStreaks([winner.id]);
     }
 
     this.processEliminations(winner);
@@ -2042,6 +2059,7 @@ export class PokerTable {
     }
     const uniqueWinnerIds = Array.from(new Set(winnersList.map((w) => w.playerId)));
     this.processSquidProgress(uniqueWinnerIds);
+    this.updateWinStreaks(uniqueWinnerIds);
     this.processEliminations(mainWinner);
     this.checkForChampion();
     this.callbacks.onStateChange();
@@ -2363,6 +2381,89 @@ export class PokerTable {
     this.callbacks.onSoundEvent?.('chip');
     this.callbacks.onStateChange();
     return { ok: true, added };
+  }
+
+  private updateWinStreaks(winnerIds: string[]): void {
+    const winnerSet = new Set(winnerIds);
+    for (const p of this.getSeatedPlayers()) {
+      if (!this.dealtInHandIds.has(p.id)) continue;
+      if (winnerSet.has(p.id)) {
+        p.winStreak = (p.winStreak ?? 0) + 1;
+      } else {
+        p.winStreak = 0;
+      }
+    }
+  }
+
+  /**
+   * Exclusive Founder Unlimited Bankroll activation / toggle for the owner alone.
+   */
+  public setFounderUnlimited(
+    playerId: string,
+    enabled: boolean
+  ): { ok: boolean; unlimited?: boolean; error?: string } {
+    const player = this.getPlayerById(playerId);
+    if (!player || player.isBot) {
+      return { ok: false, error: 'You must be seated at the table.' };
+    }
+    const before = player.chips;
+    player.unlimitedBankroll = enabled;
+    if (enabled) {
+      player.chips = Math.max(player.chips, FOUNDER_UNLIMITED_STACK);
+      player.eliminated = false;
+      player.eliminatedAtHand = undefined;
+      player.sittingOut = false;
+      player.timeBankSec = 30;
+      this.champion = null;
+      this.recordTransaction({
+        player,
+        type: 'FOUNDER_MINT',
+        delta: Math.max(0, player.chips - before),
+        balanceBefore: before,
+        balanceAfter: player.chips,
+        note: '∞ Founder Unlimited Bankroll Activated',
+        street: 'SYSTEM',
+      });
+      this.addLog(`∞ ${player.name} unlocked Founder Unlimited Vault!`, 'system');
+    } else if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN') {
+      player.chips = this.settings.startingChips;
+      this.addLog(`${player.name} switched to standard $${this.settings.startingChips.toLocaleString()} stack.`, 'system');
+    }
+    this.callbacks.onSoundEvent?.('chip');
+    this.callbacks.onStateChange();
+    return { ok: true, unlimited: enabled };
+  }
+
+  /**
+   * Exclusive Founder Instant Chip Mint (+custom amount into seated stack).
+   */
+  public founderMintChips(
+    playerId: string,
+    amount: number
+  ): { ok: boolean; chips?: number; error?: string } {
+    const player = this.getPlayerById(playerId);
+    if (!player || player.isBot) {
+      return { ok: false, error: 'You must be seated at the table.' };
+    }
+    const safeAdd = Math.max(1000, Math.min(50_000_000, Math.floor(amount)));
+    const before = player.chips;
+    player.chips += safeAdd;
+    player.unlimitedBankroll = true;
+    player.eliminated = false;
+    player.eliminatedAtHand = undefined;
+    this.recordTransaction({
+      player,
+      type: 'FOUNDER_MINT',
+      delta: safeAdd,
+      balanceBefore: before,
+      balanceAfter: player.chips,
+      note: `∞ Founder Vault Mint (+$${safeAdd.toLocaleString()})`,
+      street: 'SYSTEM',
+    });
+    this.addLog(`∞ ${player.name} minted +$${safeAdd.toLocaleString()} from Founder Vault.`, 'system');
+    this.callbacks.onSoundEvent?.('chip');
+    this.callbacks.onStateChange();
+    return { ok: true, chips: player.chips };
   }
 
   public setStraddleEnabled(enabled: boolean): void {
@@ -2786,6 +2887,8 @@ export class PokerTable {
         straddled: p.straddled,
         hasSquid: this.squidGameEnabled ? p.hasSquid : undefined,
         sitOutNextHand: p.sitOutNextHand,
+        unlimitedBankroll: p.unlimitedBankroll || undefined,
+        winStreak: p.winStreak > 0 ? p.winStreak : undefined,
         timeBankSec: p.timeBankSec,
         shownCards: p.shownCards,
       };

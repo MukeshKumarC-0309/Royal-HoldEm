@@ -114,6 +114,9 @@ interface LobbyViewProps {
   prefs: UserPreferences;
   profile: StoredPlayerProfile;
   careerStats: CareerStats;
+  isFounderUnlimited?: boolean;
+  discoveredEggsCount?: number;
+  onOpenFounderVault?: () => void;
   onUpdateProfile: (patch: Partial<StoredPlayerProfile>) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onResetPrefs: () => void;
@@ -164,25 +167,48 @@ const BOT_FILL_OPTIONS = [
   { count: 5, label: '5 Bots (Full 6-Max)' },
 ];
 
-const tabFlipVariants = {
-  enter: (dir: number) => ({
-    opacity: 0,
-    x: dir * 64,
-    rotateY: dir * 16,
-    scale: 0.96,
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-    rotateY: 0,
-    scale: 1,
-  },
-  exit: (dir: number) => ({
-    opacity: 0,
-    x: dir * -64,
-    rotateY: dir * -16,
-    scale: 0.96,
-  }),
+const getTabVariants = (style: UserPreferences['transitionStyle']) => {
+  if (style === 'warp') {
+    return {
+      enter: () => ({ opacity: 0, scale: 1.08, filter: 'blur(10px)' }),
+      center: { opacity: 1, scale: 1, filter: 'blur(0px)' },
+      exit: () => ({ opacity: 0, scale: 0.92, filter: 'blur(10px)' }),
+    };
+  }
+  if (style === 'iris') {
+    return {
+      enter: () => ({ opacity: 0, clipPath: 'inset(0% 50% 0% 50%)', scale: 0.98 }),
+      center: { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', scale: 1 },
+      exit: () => ({ opacity: 0, clipPath: 'inset(50% 0% 50% 0%)', scale: 0.98 }),
+    };
+  }
+  if (style === 'glide') {
+    return {
+      enter: (dir: number) => ({ opacity: 0, x: dir * 48, y: 10 }),
+      center: { opacity: 1, x: 0, y: 0 },
+      exit: (dir: number) => ({ opacity: 0, x: dir * -48, y: -10 }),
+    };
+  }
+  return {
+    enter: (dir: number) => ({
+      opacity: 0,
+      x: dir * 64,
+      rotateY: dir * 16,
+      scale: 0.96,
+    }),
+    center: {
+      opacity: 1,
+      x: 0,
+      rotateY: 0,
+      scale: 1,
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: dir * -64,
+      rotateY: dir * -16,
+      scale: 0.96,
+    }),
+  };
 };
 
 export const LobbyView: React.FC<LobbyViewProps> = ({
@@ -194,6 +220,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   prefs,
   profile,
   careerStats,
+  isFounderUnlimited = false,
+  discoveredEggsCount = 0,
+  onOpenFounderVault,
   onUpdateProfile,
   onUpdatePrefs,
   onResetPrefs,
@@ -222,6 +251,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const logoTapsRef = useRef<{ count: number; last: number }>({ count: 0, last: 0 });
+  const tabFlipVariants = getTabVariants(prefs.transitionStyle);
+
+  const handleBrandClick = () => {
+    const now = Date.now();
+    if (now - logoTapsRef.current.last > 1800) {
+      logoTapsRef.current = { count: 1, last: now };
+    } else {
+      logoTapsRef.current = { count: logoTapsRef.current.count + 1, last: now };
+    }
+    if (logoTapsRef.current.count >= 5) {
+      logoTapsRef.current.count = 0;
+      soundEngine.playEasterEggChime();
+      onOpenFounderVault?.();
+      return;
+    }
+    switchNav('home');
+  };
 
   const playerName = profile.name;
   const avatar = profile.avatar;
@@ -436,10 +483,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
       {/* Precision Balanced 3-Zone Header with Championship Dock Rail */}
       <header className="relative z-30 h-[62px] px-3 xl:px-4 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-black/45 backdrop-blur-2xl">
-        {/* Left: Brand Lockup */}
+        {/* Left: Brand Lockup (5× secret tap unlocks Founder Vault Terminal) */}
         <button
           type="button"
-          onClick={() => switchNav('home')}
+          onClick={handleBrandClick}
           className="flex items-center gap-2.5 shrink-0 group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400/20 via-amber-400/10 to-indigo-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_22px_rgba(34,211,238,0.28)] group-hover:border-amber-300/60 transition">
@@ -540,16 +587,37 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <Pencil size={9} className="text-cyan-300/60 shrink-0 pointer-events-none" />
             </div>
 
-            {/* Live Arcade Bankroll & VIP Chip Pill */}
+            {/* Live Arcade Bankroll & Exclusive Founder ∞ Pill */}
             <button
               type="button"
-              onClick={() => switchNav('arcade')}
-              title={`Arcade Bankroll: $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()} · VIP ${vipRank.title}`}
-              className="hidden lg:inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-black/45 border border-amber-400/35 hover:border-amber-300 text-amber-200 font-mono text-[10px] font-extrabold tracking-tight transition cursor-pointer shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+              onClick={() => {
+                if (isFounderUnlimited) {
+                  soundEngine.play('click');
+                  onOpenFounderVault?.();
+                } else {
+                  switchNav('arcade');
+                }
+              }}
+              title={
+                isFounderUnlimited
+                  ? `∞ Founder Unlimited Vault Active · ${discoveredEggsCount}/10 Secrets Found (Click to open Vault)`
+                  : `Arcade Bankroll: $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()} · VIP ${vipRank.title}`
+              }
+              className={`hidden lg:inline-flex items-center gap-1 h-7 px-2 rounded-lg font-mono text-[10px] font-extrabold tracking-tight transition cursor-pointer shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] ${
+                isFounderUnlimited
+                  ? 'bg-gradient-to-r from-amber-400/25 via-yellow-300/20 to-cyan-400/20 border border-amber-300/80 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.3)] hover:scale-105'
+                  : 'bg-black/45 border border-amber-400/35 hover:border-amber-300 text-amber-200'
+              }`}
             >
-              <Coins size={11} className="text-amber-300 shrink-0" />
+              {isFounderUnlimited ? (
+                <Crown size={11} className="text-amber-300 shrink-0" />
+              ) : (
+                <Coins size={11} className="text-amber-300 shrink-0" />
+              )}
               <span>
-                {(careerStats.arcadeBankroll ?? 10000) >= 1000
+                {isFounderUnlimited
+                  ? '∞ VIP'
+                  : (careerStats.arcadeBankroll ?? 10000) >= 1000
                   ? `$${((careerStats.arcadeBankroll ?? 10000) / 1000).toFixed(1)}k`
                   : `$${careerStats.arcadeBankroll ?? 0}`}
               </span>
@@ -1023,6 +1091,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <ArcadeTab
               bankroll={careerStats.arcadeBankroll ?? 10000}
               connected={connected}
+              isFounderUnlimited={isFounderUnlimited}
               onBalanceDelta={onArcadeDelta}
               onTopUp={onArcadeTopUp}
             />
@@ -1502,6 +1571,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               ) : (
                 <VaultArmoryShop
                   arcadeBankroll={careerStats.arcadeBankroll ?? 10000}
+                  isFounderUnlimited={isFounderUnlimited}
                   profile={profile}
                   prefs={prefs}
                   onSpendChips={onArcadeDelta}

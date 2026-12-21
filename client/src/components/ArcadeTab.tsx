@@ -49,6 +49,7 @@ type ArcadeGame =
 interface ArcadeTabProps {
   bankroll: number;
   connected: boolean;
+  isFounderUnlimited?: boolean;
   onBalanceDelta: (delta: number, xpGain: number) => void;
   onTopUp: () => void;
 }
@@ -284,6 +285,7 @@ function cmpTuple(a: number[], b: number[]): number {
 
 export const ArcadeTab: React.FC<ArcadeTabProps> = ({
   bankroll,
+  isFounderUnlimited = false,
   onBalanceDelta,
   onTopUp,
 }) => {
@@ -641,19 +643,33 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-black/50 border border-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.12)]">
-            <Coins size={16} className="text-amber-300" />
+          <div
+            className={`flex items-center gap-2.5 px-4 py-2 rounded-xl border ${
+              isFounderUnlimited
+                ? 'bg-gradient-to-r from-amber-500/20 via-black/60 to-cyan-500/15 border-amber-300/70 shadow-[0_0_28px_rgba(251,191,36,0.22)]'
+                : 'bg-black/50 border-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.12)]'
+            }`}
+          >
+            {isFounderUnlimited ? (
+              <Crown size={16} className="text-amber-300" />
+            ) : (
+              <Coins size={16} className="text-amber-300" />
+            )}
             <div>
               <div className="text-[9px] font-mono uppercase tracking-widest text-slate-400">
-                Arcade Bankroll
+                {isFounderUnlimited ? 'Founder Unlimited Vault' : 'Arcade Bankroll'}
               </div>
-              <div className="font-mono text-base font-extrabold text-emerald-300">
-                ${bankroll.toLocaleString()}
+              <div
+                className={`font-mono text-base font-extrabold ${
+                  isFounderUnlimited ? 'text-amber-200' : 'text-emerald-300'
+                }`}
+              >
+                {isFounderUnlimited ? '∞ UNLIMITED' : `$${bankroll.toLocaleString()}`}
               </div>
             </div>
           </div>
 
-          {bankroll < 1000 && (
+          {!isFounderUnlimited && bankroll < 1000 && (
             <button
               type="button"
               onClick={() => {
@@ -721,7 +737,10 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
           <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 mr-1">
             Wager:
           </span>
-          {[50, 100, 250, 500, 1000].map((amt) => (
+          {(isFounderUnlimited
+            ? [50, 100, 250, 500, 1000, 5000, 25000, 100000]
+            : [50, 100, 250, 500, 1000]
+          ).map((amt) => (
             <button
               key={amt}
               type="button"
@@ -729,11 +748,15 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
                 soundEngine.play('click');
                 setBet(amt);
               }}
-              className={`quick-bet-btn px-3 py-1.5 text-xs font-bold text-slate-200 cursor-pointer ${
-                bet === amt ? 'is-selected' : ''
+              className={`quick-bet-btn px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                bet === amt
+                  ? 'is-selected text-white'
+                  : amt >= 5000
+                  ? 'text-amber-200 border-amber-400/45'
+                  : 'text-slate-200'
               }`}
             >
-              ${amt}
+              {amt >= 1000 ? `$${amt / 1000}K` : `$${amt}`}
             </button>
           ))}
         </div>

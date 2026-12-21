@@ -746,4 +746,72 @@ describe('PokerTable Engine', () => {
     expect(table.getPlayerById('p2')!.chips).toBe(900);
     expect(table.transactions.some((t) => t.type === 'CHOP_DEAL')).toBe(true);
   });
+
+  it('Founder Unlimited Bankroll grants $10M auto-refill exclusively to Founder while opponents remain finite', () => {
+    const table = makeTable({ startingChips: 1000, smallBlind: 25, bigBlind: 50 });
+    table.sitPlayer({
+      id: 'founder',
+      socketId: 's1',
+      name: 'Founder',
+      avatar: 'A',
+      seatIndex: 0,
+      unlimitedBankroll: true,
+    });
+    table.sitPlayer({
+      id: 'guest',
+      socketId: 's2',
+      name: 'Guest',
+      avatar: 'B',
+      seatIndex: 1,
+      isBot: true,
+    });
+
+    const founder = table.getPlayerById('founder')!;
+    const guest = table.getPlayerById('guest')!;
+    expect(founder.unlimitedBankroll).toBe(true);
+    expect(founder.chips).toBe(10_000_000);
+    expect(guest.unlimitedBankroll).toBe(false);
+    expect(guest.chips).toBe(1000);
+
+    // Bots can never activate Founder Unlimited
+    expect(table.setFounderUnlimited('guest', true).ok).toBe(false);
+
+    // Minting chips works for Founder
+    const mintRes = table.founderMintChips('founder', 500_000);
+    expect(mintRes.ok).toBe(true);
+    expect(founder.chips).toBe(10_500_000);
+    expect(table.transactions.some((t) => t.type === 'FOUNDER_MINT')).toBe(true);
+
+    // If Founder loses chips and finishes a hand, stack auto-replenishes back to >= $10M
+    founder.chips = 500;
+    table.startNewHand();
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'fold');
+    expect(founder.chips).toBeGreaterThanOrEqual(10_000_000);
+    expect(founder.eliminated).toBe(false);
+  });
+
+  it('Tracks consecutive winStreak for Hot-Streak Flame Aura and resets on loss', () => {
+    const table = makeTable({ startingChips: 2000, smallBlind: 25, bigBlind: 50 });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', seatIndex: 1 });
+
+    // Hand 1: force p1 to win uncontested
+    table.startNewHand();
+    if (table.seats[table.activeSeatIndex]!.id === 'p1') {
+      table.handleAction('p1', 'call');
+    }
+    table.handleAction('p2', 'fold');
+    expect(table.getPlayerById('p1')!.winStreak).toBe(1);
+    expect(table.getPlayerById('p2')!.winStreak).toBe(0);
+
+    // Hand 2: force p1 to win again -> winStreak reaches 2 (Hot-Streak Flame!)
+    table.startNewHand();
+    if (table.seats[table.activeSeatIndex]!.id === 'p1') {
+      table.handleAction('p1', 'call');
+    }
+    table.handleAction('p2', 'fold');
+    expect(table.getPlayerById('p1')!.winStreak).toBe(2);
+    const pub = table.getStateForPlayer('p1', 'p1');
+    expect(pub.seats[0]?.winStreak).toBe(2);
+  });
 });

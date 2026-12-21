@@ -18,9 +18,27 @@ interface RoomEntry {
   table: PokerTable;
   hostPlayerId: string | null;
   chat: ChatMessage[];
-  spectators: Map<string, { playerId: string; name: string; avatar: string; profile?: PlayerProfileMeta }>; // socketId -> info
+  spectators: Map<
+    string,
+    {
+      playerId: string;
+      name: string;
+      avatar: string;
+      profile?: PlayerProfileMeta;
+      isFounder?: boolean;
+    }
+  >; // socketId -> info
   botTimer: ReturnType<typeof setTimeout> | null;
   createdAt: number;
+}
+
+const FOUNDER_KEYS = new Set(
+  [process.env.FOUNDER_SECRET || '0309', '0309', 'APEXINF'].map((k) => k.trim().toUpperCase())
+);
+
+export function isValidFounderKey(key?: string): boolean {
+  if (!key || typeof key !== 'string') return false;
+  return FOUNDER_KEYS.has(key.trim().toUpperCase());
 }
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -279,7 +297,8 @@ export class RoomManager {
     roomId: string,
     playerName: string,
     avatar: string,
-    profile?: PlayerProfileMeta
+    profile?: PlayerProfileMeta,
+    founderKey?: string
   ): { ok: boolean; error?: string; playerId?: string; roomId?: string } {
     const normalizedId = roomId.trim().toUpperCase();
     const entry = this.rooms.get(normalizedId);
@@ -291,7 +310,8 @@ export class RoomManager {
     this.leaveRoom(socketId);
 
     const playerId = crypto.randomUUID();
-    entry.spectators.set(socketId, { playerId, name: playerName, avatar, profile });
+    const isFounder = isValidFounderKey(founderKey);
+    entry.spectators.set(socketId, { playerId, name: playerName, avatar, profile, isFounder });
     this.socketToRoom.set(socketId, { roomId: normalizedId, playerId });
 
     // First human in the room becomes the Host/Admin
@@ -369,6 +389,7 @@ export class RoomManager {
       profile: info.profile,
       seatIndex,
       isBot: false,
+      unlimitedBankroll: Boolean(info.isFounder),
     });
     if (res.ok) {
       this.broadcastRoomList();
@@ -750,6 +771,49 @@ export class RoomManager {
     entry.hostPlayerId = target.id;
     this.broadcastRoomState(membership.roomId);
     return { ok: true };
+  }
+
+  public activateFounderVault(
+    socketId: string,
+    secretKey: string,
+    enabled = true
+  ): { ok: boolean; unlimited?: boolean; error?: string } {
+    if (!isValidFounderKey(secretKey)) {
+      return { ok: false, error: 'Invalid Founder Vault key.' };
+    }
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: true, unlimited: enabled };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: true, unlimited: enabled };
+
+    const spec = entry.spectators.get(socketId);
+    if (spec) spec.isFounder = enabled;
+
+    const seated = entry.table.getPlayerById(membership.playerId);
+    if (!seated) {
+      this.broadcastRoomState(membership.roomId);
+      return { ok: true, unlimited: enabled };
+    }
+    return entry.table.setFounderUnlimited(membership.playerId, enabled);
+  }
+
+  public founderMintChips(
+    socketId: string,
+    secretKey: string,
+    amount: number
+  ): { ok: boolean; chips?: number; error?: string } {
+    if (!isValidFounderKey(secretKey)) {
+      return { ok: false, error: 'Invalid Founder Vault key.' };
+    }
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    const spec = entry.spectators.get(socketId);
+    if (spec) spec.isFounder = true;
+
+    return entry.table.founderMintChips(membership.playerId, amount);
   }
 
   public sendThrowable(

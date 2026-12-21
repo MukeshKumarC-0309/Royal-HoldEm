@@ -7,6 +7,7 @@ import { soundEngine } from '../utils/soundEngine';
 
 interface VaultArmoryShopProps {
   arcadeBankroll: number;
+  isFounderUnlimited?: boolean;
   profile: StoredPlayerProfile;
   prefs: UserPreferences;
   onSpendChips: (cost: number, xpBonus: number) => void;
@@ -104,6 +105,7 @@ const OWNED_KEY = 'apex_armory_owned_v1';
 
 export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
   arcadeBankroll,
+  isFounderUnlimited = false,
   onSpendChips,
   onEquipProfile,
   onEquipPrefs,
@@ -121,9 +123,9 @@ export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
   const buyOrEquip = (item: ShopItem) => {
     const isOwned = owned.includes(item.id);
     if (!isOwned) {
-      if (arcadeBankroll < item.cost) return;
+      if (!isFounderUnlimited && arcadeBankroll < item.cost) return;
       soundEngine.play('fanfare');
-      onSpendChips(-item.cost, 80);
+      onSpendChips(isFounderUnlimited ? 0 : -item.cost, 80);
       const next = [...owned, item.id];
       setOwned(next);
       try {
@@ -156,8 +158,14 @@ export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
           </h3>
         </div>
         <div className="px-3.5 py-1.5 rounded-xl bg-black/55 border border-amber-400/45 font-mono text-xs font-bold text-amber-200 flex items-center gap-1.5">
-          <Coins size={13} className="text-amber-300" />
-          <span>${arcadeBankroll.toLocaleString()} Chips</span>
+          {isFounderUnlimited ? (
+            <Crown size={13} className="text-amber-300" />
+          ) : (
+            <Coins size={13} className="text-amber-300" />
+          )}
+          <span>
+            {isFounderUnlimited ? '∞ UNLIMITED (FOUNDER)' : `$${arcadeBankroll.toLocaleString()} Chips`}
+          </span>
         </div>
       </div>
 
@@ -170,7 +178,7 @@ export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {ARMORY_ITEMS.map((item) => {
           const isOwned = owned.includes(item.id);
-          const canAfford = arcadeBankroll >= item.cost;
+          const canAfford = isFounderUnlimited || arcadeBankroll >= item.cost;
           const rarityColor =
             item.rarity === 'MYTHIC'
               ? 'text-amber-300 border-amber-400/50 bg-amber-400/15'
@@ -219,7 +227,8 @@ export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
                   </>
                 ) : (
                   <>
-                    <Lock size={12} /> Unlock · ${item.cost.toLocaleString()}
+                    <Lock size={12} />{' '}
+                    {isFounderUnlimited ? 'Unlock · ∞ FREE' : `Unlock · $${item.cost.toLocaleString()}`}
                   </>
                 )}
               </button>

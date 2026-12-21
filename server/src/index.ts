@@ -145,7 +145,8 @@ io.on('connection', (socket) => {
           roomId,
           playerName,
           payload.avatar || 'crest-apex',
-          sanitizeProfile(payload.profile)
+          sanitizeProfile(payload.profile),
+          payload.founderKey
         );
         if (joinRes.ok) {
           roomManager.takeSeat(socket.id, 0);
@@ -186,7 +187,8 @@ io.on('connection', (socket) => {
         code,
         playerName,
         payload.avatar || 'crest-apex',
-        sanitizeProfile(payload.profile)
+        sanitizeProfile(payload.profile),
+        payload.founderKey
       );
       cb?.(res);
     }
@@ -324,6 +326,36 @@ io.on('connection', (socket) => {
     const res = roomManager.toggleSitOut(socket.id);
     cb?.(res);
   });
+
+  socket.on(
+    'player:activateFounderVault',
+    (
+      payload: { secretKey: string; enabled?: boolean },
+      cb?: (res: { ok: boolean; unlimited?: boolean; error?: string }) => void
+    ) => {
+      const res = roomManager.activateFounderVault(
+        socket.id,
+        String(payload?.secretKey || ''),
+        payload?.enabled ?? true
+      );
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'player:founderMint',
+    (
+      payload: { secretKey: string; amount?: number },
+      cb?: (res: { ok: boolean; chips?: number; error?: string }) => void
+    ) => {
+      const res = roomManager.founderMintChips(
+        socket.id,
+        String(payload?.secretKey || ''),
+        Number(payload?.amount || 1_000_000)
+      );
+      cb?.(res);
+    }
+  );
 
   socket.on(
     'host:executeChopDeal',

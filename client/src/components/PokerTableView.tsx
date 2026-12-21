@@ -76,6 +76,14 @@ interface PokerTableViewProps {
   activeThrowables: TableThrowableEvent[];
   prefs: UserPreferences;
   signatureMotto?: string;
+  isFounderUnlimited?: boolean;
+  tableBarrelSeq?: number;
+  tableDiscoActive?: boolean;
+  onOpenFounderVault?: () => void;
+  onDiscoverEgg?: (eggId: string) => void;
+  onTriggerEggFx?: (
+    kind: 'matrix' | 'confetti' | 'mirage' | 'coin' | 'disco' | 'barrel' | 'loader'
+  ) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onFeltThemeChange: (t: FeltTheme) => void;
   onToggleMute: () => void;
@@ -126,6 +134,12 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   activeThrowables,
   prefs,
   signatureMotto,
+  isFounderUnlimited = false,
+  tableBarrelSeq = 0,
+  tableDiscoActive = false,
+  onOpenFounderVault,
+  onDiscoverEgg,
+  onTriggerEggFx,
   onUpdatePrefs,
   onFeltThemeChange,
   onToggleMute,
@@ -168,6 +182,53 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('ledger');
+  const [streetBanner, setStreetBanner] = useState<string | null>(null);
+  const [dealerQuip, setDealerQuip] = useState<string | null>(null);
+  const [barrelRolling, setBarrelRolling] = useState(false);
+  const prevPhaseRef = useRef(state.phase);
+  const shoeTapsRef = useRef<{ count: number; last: number }>({ count: 0, last: 0 });
+
+  // Live holographic street-transition sweep banner
+  useEffect(() => {
+    if (prevPhaseRef.current === state.phase) return;
+    prevPhaseRef.current = state.phase;
+    const labels: Partial<Record<typeof state.phase, string>> = {
+      FLOP: '⚡ FLOP DEALT',
+      TURN: '⚡ THE TURN',
+      RIVER: '🔥 THE RIVER',
+      SHOWDOWN: '👑 SHOWDOWN',
+    };
+    const msg = labels[state.phase];
+    if (!msg) return;
+    setStreetBanner(msg);
+    const t = window.setTimeout(() => setStreetBanner(null), 1150);
+    return () => window.clearTimeout(t);
+  }, [state.phase]);
+
+  // 360° Barrel Roll Easter Egg animation trigger
+  useEffect(() => {
+    if (tableBarrelSeq <= 0) return;
+    setBarrelRolling(true);
+    const t = window.setTimeout(() => setBarrelRolling(false), 1250);
+    return () => window.clearTimeout(t);
+  }, [tableBarrelSeq]);
+
+  const handleShoeTap = () => {
+    const now = Date.now();
+    if (now - shoeTapsRef.current.last > 2000) {
+      shoeTapsRef.current = { count: 1, last: now };
+    } else {
+      shoeTapsRef.current = { count: shoeTapsRef.current.count + 1, last: now };
+    }
+    soundEngine.play('deal');
+    if (shoeTapsRef.current.count >= 5) {
+      shoeTapsRef.current.count = 0;
+      setDealerQuip('Dealer: Hey! Hands off the burn deck! 👀');
+      setTimeout(() => setDealerQuip(null), 3200);
+      onDiscoverEgg?.('shoe_peek_caught');
+      onTriggerEggFx?.('mirage');
+    }
+  };
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -695,6 +756,19 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           <div className="cyber-hud-shell">
             <div className="cyber-hud-inner flex items-center h-8 px-1 gap-0.5 bg-[#070c17]/95">
+              {isFounderUnlimited && onOpenFounderVault && (
+                <button
+                  className="cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center bg-amber-400/20 text-amber-200 hover:bg-amber-400/35 cursor-pointer"
+                  onClick={() => {
+                    soundEngine.play('chip');
+                    onOpenFounderVault();
+                  }}
+                  title="∞ Founder Unlimited Vault & Secret Codex (Owner Only)"
+                >
+                  <Crown size={13} className="text-amber-300" />
+                </button>
+              )}
+
               {state.isHost && (
                 <button
                   className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
@@ -860,9 +934,17 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         )}
 
         <div className="table-stage-center">
-          <div className={`poker-table-container pov-cam--${prefs.tableCameraPov}`}>
+          <div
+            className={`poker-table-container pov-cam--${prefs.tableCameraPov} ${
+              barrelRolling ? 'table-barrel-roll' : ''
+            }`}
+          >
           <div className="poker-table-outer-shadow" />
-          <div className={`poker-table-rail theme-rail--${prefs.railTheme}`}>
+          <div
+            className={`poker-table-rail theme-rail--${prefs.railTheme} ${
+              tableDiscoActive ? 'rail-disco-rave' : ''
+            }`}
+          >
             <div className="cupholder cupholder--tl" />
             <div className="cupholder cupholder--tr" />
             <div className="cupholder cupholder--bl" />
@@ -884,11 +966,20 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       <span className="rack-tube rack-tube--purple" />
                       <span className="rack-tube rack-tube--gold" />
                     </div>
-                    <div className="dealer-shoe" title="52-Card Linen Deck">
+                    <div
+                      className="dealer-shoe cursor-pointer"
+                      onClick={handleShoeTap}
+                      title="52-Card Linen Deck"
+                    >
                       <div className="shoe-card shoe-card--3" />
                       <div className="shoe-card shoe-card--2" />
                       <div className="shoe-card shoe-card--1" />
                     </div>
+                    {dealerQuip && (
+                      <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 z-40 px-2.5 py-1 rounded-full bg-[#090d18]/95 border border-amber-400/65 text-[10px] font-mono font-bold text-amber-200 whitespace-nowrap shadow-xl">
+                        {dealerQuip}
+                      </div>
+                    )}
                     {burnCount > 0 && (
                       <div className="burn-pile" title={`${burnCount} Burn Card(s)`}>
                         {Array.from({ length: burnCount }).map((_, i) => (
@@ -925,6 +1016,13 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                     </span>
                   </div>
 
+                  {/* Street Sweep Transition Banner */}
+                  {streetBanner && (
+                    <div className="street-sweep-pill pointer-events-none">
+                      {streetBanner}
+                    </div>
+                  )}
+
                   {/* Center Pot & Board Area */}
                   <div
                     className={`table-center-stage ${
@@ -943,12 +1041,22 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       <div className="pot-header-inline">
                         <span className="phase-badge">{phaseLabel[state.phase]}</span>
                         {state.totalPot > 0 && (
-                          <ChipStack
-                            amount={state.totalPot}
-                            size="md"
-                            label="POT"
-                            className="center-pot-chips"
-                          />
+                          <div
+                            onDoubleClick={() => {
+                              soundEngine.playEasterEggChime();
+                              onDiscoverEgg?.('pot_magnet_click');
+                              onTriggerEggFx?.('confetti');
+                            }}
+                            title="Double-click pot chips for a lucky surprise"
+                            className="cursor-pointer"
+                          >
+                            <ChipStack
+                              amount={state.totalPot}
+                              size="md"
+                              label="POT"
+                              className="center-pot-chips"
+                            />
+                          </div>
                         )}
                       </div>
                       {state.totalPot > 0 && state.pots.length > 1 && (
@@ -1148,11 +1256,16 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               effectiveBigBlind={state.effectiveBigBlind}
               heroCardScale={prefs.heroCardScale}
               stackDisplayMode={prefs.stackDisplayMode}
+              cardPeelMode={prefs.cardPeelMode}
               winnerInfo={player ? winnerByPlayerId.get(player.id) : undefined}
               activeEmote={prefs.muteEmotes ? undefined : activeEmotes[serverSeatIndex]}
               canSitHere={!isSeated}
               canManageBots={state.isHost}
               isTableHost={Boolean(player && player.id === state.hostPlayerId)}
+              onHeroAvatarEgg={() => {
+                onDiscoverEgg?.('hero_ice_veins');
+                onTriggerEggFx?.('mirage');
+              }}
               onTakeSeat={onTakeSeat}
               onAddBot={onAddBot}
               onRemoveBot={onRemoveBot}

@@ -92,6 +92,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const [betUnitBB, setBetUnitBB] = useState(false);
   const [preAction, setPreAction] = useState<PreActionMode>(null);
   const [pendingAllIn, setPendingAllIn] = useState(false);
+  const [riffleCount, setRiffleCount] = useState(0);
+  const [riffling, setRiffling] = useState(false);
+
+  const handleRiffleFidget = () => {
+    soundEngine.playChipRiffle();
+    setRiffleCount((n) => n + 1);
+    setRiffling(true);
+    window.setTimeout(() => setRiffling(false), 380);
+  };
 
   // QoL Phase 11: Auto Top-Up between hands when stack dips below 60% of starting chips
   useEffect(() => {
@@ -158,6 +167,12 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   }, [isMyTurn, preAction, isAllInOrFold, toCall, onAction]);
 
   const potAfterCall = Math.max(state.settings.bigBlind * 2, state.totalPot + toCall);
+  const sliderMax = hero?.unlimitedBankroll
+    ? Math.min(
+        maxTotalBet,
+        Math.max(minBetTarget * 12, state.settings.startingChips * 6, potAfterCall * 8)
+      )
+    : maxTotalBet;
   const clampBet = (v: number) =>
     Math.max(minBetTarget, Math.min(maxTotalBet, Math.round(v)));
 
@@ -427,6 +442,19 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           </button>
         )}
 
+        {/* Tactile Poker Chip-Riffle Fidget Toy */}
+        <button
+          type="button"
+          onClick={handleRiffleFidget}
+          title="Riffle clay poker chips while waiting!"
+          className={`quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold text-amber-200 border-amber-400/35 inline-flex items-center gap-1 cursor-pointer ${
+            riffling ? 'chip-riffle-anim' : ''
+          }`}
+        >
+          <Coins size={11} className="text-amber-300" />
+          <span>Riffle{riffleCount > 0 ? ` ×${riffleCount}` : ''}</span>
+        </button>
+
         {state.canTopUp && onTopUp && (
           <button
             type="button"
@@ -538,7 +566,9 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <Flame size={14} />
             <span className="btn-label">
               {pendingAllIn
-                ? `CONFIRM ALL-IN $${stackMax.toLocaleString()}?`
+                ? `CONFIRM ALL-IN ${hero.unlimitedBankroll ? '∞' : `$${stackMax.toLocaleString()}`}?`
+                : hero.unlimitedBankroll
+                ? 'ALL-IN ∞'
                 : `ALL-IN $${stackMax.toLocaleString()}`}
             </span>
             <kbd className="btn-hotkey">A</kbd>
@@ -625,9 +655,9 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 type="range"
                 className="bet-slider"
                 min={minBetTarget}
-                max={maxTotalBet}
+                max={sliderMax}
                 step={stepSize}
-                value={betAmount}
+                value={Math.min(betAmount, sliderMax)}
                 onChange={(e) => setBetAmount(Number(e.target.value))}
               />
               <button
@@ -781,6 +811,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               ? 'CONFIRM ALL-IN?'
               : isPotLimit && maxTotalBet < stackMax
               ? `MAX POT $${maxTotalBet.toLocaleString()}`
+              : hero.unlimitedBankroll
+              ? 'ALL-IN ∞'
               : `ALL-IN $${stackMax.toLocaleString()}`}
           </span>
           <kbd className="btn-hotkey">A</kbd>

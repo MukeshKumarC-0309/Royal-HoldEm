@@ -25,6 +25,7 @@ import {
   type StackDisplayMode,
   type TableCameraPov,
   type TableLighting,
+  type TransitionStyle,
   type UiAccentTheme,
   type UserPreferences,
 } from '../types/preferences';
@@ -39,6 +40,7 @@ interface SettingsModalProps {
   onChange: (patch: Partial<UserPreferences>) => void;
   onReset: () => void;
   onOpenHelp: () => void;
+  onReplayIntro?: () => void;
   onClose: () => void;
 }
 
@@ -108,6 +110,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChange,
   onReset,
   onOpenHelp,
+  onReplayIntro,
   onClose,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('appearance');
@@ -374,6 +377,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       checked={prefs.showBackdropParticles}
                       onToggle={() => onChange({ showBackdropParticles: !prefs.showBackdropParticles })}
                     />
+
+                    <div className="pt-3 border-t border-white/10">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-300">
+                          Screen &amp; Tab Transition Engine
+                        </span>
+                        {onReplayIntro && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.play('deal');
+                              onReplayIntro();
+                            }}
+                            className="px-2 py-0.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/45 text-amber-200 font-mono text-[10px] font-bold cursor-pointer transition"
+                          >
+                            Replay Intro Loader
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {(
+                          [
+                            { id: 'flip3d', label: '3D Card Flip' },
+                            { id: 'warp', label: 'Cyber Warp' },
+                            { id: 'iris', label: 'Holo Iris' },
+                            { id: 'glide', label: 'Silk Glide' },
+                          ] as { id: TransitionStyle; label: string }[]
+                        ).map((ts) => (
+                          <button
+                            key={ts.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.play('click');
+                              onChange({ transitionStyle: ts.id });
+                            }}
+                            className={`py-2 px-2 rounded-xl border text-[11px] font-semibold cursor-pointer transition ${
+                              prefs.transitionStyle === ts.id
+                                ? 'bg-cyan-400/15 border-cyan-400 text-cyan-200'
+                                : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                            }`}
+                          >
+                            {ts.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -514,6 +563,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       })}
                     </div>
                   </div>
+
+                  <ToggleRow
+                    title="VIP Card-Peel / Squeeze Reveal"
+                    desc="Deal your hole cards under a frosted Macau privacy veil — hover or hold to peel them open"
+                    checked={prefs.cardPeelMode}
+                    onToggle={() => onChange({ cardPeelMode: !prefs.cardPeelMode })}
+                  />
 
                   <ToggleRow
                     title="4-Color Pro Deck"
@@ -685,6 +741,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       ))}
                     </div>
                   </div>
+
+                  <ToggleRow
+                    title="Ambient VIP Casino Lounge Synth"
+                    desc="Ultra-soft generative midnight lounge chord pad while playing"
+                    checked={prefs.ambientLounge}
+                    onToggle={() => onChange({ ambientLounge: !prefs.ambientLounge })}
+                  />
 
                   <ToggleRow
                     title="UI Click Haptics"

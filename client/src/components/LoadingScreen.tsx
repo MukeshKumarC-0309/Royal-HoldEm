@@ -22,7 +22,9 @@ import { SuitIcon } from './PlayingCard';
 interface LoadingScreenProps {
   message?: string;
   feltTheme?: FeltTheme;
+  isFounder?: boolean;
   onChangeFelt?: (felt: FeltTheme) => void;
+  onDiscoverEgg?: (eggId: string) => void;
   onComplete?: () => void;
   durationMs?: number;
 }
@@ -121,12 +123,58 @@ function randomHexSeed(): string {
   return out;
 }
 
+const SYNTH_KEYS = [
+  { suit: 'spades' as const, label: '♠', note: 'C5', freq: 523.25, color: '#22d3ee' },
+  { suit: 'hearts' as const, label: '♥', note: 'E5', freq: 659.25, color: '#fb7185' },
+  { suit: 'diamonds' as const, label: '♦', note: 'G5', freq: 783.99, color: '#fbbf24' },
+  { suit: 'clubs' as const, label: '♣', note: 'C6', freq: 1046.5, color: '#34d399' },
+] as const;
+
+const POCKET_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'] as const;
+const POCKET_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'] as const;
+
+function drawLuckyPocket(): {
+  cards: { rank: string; suit: 'spades' | 'hearts' | 'diamonds' | 'clubs' }[];
+  grade: string;
+  gold: boolean;
+} {
+  const c1 = {
+    rank: POCKET_RANKS[Math.floor(Math.random() * POCKET_RANKS.length)],
+    suit: POCKET_SUITS[Math.floor(Math.random() * POCKET_SUITS.length)],
+  };
+  let c2 = {
+    rank: POCKET_RANKS[Math.floor(Math.random() * POCKET_RANKS.length)],
+    suit: POCKET_SUITS[Math.floor(Math.random() * POCKET_SUITS.length)],
+  };
+  while (c2.rank === c1.rank && c2.suit === c1.suit) {
+    c2 = {
+      rank: POCKET_RANKS[Math.floor(Math.random() * POCKET_RANKS.length)],
+      suit: POCKET_SUITS[Math.floor(Math.random() * POCKET_SUITS.length)],
+    };
+  }
+  const suited = c1.suit === c2.suit;
+  const pair = c1.rank === c2.rank;
+  const ranksSet = new Set([c1.rank, c2.rank]);
+  if (pair && c1.rank === 'A') return { cards: [c1, c2], grade: '👑 POCKET ROCKETS!', gold: true };
+  if (pair && ['K', 'Q', 'J'].includes(c1.rank))
+    return { cards: [c1, c2], grade: '🔥 PREMIUM MONSTER PAIR!', gold: true };
+  if (ranksSet.has('A') && ranksSet.has('K'))
+    return { cards: [c1, c2], grade: suited ? '💎 BIG SLICK SUITED!' : '⚡ BIG SLICK (AK)', gold: true };
+  if (ranksSet.has('7') && ranksSet.has('2'))
+    return { cards: [c1, c2], grade: '🃏 7-2 BLUFF LEGEND!', gold: true };
+  if (pair) return { cards: [c1, c2], grade: `✦ POCKET ${c1.rank}s`, gold: false };
+  if (suited) return { cards: [c1, c2], grade: '✦ SUITED VIP HAND', gold: false };
+  return { cards: [c1, c2], grade: '✦ LIVE PLAYABLE HAND', gold: false };
+}
+
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   message,
   feltTheme = 'sapphire',
+  isFounder = false,
   onChangeFelt,
+  onDiscoverEgg,
   onComplete,
-  durationMs = 3400,
+  durationMs = 3600,
 }) => {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
@@ -135,10 +183,15 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   const [tipIdx, setTipIdx] = useState(0);
   const [seedHex, setSeedHex] = useState(() => randomHexSeed());
 
-  // Interactive Mini-Game & Card Spin State
+  // Interactive Mini-Game, Lucky Pocket, Suit Synth & Secret Overdrive State
   const [chipsPopped, setChipsPopped] = useState(0);
   const [miniScore, setMiniScore] = useState(0);
   const [cardSpins, setCardSpins] = useState<number[]>([0, 0, 0, 0, 0]);
+  const [crownTaps, setCrownTaps] = useState(0);
+  const [goldOverdrive, setGoldOverdrive] = useState(false);
+  const [synthSeq, setSynthSeq] = useState<string[]>([]);
+  const [luckyPocket, setLuckyPocket] = useState<ReturnType<typeof drawLuckyPocket> | null>(null);
+  const [pocketFlipSeq, setPocketFlipSeq] = useState(0);
   const [floatingChips, setFloatingChips] = useState<FloatingChipTarget[]>(() => [
     makeChipTarget(1, 'left'),
     makeChipTarget(2, 'right'),
@@ -146,6 +199,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     makeChipTarget(4, 'right'),
   ]);
   const [popups, setPopups] = useState<BurstPopup[]>([]);
+  const milestoneTriggeredRef = useRef<Set<number>>(new Set());
 
   const barRef = useRef<HTMLDivElement | null>(null);
   const glowTipRef = useRef<HTMLDivElement | null>(null);
@@ -166,7 +220,31 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   pausedRef.current = paused;
   const completedRef = useRef(false);
   const nextChipIdRef = useRef(5);
-  const feltSpec = FELT_ACCENTS[activeFelt] ?? FELT_ACCENTS.sapphire;
+  const feltSpec = goldOverdrive
+    ? {
+        label: 'Solar Gold',
+        swatch: '#fbbf24',
+        primaryRgb: '251, 191, 36',
+        secondaryRgb: '245, 158, 11',
+        hex: '#fbbf24',
+      }
+    : FELT_ACCENTS[activeFelt] ?? FELT_ACCENTS.sapphire;
+
+  // Automatic center shockwave pulses at 25 / 50 / 75 / 100% progress milestones
+  useEffect(() => {
+    for (const ms of [25, 50, 75, 100]) {
+      if (progress >= ms && !milestoneTriggeredRef.current.has(ms)) {
+        milestoneTriggeredRef.current.add(ms);
+        shockwavesRef.current.push({
+          x: window.innerWidth / 2,
+          y: window.innerHeight / 2,
+          r: 22,
+          alpha: ms === 100 ? 0.95 : 0.65,
+          gold: ms >= 75 || goldOverdrive,
+        });
+      }
+    }
+  }, [progress, goldOverdrive]);
 
   // Live hex seed telemetry ticker
   useEffect(() => {
@@ -299,7 +377,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     setFading(true);
     setTimeout(() => {
       onCompleteRef.current?.();
-    }, 360);
+    }, 460);
   };
 
   // Smooth 60fps 0->100 progress engine (supports interactive Pause & Chip Turbo Boosts!)
@@ -352,9 +430,10 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [durationMs]);
 
-  const spawnPopup = (x: number, y: number, text: string, gold = false) => {
+  const spawnPopup = (x: number, y: number, text: string, gold = false, clearPrev = false) => {
     const id = Date.now() + Math.random();
-    setPopups((prev) => [...prev.slice(-6), { id, x, y, text, gold }]);
+    const clampedX = Math.max(150, Math.min(window.innerWidth - 150, x));
+    setPopups((prev) => (clearPrev ? [{ id, x: clampedX, y, text, gold }] : [...prev.slice(-4), { id, x: clampedX, y, text, gold }]));
     setTimeout(() => {
       setPopups((prev) => prev.filter((p) => p.id !== id));
     }, 850);
@@ -418,8 +497,75 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   const handleSelectFelt = (felt: FeltTheme, e: React.MouseEvent) => {
     e.stopPropagation();
     soundEngine.play('click');
+    setGoldOverdrive(false);
     setActiveFelt(felt);
     onChangeFelt?.(felt);
+  };
+
+  const handleCrownClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const next = crownTaps + 1;
+    setCrownTaps(next);
+    soundEngine.playSynthNote(440 + next * 75);
+    shockwavesRef.current.push({
+      x: e.clientX,
+      y: e.clientY,
+      r: 12,
+      alpha: 0.9,
+      gold: true,
+    });
+    if (next >= 7 && !goldOverdrive) {
+      setGoldOverdrive(true);
+      setMiniScore((s) => s + 2500);
+      soundEngine.playEasterEggChime();
+      spawnPopup(e.clientX, e.clientY - 28, '👑 SOLAR GOLD OVERDRIVE! +$2,500', true, true);
+      onDiscoverEgg?.('loader_crown_overdrive');
+    } else if (!goldOverdrive && next >= 3) {
+      spawnPopup(e.clientX, e.clientY - 18, `${7 - next} more taps...`, true, true);
+    }
+  };
+
+  const handleSynthKey = (
+    key: (typeof SYNTH_KEYS)[number],
+    e: React.MouseEvent
+  ) => {
+    e.stopPropagation();
+    soundEngine.playSynthNote(key.freq);
+    shockwavesRef.current.push({
+      x: e.clientX,
+      y: e.clientY,
+      r: 10,
+      alpha: 0.85,
+      gold: key.suit === 'diamonds',
+    });
+    const nextSeq = [...synthSeq, key.suit].slice(-4);
+    setSynthSeq(nextSeq);
+    if (
+      nextSeq.length === 4 &&
+      nextSeq[0] === 'spades' &&
+      nextSeq[1] === 'hearts' &&
+      nextSeq[2] === 'diamonds' &&
+      nextSeq[3] === 'clubs'
+    ) {
+      soundEngine.playEasterEggChime();
+      setMiniScore((s) => s + 1000);
+      spawnPopup(e.clientX, e.clientY - 42, '🎵 ROYAL SUIT SYMPHONY! +$1,000', true, true);
+      onDiscoverEgg?.('loader_suit_symphony');
+      setSynthSeq([]);
+    }
+  };
+
+  const handleDealLuckyPocket = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    soundEngine.play('deal');
+    const hand = drawLuckyPocket();
+    setLuckyPocket(hand);
+    setPocketFlipSeq((n) => n + 1);
+    if (hand.gold) {
+      soundEngine.play('claim');
+      setMiniScore((s) => s + 300);
+      spawnPopup(e.clientX, e.clientY - 14, `${hand.grade} +$300`, true);
+    }
   };
 
   const stepIndex = Math.min(
@@ -444,6 +590,38 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     >
       {/* Interactive Full-Screen Suit Streams, Cursor Halo & Click Shockwaves */}
       <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none opacity-90" />
+
+      {/* Cinematic Horizontal Holographic Laser Scanner Sweep */}
+      <motion.div
+        animate={{ y: ['-12vh', '112vh'] }}
+        transition={{ duration: 4.2, repeat: Infinity, ease: 'linear' }}
+        className="absolute inset-x-0 h-[2px] pointer-events-none opacity-35"
+        style={{
+          background: `linear-gradient(90deg, transparent 5%, ${feltSpec.hex} 50%, transparent 95%)`,
+          boxShadow: `0 0 22px ${feltSpec.hex}`,
+        }}
+      />
+
+      {/* Dual-Shutter Cyber Iris Exit Transition Curtains */}
+      <motion.div
+        initial={{ y: '-100%' }}
+        animate={{ y: fading ? '0%' : '-100%' }}
+        transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed inset-x-0 top-0 h-1/2 z-[120] bg-gradient-to-b from-[#02040a] to-[#060d1e] border-b border-cyan-400/55 pointer-events-none"
+      />
+      <motion.div
+        initial={{ y: '100%' }}
+        animate={{ y: fading ? '0%' : '100%' }}
+        transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed inset-x-0 bottom-0 h-1/2 z-[120] bg-gradient-to-t from-[#02040a] to-[#060d1e] border-t border-amber-400/55 pointer-events-none"
+      />
+
+      {/* Top Founder / Status Telemetry Pill */}
+      {isFounder && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/55 text-amber-200 font-mono text-[10px] font-black tracking-[0.22em] uppercase shadow-[0_0_24px_rgba(251,191,36,0.28)] pointer-events-none">
+          ∞ FOUNDER CLEARANCE · UNLIMITED VAULT ARMED
+        </div>
+      )}
 
       {/* Dual Spatial Atmospheric Halo (Reacts live to selected Felt Theme!) */}
       <div
@@ -589,6 +767,31 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         </div>
 
         <div className="pt-2 border-t border-white/10">
+          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-widest text-slate-400 mb-1.5">
+            <span>Cyber Suit Synth Pad</span>
+            <span className="text-amber-300/80">♠ ♥ ♦ ♣</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {SYNTH_KEYS.map((k) => (
+              <motion.button
+                key={k.suit}
+                type="button"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.88 }}
+                onClick={(e) => handleSynthKey(k, e)}
+                title={`Play ${k.note} synth chime`}
+                className="py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/12 border border-white/12 flex flex-col items-center justify-center cursor-pointer transition"
+              >
+                <span className="text-sm leading-none" style={{ color: k.color }}>
+                  {k.label}
+                </span>
+                <span className="text-[8px] font-mono text-slate-400 mt-0.5">{k.note}</span>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-white/10">
           <div className="flex items-center gap-1.5 text-[9.5px] font-mono uppercase tracking-widest text-slate-400 mb-2">
             <Palette size={11} className="text-cyan-300" />
             <span>Preview Table Felt Live</span>
@@ -637,6 +840,59 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           <span className="text-cyan-300 font-bold">
             Click floating chips!
           </span>
+        </div>
+
+        {/* Interactive Mini Pocket Hand Dealer */}
+        <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[9.5px] font-mono uppercase tracking-widest text-amber-300 font-bold">
+              Lucky Pocket Deal
+            </span>
+            <button
+              type="button"
+              onClick={handleDealLuckyPocket}
+              className="px-2 py-0.5 rounded-md bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/50 font-mono text-[9.5px] font-bold text-amber-200 cursor-pointer transition"
+            >
+              Deal 2 Cards
+            </button>
+          </div>
+          {luckyPocket ? (
+            <motion.div
+              key={pocketFlipSeq}
+              initial={{ opacity: 0, rotateY: 90, scale: 0.9 }}
+              animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-black/55 border border-white/12"
+            >
+              <div className="flex items-center gap-1.5">
+                {luckyPocket.cards.map((c, idx) => {
+                  const isRed = c.suit === 'hearts' || c.suit === 'diamonds';
+                  return (
+                    <div
+                      key={`${c.rank}-${c.suit}-${idx}`}
+                      className={`w-8 h-10 rounded-md bg-white flex flex-col items-center justify-center font-mono text-[11px] font-black shadow ${
+                        isRed ? 'text-rose-600' : 'text-slate-900'
+                      }`}
+                    >
+                      <span className="leading-none">{c.rank}</span>
+                      <SuitIcon suit={c.suit} className="w-2.5 h-2.5 mt-0.5" />
+                    </div>
+                  );
+                })}
+              </div>
+              <span
+                className={`font-mono text-[9.5px] font-bold text-right leading-tight ${
+                  luckyPocket.gold ? 'text-amber-300' : 'text-cyan-200'
+                }`}
+              >
+                {luckyPocket.grade}
+              </span>
+            </motion.div>
+          ) : (
+            <div className="text-[10px] font-mono text-slate-400 px-2 py-1 rounded-lg bg-black/35 border border-white/5 text-center">
+              Test your luck before entering!
+            </div>
+          )}
         </div>
 
         <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5">
@@ -787,11 +1043,22 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           </motion.div>
         </div>
 
-        {/* APEX ROYALE Brand Lockup */}
+        {/* APEX ROYALE Brand Lockup (Tap Crown 7× for Solar Gold Overdrive Easter Egg!) */}
         <div className="flex flex-col items-center text-center gap-1.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400/20 via-amber-400/15 to-indigo-500/20 border border-cyan-400/45 backdrop-blur-xl flex items-center justify-center shadow-[0_0_34px_rgba(34,211,238,0.3)]">
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.12, rotate: 6 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={handleCrownClick}
+            title="APEX ROYALE Sovereign Crest"
+            className={`w-11 h-11 rounded-2xl border backdrop-blur-xl flex items-center justify-center cursor-pointer transition-all ${
+              goldOverdrive
+                ? 'bg-gradient-to-br from-amber-300/45 via-yellow-400/35 to-amber-600/40 border-amber-300 shadow-[0_0_42px_rgba(251,191,36,0.75)]'
+                : 'bg-gradient-to-br from-cyan-400/20 via-amber-400/15 to-indigo-500/20 border-cyan-400/45 shadow-[0_0_34px_rgba(34,211,238,0.3)]'
+            }`}
+          >
             <Crown size={20} className="text-amber-300" />
-          </div>
+          </motion.button>
           <h1
             className="text-3xl sm:text-4xl font-extrabold tracking-[0.22em] bg-gradient-to-r from-white via-cyan-100 to-amber-200 bg-clip-text text-transparent"
             style={{ fontFamily: "'Space Grotesk', sans-serif" }}
@@ -799,7 +1066,9 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             APEX ROYALE
           </h1>
           <p className="text-[11px] font-mono font-semibold tracking-[0.26em] text-cyan-300/85 uppercase">
-            Spatial Poker Syndicate · 12 Modes · 15 Arcade Games
+            {goldOverdrive
+              ? 'SOLAR GOLD OVERDRIVE · QUANTUM ALCHEMIST ACTIVE'
+              : 'Spatial Poker Syndicate · 12 Modes · 15 Arcade Games'}
           </p>
         </div>
 
