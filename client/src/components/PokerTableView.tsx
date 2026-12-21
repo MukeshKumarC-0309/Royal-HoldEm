@@ -4,6 +4,8 @@ import {
   Bot,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Copy,
   Crown,
@@ -18,6 +20,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  Palette,
   Pause,
   ReceiptText,
   Settings,
@@ -55,7 +58,9 @@ import {
 import type { FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
+import { QuickTableVisualsPopover } from './QuickTableVisualsPopover';
 import { SpatialBackdrop } from './SpatialBackdrop';
+import { TableChipFlights } from './TableChipFlights';
 import { TableDrawer, type DrawerTab, type HandReplayRecord } from './TableDrawer';
 import { TableInsightsHUD } from './TableInsightsHUD';
 import { TableThrowablesOverlay } from './TableThrowablesOverlay';
@@ -237,7 +242,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [dealMakerOpen, setDealMakerOpen] = useState(false);
   const [hopModalOpen, setHopModalOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
+  const [visualsOpen, setVisualsOpen] = useState(false);
   const [zenTheater, setZenTheater] = useState(false);
+  const [leftHudOpen, setLeftHudOpen] = useState(true);
+  const [rightHudOpen, setRightHudOpen] = useState(true);
   const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
   const [celebration, setCelebration] = useState<WinCelebrationEvent | null>(null);
   const recordedReplayRef = useRef<string>('');
@@ -288,9 +296,14 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         setHotkeysOpen(false);
         setRulesOpen(false);
         setDrawerOpen(false);
+        setVisualsOpen(false);
         return;
       }
       if (e.key.toLowerCase() === 'z' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        soundEngine.play('click');
+        setZenTheater((v) => !v);
+      } else if (e.key.toLowerCase() === 'w' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         soundEngine.play('click');
         setZenTheater((v) => !v);
@@ -471,6 +484,56 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const seatedCount = state.seats.filter(Boolean).length;
   const isSeated = state.yourSeatIndex >= 0;
 
+  // Phase 5: Compute exact TV-broadcast position tags (BTN / SB / BB / UTG / HJ / CO)
+  const seatPositionMap = useMemo(() => {
+    const map = new Map<number, string>();
+    const alive = state.seats
+      .map((p, idx) => (p && !p.eliminated ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (alive.length < 2 || state.dealerSeatIndex < 0) return map;
+
+    map.set(state.dealerSeatIndex, 'BTN');
+    if (state.smallBlindSeatIndex >= 0 && state.smallBlindSeatIndex !== state.dealerSeatIndex) {
+      map.set(state.smallBlindSeatIndex, 'SB');
+    }
+    if (state.bigBlindSeatIndex >= 0) {
+      map.set(state.bigBlindSeatIndex, 'BB');
+    }
+    // Order remaining seats clockwise starting after BB
+    const startAfterBB = state.bigBlindSeatIndex >= 0 ? state.bigBlindSeatIndex : state.dealerSeatIndex;
+    const remaining: number[] = [];
+    for (let offset = 1; offset <= 6; offset++) {
+      const idx = (startAfterBB + offset) % 6;
+      if (alive.includes(idx) && !map.has(idx)) remaining.push(idx);
+    }
+    const labelsByCount: Record<number, string[]> = {
+      1: ['UTG'],
+      2: ['UTG', 'CO'],
+      3: ['UTG', 'HJ', 'CO'],
+    };
+    const labels = labelsByCount[remaining.length] ?? remaining.map((_, i) => `MP${i + 1}`);
+    remaining.forEach((seatIdx, i) => {
+      if (labels[i]) map.set(seatIdx, labels[i]);
+    });
+    return map;
+  }, [state.seats, state.dealerSeatIndex, state.smallBlindSeatIndex, state.bigBlindSeatIndex]);
+
+  // Phase 2: Dynamic LED Rail Tension Tier (Normal Cyan / Hot Gold / All-In Crimson Pulse)
+  const tensionTier: 'normal' | 'hot' | 'allin' = useMemo(() => {
+    if (state.isAllInRunout || state.seats.some((s) => s && s.allIn && !s.folded && !s.eliminated)) {
+      return 'allin';
+    }
+    if (state.totalPot >= Math.max(1, state.effectiveBigBlind) * 14) {
+      return 'hot';
+    }
+    return 'normal';
+  }, [state.isAllInRunout, state.seats, state.totalPot, state.effectiveBigBlind]);
+
+  const showLeftBlade = prefs.showBankrollHud && !zenTheater && leftHudOpen;
+  const showRightBlade = prefs.showIntelHud && !zenTheater && rightHudOpen;
+  const isCinemaExpanded = zenTheater || (!showLeftBlade && !showRightBlade);
+  const recentFeed = state.actionLog.slice(-3);
+
   const copyRoomCode = () => {
     navigator.clipboard?.writeText(state.roomId).catch(() => {});
     setCopied(true);
@@ -526,15 +589,17 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col overflow-hidden theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme}`}
+      className={`relative w-full h-full flex flex-col overflow-hidden theme-felt--${prefs.feltTheme} theme-cardback--${prefs.cardBackTheme} table-tension--${tensionTier} ${
+        isCinemaExpanded ? 'table-cinema-xl' : ''
+      }`}
     >
       <SpatialBackdrop
         accent={prefs.uiAccent !== 'cyan' ? prefs.uiAccent : prefs.feltTheme}
         showParticles={prefs.showBackdropParticles}
       />
 
-      {/* Top Glass Header */}
-      <header className="relative z-30 h-[58px] px-4 flex items-center justify-between gap-2 bg-black/45 border-b border-white/[0.08] backdrop-blur-2xl overflow-hidden">
+      {/* Slim High-Efficiency Top Glass Header (52px for Maximum Playing Table Height) */}
+      <header className="relative z-30 h-[52px] px-3.5 flex items-center justify-between gap-2 bg-black/50 border-b border-white/[0.08] backdrop-blur-2xl overflow-hidden shrink-0">
         <div className="flex items-center gap-2.5 min-w-0 shrink">
           <div className="w-8 h-8 rounded-lg bg-white/[0.07] border border-white/15 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
             <Spade size={15} className="text-cyan-300" />
@@ -799,15 +864,30 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
               <button
                 className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
-                  zenTheater
+                  visualsOpen
                     ? 'bg-cyan-400/25 text-cyan-200'
+                    : 'text-cyan-300 hover:bg-cyan-400/15'
+                }`}
+                onClick={() => {
+                  soundEngine.play('click');
+                  setVisualsOpen((v) => !v);
+                }}
+                title="Live Table Visuals & Cinema XL Zoom (Felt, Camera, Card Size, Peel)"
+              >
+                <Palette size={13} />
+              </button>
+
+              <button
+                className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
+                  zenTheater
+                    ? 'bg-amber-400/25 text-amber-200'
                     : 'text-slate-300 hover:bg-white/10 hover:text-cyan-200'
                 }`}
                 onClick={() => {
                   soundEngine.play('click');
                   setZenTheater((v) => !v);
                 }}
-                title={zenTheater ? 'Exit Theater Focus Mode (Z)' : 'Theater Focus Mode — Hide Side HUDs (Z)'}
+                title={zenTheater ? 'Exit Cinema XL Focus Mode (W / Z)' : 'Cinema XL Focus Mode — Maximize Table (W / Z)'}
               >
                 <EyeOff size={13} />
               </button>
@@ -925,12 +1005,61 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
       )}
 
-      {/* Main 3-Zone Table Stage: Non-Overlapping HUD Sidebars + Centered Poker Oval */}
+      {/* Main 3-Zone Table Stage: Collapsible Telemetry Wings + Expanded Widescreen Poker Oval */}
       <main className="table-stage">
         {prefs.showBankrollHud && !zenTheater && (
-          <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
-            <BankrollHUD state={state} />
-          </aside>
+          showLeftBlade ? (
+            <aside className="hidden lg:flex flex-col gap-1.5 w-[190px] shrink-0 self-start pt-1 z-20">
+              <div className="relative">
+                <BankrollHUD state={state} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.play('click');
+                    setLeftHudOpen(false);
+                  }}
+                  title="Collapse Left Bankroll Wing to expand table"
+                  className="absolute -right-2.5 top-2.5 w-5 h-7 rounded-r-md bg-[#0a101d] border border-l-0 border-cyan-400/35 text-slate-300 hover:text-cyan-200 flex items-center justify-center cursor-pointer shadow"
+                >
+                  <ChevronLeft size={11} />
+                </button>
+              </div>
+              {/* Phase 7: Non-Obstructive Live 3-Action Telemetry Feed Ribbon */}
+              {recentFeed.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openDrawer('log')}
+                  title="Open full Action Log & Ledger"
+                  className="w-full text-left p-2 rounded-xl bg-[#070b15]/82 border border-white/10 hover:border-cyan-400/40 backdrop-blur-xl flex flex-col gap-1 cursor-pointer transition"
+                >
+                  <span className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-cyan-300/80 uppercase">
+                    LIVE ACTION FEED
+                  </span>
+                  {recentFeed.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="text-[9.5px] font-mono text-slate-300/90 truncate leading-snug"
+                    >
+                      {entry.text}
+                    </div>
+                  ))}
+                </button>
+              )}
+            </aside>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setLeftHudOpen(true);
+              }}
+              title="Expand Bankrolls & Action Feed"
+              className="hidden lg:flex flex-col items-center justify-center gap-1.5 w-7 py-3 rounded-r-xl bg-[#080d19]/90 border border-l-0 border-cyan-400/35 text-cyan-300 hover:bg-cyan-400/15 self-start mt-2 z-20 cursor-pointer transition shrink-0"
+            >
+              <ChevronRight size={13} />
+              <Coins size={12} />
+            </button>
+          )
         )}
 
         <div className="table-stage-center">
@@ -1038,6 +1167,40 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                         state.champion || showdownSummary ? 'opacity-0 pointer-events-none' : ''
                       }`}
                     >
+                      {/* Phase 6: Micro Street Progression Timeline */}
+                      {state.phase !== 'WAITING' && (
+                        <div className="flex items-center gap-1 font-mono text-[8.5px] font-bold tracking-[0.14em] px-2 py-0.5 rounded-full bg-black/45 border border-white/10">
+                          {(['PREFLOP', 'FLOP', 'TURN', 'RIVER'] as const).map((st, idx) => {
+                            const phaseRank: Record<string, number> = {
+                              PREFLOP: 0,
+                              FLOP: 1,
+                              DISCARD: 1,
+                              TURN: 2,
+                              RIVER: 3,
+                              SHOWDOWN: 4,
+                            };
+                            const cur = phaseRank[state.phase] ?? 0;
+                            const isCurrent = cur === idx;
+                            const isDone = cur > idx;
+                            return (
+                              <React.Fragment key={st}>
+                                <span
+                                  className={
+                                    isCurrent
+                                      ? 'text-cyan-300 drop-shadow-[0_0_6px_rgba(34,211,238,0.8)]'
+                                      : isDone
+                                      ? 'text-emerald-300/80'
+                                      : 'text-slate-500'
+                                  }
+                                >
+                                  {st === 'PREFLOP' ? 'PRE' : st}
+                                </span>
+                                {idx < 3 && <span className="text-slate-600">›</span>}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      )}
                       <div className="pot-header-inline">
                         <span className="phase-badge">{phaseLabel[state.phase]}</span>
                         {state.totalPot > 0 && (
@@ -1048,7 +1211,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                               onTriggerEggFx?.('confetti');
                             }}
                             title="Double-click pot chips for a lucky surprise"
-                            className="cursor-pointer"
+                            className="cursor-pointer flex items-center gap-1.5"
                           >
                             <ChipStack
                               amount={state.totalPot}
@@ -1056,19 +1219,24 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                               label="POT"
                               className="center-pot-chips"
                             />
+                            <span className="px-2 py-0.5 rounded-full bg-black/60 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-200">
+                              {(state.totalPot / Math.max(1, state.effectiveBigBlind)).toFixed(1)} BB
+                            </span>
                           </div>
                         )}
                       </div>
-                      {state.totalPot > 0 && state.pots.length > 1 && (
-                        <div className="side-pots-row">
-                          {state.pots.map((pot, idx) => (
-                            <span key={idx} className="side-pot-pill">
-                              {idx === 0 ? 'Main' : `Side ${idx}`}: $
-                              {pot.amount.toLocaleString()}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      {state.totalPot > 0 &&
+                        state.pots.length > 1 &&
+                        state.seats.some((s) => s && s.allIn && !s.folded && !s.eliminated) && (
+                          <div className="side-pots-row">
+                            {state.pots.map((pot, idx) => (
+                              <span key={idx} className="side-pot-pill">
+                                {idx === 0 ? 'Main' : `Side ${idx}`}: $
+                                {pot.amount.toLocaleString()}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                     </div>
 
                     {/* 5 Community Card Slots + Rabbit Hunt Ghosts */}
@@ -1248,6 +1416,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               isDealer={state.dealerSeatIndex === serverSeatIndex}
               isSmallBlind={state.smallBlindSeatIndex === serverSeatIndex}
               isBigBlind={state.bigBlindSeatIndex === serverSeatIndex}
+              positionLabel={seatPositionMap.get(serverSeatIndex)}
               turnDeadline={state.turnDeadline}
               turnTimeoutSec={state.settings.turnTimeoutSec}
               winningCardIds={winningCardSet}
@@ -1275,6 +1444,9 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
             />
           ))}
 
+          {/* Phase 3: Live Animated Chip-to-Pot & Pot-to-Winner Flights */}
+          <TableChipFlights state={state} rotationOffset={rotationOffset} />
+
           {/* Animated Multiplayer Table Throwables Overlay */}
           <TableThrowablesOverlay
             events={prefs.muteEmotes ? [] : activeThrowables}
@@ -1287,25 +1459,44 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
         </div>
 
         {prefs.showIntelHud && !zenTheater && (
-          <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
-            <TableInsightsHUD
-              state={state}
-              feltTheme={prefs.feltTheme}
-              onFeltThemeChange={onFeltThemeChange}
-              onArcadeDelta={onArcadeDelta}
-            />
-          </aside>
+          showRightBlade ? (
+            <aside className="hidden lg:flex w-[190px] shrink-0 self-start pt-1 z-20 relative">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  setRightHudOpen(false);
+                }}
+                title="Collapse Right Equity Wing to expand table"
+                className="absolute -left-2.5 top-2.5 w-5 h-7 rounded-l-md bg-[#0a101d] border border-r-0 border-cyan-400/35 text-slate-300 hover:text-cyan-200 flex items-center justify-center cursor-pointer shadow z-30"
+              >
+                <ChevronRight size={11} />
+              </button>
+              <TableInsightsHUD
+                state={state}
+                feltTheme={prefs.feltTheme}
+                onFeltThemeChange={onFeltThemeChange}
+                onArcadeDelta={onArcadeDelta}
+              />
+            </aside>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setRightHudOpen(true);
+              }}
+              title="Expand Equity & Board Texture HUD"
+              className="hidden lg:flex flex-col items-center justify-center gap-1.5 w-7 py-3 rounded-l-xl bg-[#080d19]/90 border border-r-0 border-cyan-400/35 text-cyan-300 hover:bg-cyan-400/15 self-start mt-2 z-20 cursor-pointer transition shrink-0"
+            >
+              <ChevronLeft size={13} />
+              <Flame size={12} className="text-amber-300" />
+            </button>
+          )
         )}
       </main>
 
-      {/* Floating Custom Emote Dock */}
-      <EmoteBar
-        disabled={!isSeated}
-        signatureMotto={signatureMotto}
-        onSendEmote={onSendEmote}
-      />
-
-      {/* Bottom Live Action Console */}
+      {/* Bottom Live Broadcast Action Cockpit + Docked Emote Reaction Strip */}
       <footer className="table-footer">
         <ActionBar
           state={state}
@@ -1325,7 +1516,23 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onUseTimeBank={onUseTimeBank}
           onShowCards={onShowCards}
         />
+        <EmoteBar
+          disabled={!isSeated}
+          docked
+          signatureMotto={signatureMotto}
+          onSendEmote={onSendEmote}
+        />
       </footer>
+
+      {/* Phase 10: In-Match Live Table Visuals & Cinema Zoom Popover */}
+      <QuickTableVisualsPopover
+        open={visualsOpen}
+        prefs={prefs}
+        cinemaMode={zenTheater}
+        onToggleCinema={() => setZenTheater((v) => !v)}
+        onUpdatePrefs={onUpdatePrefs}
+        onClose={() => setVisualsOpen(false)}
+      />
 
       {/* Host Control Center, Deal Maker, Quick Table Hop & Hotkey Legend Modals */}
       <HostControlModal

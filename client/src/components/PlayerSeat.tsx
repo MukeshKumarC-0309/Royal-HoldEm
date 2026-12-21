@@ -29,6 +29,7 @@ interface PlayerSeatProps {
   isDealer: boolean;
   isSmallBlind: boolean;
   isBigBlind: boolean;
+  positionLabel?: string;
   turnDeadline: number | null;
   turnTimeoutSec: number;
   winningCardIds: Set<string>;
@@ -61,6 +62,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
   isDealer,
   isSmallBlind,
   isBigBlind,
+  positionLabel,
   turnDeadline,
   turnTimeoutSec,
   winningCardIds,
@@ -239,7 +241,9 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         isActive ? 'is-active-turn' : ''
       } ${player.folded && !player.eliminated ? 'is-folded' : ''} ${
         player.eliminated ? 'is-eliminated' : ''
-      } ${isWinner ? 'is-winner-seat' : ''} ${isHotStreak ? 'is-hot-streak' : ''}`}
+      } ${isWinner ? 'is-winner-seat' : ''} ${isHotStreak ? 'is-hot-streak' : ''} ${
+        hudOpen ? 'is-hud-open' : ''
+      }`}
     >
       {/* Bet chips & Dealer puck placed inward toward the felt */}
       <div className={`seat-felt-zone seat-felt-zone--slot-${visualSlot}`}>
@@ -370,10 +374,14 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         {hudOpen && hud && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`absolute left-1/2 -translate-x-1/2 z-50 w-60 p-3 rounded-xl bg-[#050812]/96 border border-cyan-400/50 shadow-[0_16px_38px_rgba(0,0,0,0.92)] backdrop-blur-xl flex flex-col gap-2 text-left ${
+            className={`absolute z-[80] w-60 p-3 rounded-xl bg-[#050812]/97 border border-cyan-400/55 shadow-[0_20px_48px_rgba(0,0,0,0.95)] backdrop-blur-xl flex flex-col gap-2 text-left ${
               visualSlot === 2 || visualSlot === 3 || visualSlot === 4
-                ? 'top-[calc(100%+10px)]'
-                : 'bottom-[calc(100%+10px)]'
+                ? 'top-[calc(100%+10px)] left-1/2 -translate-x-1/2'
+                : visualSlot === 1
+                ? 'bottom-[calc(100%+10px)] left-0'
+                : visualSlot === 5
+                ? 'bottom-[calc(100%+10px)] right-0'
+                : 'bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2'
             }`}
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
@@ -582,6 +590,20 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
               </span>
             )}
             <span className="player-name">{player.name}</span>
+            {positionLabel && !player.eliminated && (
+              <span
+                title={`Table Position: ${positionLabel}`}
+                className={`px-1 py-0.2 rounded font-mono text-[8.5px] font-black tracking-wider shrink-0 border ${
+                  positionLabel === 'BTN'
+                    ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
+                    : positionLabel === 'SB' || positionLabel === 'BB'
+                    ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                    : 'bg-white/[0.08] border-white/20 text-slate-200'
+                }`}
+              >
+                {positionLabel}
+              </span>
+            )}
             {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
             {isHotStreak && (

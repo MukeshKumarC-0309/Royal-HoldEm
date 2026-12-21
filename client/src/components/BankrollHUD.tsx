@@ -89,10 +89,14 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                   : `$${state.totalChipsInPlay.toLocaleString()}`}
               </div>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06] min-w-0">
               <div className="text-[9px] font-mono tracking-wider text-slate-400">LIVE POT</div>
-              <div className="font-mono text-xs font-bold text-cyan-300 mt-0.5">
-                ${state.totalPot.toLocaleString()}
+              <div className="font-mono text-xs font-bold text-cyan-300 mt-0.5 truncate">
+                {state.totalPot >= 1_000_000
+                  ? `$${(state.totalPot / 1_000_000).toFixed(1)}M`
+                  : state.totalPot >= 100_000
+                  ? `$${Math.round(state.totalPot / 1_000)}K`
+                  : `$${state.totalPot.toLocaleString()}`}
               </div>
             </div>
           </div>

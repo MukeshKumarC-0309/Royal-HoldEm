@@ -72,12 +72,14 @@ export const EmoteGlyph: React.FC<{ code: string; size?: number }> = ({
 
 interface EmoteBarProps {
   disabled: boolean;
+  docked?: boolean;
   signatureMotto?: string;
   onSendEmote: (emoji: string, label: string) => void;
 }
 
 export const EmoteBar: React.FC<EmoteBarProps> = ({
   disabled,
+  docked = false,
   signatureMotto,
   onSendEmote,
 }) => {
@@ -123,7 +125,13 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
   const allEmotes = [...mottoEmote, ...savedEmotes, ...DEFAULT_EMOTES];
 
   return (
-    <div className="fixed right-5 bottom-24 z-[38] flex flex-col items-end gap-2.5">
+    <div
+      className={
+        docked
+          ? 'relative z-[38] flex items-center gap-1.5 shrink-0'
+          : 'fixed right-5 bottom-24 z-[38] flex flex-col items-end gap-2.5'
+      }
+    >
       <AnimatePresence>
         {open && (
           <motion.div
@@ -131,7 +139,9 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="w-72 rounded-2xl p-3.5 bg-[#0b0f18]/92 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8)] flex flex-col gap-3"
+            className={`${
+              docked ? 'absolute bottom-[calc(100%+10px)] right-0' : ''
+            } w-72 rounded-2xl p-3.5 bg-[#0b0f18]/96 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] flex flex-col gap-3`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold tracking-[0.18em] text-cyan-300 uppercase">
@@ -221,19 +231,43 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
         )}
       </AnimatePresence>
 
+      {/* 1-Click Quick-Reaction Mini Strip (Docked Mode) */}
+      {docked && (
+        <div className="hidden xl:flex items-center gap-1 px-1.5 py-1 rounded-xl bg-[#090d16]/90 border border-white/12 backdrop-blur-xl">
+          {[
+            { code: 'flame', label: 'Pure Heat' },
+            { code: 'trophy', label: 'Nice Hand!' },
+            { code: 'shield', label: 'Poker Face' },
+            { code: 'zap', label: 'All-In Pressure' },
+          ].map((q) => (
+            <button
+              key={q.code}
+              type="button"
+              onClick={() => fireEmote(q.code, q.label)}
+              title={`Quick Emote: ${q.label}`}
+              className="w-7 h-7 rounded-lg hover:bg-white/12 flex items-center justify-center transition hover:scale-110 cursor-pointer"
+            >
+              <EmoteGlyph code={q.code} size={14} />
+            </button>
+          ))}
+        </div>
+      )}
+
       <motion.button
         whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.96 }}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold backdrop-blur-2xl border shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition ${
+        className={`inline-flex items-center gap-1.5 ${
+          docked ? 'h-10 px-3 rounded-xl' : 'px-4 py-2.5 rounded-full'
+        } text-xs font-semibold backdrop-blur-2xl border shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition cursor-pointer ${
           open
             ? 'bg-cyan-400/20 border-cyan-400/60 text-cyan-200'
-            : 'bg-[#0b0f18]/85 border-white/15 text-slate-200 hover:border-cyan-400/50'
+            : 'bg-[#0b0f18]/88 border-white/15 text-slate-200 hover:border-cyan-400/50'
         }`}
       >
-        <Smile size={16} className="text-cyan-300" />
-        <span>Emote</span>
+        <Smile size={15} className="text-cyan-300" />
+        <span className="hidden sm:inline">Emote</span>
       </motion.button>
     </div>
   );

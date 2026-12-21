@@ -175,24 +175,24 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
     const edge = liveEquity.equityPct - potOddsPct;
     if (edge >= 18) {
       return {
-        label: `+${edge}% EDGE · VALUE RAISE`,
+        label: `+${edge}% · VALUE RAISE`,
         tone: 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200',
       };
     }
     if (edge >= 2) {
       return {
-        label: `+${edge}% EDGE · +EV CALL`,
+        label: `+${edge}% · +EV CALL`,
         tone: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200',
       };
     }
     if (edge >= -5) {
       return {
-        label: `CLOSE SPOT (${edge >= 0 ? '+' : ''}${edge}%)`,
+        label: `CLOSE (${edge >= 0 ? '+' : ''}${edge}%)`,
         tone: 'bg-amber-500/20 border-amber-400/50 text-amber-200',
       };
     }
     return {
-      label: `${edge}% EDGE · -EV FOLD`,
+      label: `${edge}% · -EV FOLD`,
       tone: 'bg-rose-500/20 border-rose-400/50 text-rose-200',
     };
   }, [liveEquity, toCall, potOddsPct]);
@@ -208,6 +208,56 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   }, [state.transactions]);
 
   const eliminatedCount = state.seats.filter((s) => s?.eliminated).length;
+
+  // Phase 9: Real-time Board Texture Analyzer (Flop / Turn / River)
+  const boardTextures = useMemo(() => {
+    const board = state.communityCards;
+    if (board.length < 3) return [];
+    const tags: { label: string; tone: string }[] = [];
+
+    const suitCounts = new Map<string, number>();
+    const rankCounts = new Map<number, number>();
+    for (const c of board) {
+      suitCounts.set(c.suit, (suitCounts.get(c.suit) ?? 0) + 1);
+      rankCounts.set(c.rank, (rankCounts.get(c.rank) ?? 0) + 1);
+    }
+    const maxSuit = Math.max(...suitCounts.values());
+    const maxRank = Math.max(...rankCounts.values());
+    const pairCount = Array.from(rankCounts.values()).filter((v) => v >= 2).length;
+
+    if (maxSuit >= 3 && board.length === 3) {
+      tags.push({ label: 'MONOTONE', tone: 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200' });
+    } else if (maxSuit >= 4) {
+      tags.push({ label: '4-FLUSH', tone: 'bg-rose-500/20 border-rose-400/50 text-rose-200' });
+    } else if (maxSuit === 3) {
+      tags.push({ label: 'FLUSH POSSIBLE', tone: 'bg-amber-400/20 border-amber-400/50 text-amber-200' });
+    } else if (maxSuit === 2) {
+      tags.push({ label: 'FLUSH DRAW', tone: 'bg-cyan-400/15 border-cyan-400/45 text-cyan-200' });
+    } else {
+      tags.push({ label: 'RAINBOW', tone: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200' });
+    }
+
+    if (maxRank >= 3) {
+      tags.push({ label: 'TRIPS BOARD', tone: 'bg-rose-500/20 border-rose-400/50 text-rose-200' });
+    } else if (pairCount >= 2) {
+      tags.push({ label: 'TWO-PAIR BD', tone: 'bg-amber-400/20 border-amber-400/50 text-amber-200' });
+    } else if (maxRank === 2) {
+      tags.push({ label: 'PAIRED', tone: 'bg-amber-400/15 border-amber-400/45 text-amber-200' });
+    }
+
+    const uniqRanks = Array.from(rankCounts.keys()).sort((a, b) => a - b);
+    let connected = false;
+    for (let i = 0; i <= uniqRanks.length - 3; i++) {
+      if (uniqRanks[i + 2] - uniqRanks[i] <= 3) connected = true;
+    }
+    if (connected) {
+      tags.push({ label: 'WET / STR8', tone: 'bg-orange-500/20 border-orange-400/50 text-orange-200' });
+    } else if (uniqRanks.every((r) => r >= 10)) {
+      tags.push({ label: 'BROADWAY', tone: 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200' });
+    }
+
+    return tags.slice(0, 3);
+  }, [state.communityCards]);
 
   return (
     <div className="w-full rounded-2xl bg-[#0a0e17]/86 border border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden max-h-[62vh] overflow-y-auto">
@@ -228,13 +278,13 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
           {/* Live Monte Carlo Win Equity Meter */}
           {liveEquity && (
             <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold tracking-wider text-slate-400 uppercase">
-                  <Activity size={10} className="text-cyan-300" />
-                  WIN EQUITY ({liveEquity.opponents} OPP)
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 font-mono text-[8.5px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
+                  <Activity size={10} className="text-cyan-300 shrink-0" />
+                  EQUITY ({liveEquity.opponents} OPP)
                 </span>
                 <span
-                  className={`font-mono text-sm font-black ${
+                  className={`font-mono text-sm font-black shrink-0 ${
                     liveEquity.equityPct >= 55
                       ? 'text-emerald-300'
                       : liveEquity.equityPct >= 32
@@ -308,15 +358,35 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
             </div>
           )}
 
+          {/* Phase 9: Live Board Texture Tags */}
+          {boardTextures.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {boardTextures.map((tag) => (
+                <span
+                  key={tag.label}
+                  className={`px-1.5 py-0.5 rounded border font-mono text-[8.5px] font-black tracking-wider ${tag.tone}`}
+                >
+                  {tag.label}
+                </span>
+              ))}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-1.5">
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06] min-w-0">
               <div className="text-[9px] font-mono tracking-wider text-slate-400">MAX POT</div>
-              <div className="font-mono text-xs font-bold text-white mt-0.5 flex items-center gap-1">
-                <Trophy size={10} className="text-amber-300" />
-                ${biggestPotWon.toLocaleString()}
+              <div className="font-mono text-xs font-bold text-white mt-0.5 flex items-center gap-1 truncate">
+                <Trophy size={10} className="text-amber-300 shrink-0" />
+                <span className="truncate">
+                  {biggestPotWon >= 1_000_000
+                    ? `$${(biggestPotWon / 1_000_000).toFixed(1)}M`
+                    : biggestPotWon >= 100_000
+                    ? `$${Math.round(biggestPotWon / 1_000)}K`
+                    : `$${biggestPotWon.toLocaleString()}`}
+                </span>
               </div>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06] min-w-0">
               <div className="text-[9px] font-mono tracking-wider text-slate-400">BUSTED</div>
               <div className="font-mono text-xs font-bold text-white mt-0.5">
                 {eliminatedCount}

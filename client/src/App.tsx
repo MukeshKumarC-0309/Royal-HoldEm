@@ -1251,11 +1251,11 @@ export const App: React.FC = () => {
         {toast && (
           <motion.div
             key={toast}
-            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            initial={{ opacity: 0, y: -18, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.96 }}
+            exit={{ opacity: 0, y: -12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[110] px-5 py-2.5 bg-[#080d1a]/95 border border-cyan-400/55 text-cyan-100 text-xs font-mono font-semibold tracking-wide shadow-[0_18px_48px_rgba(0,0,0,0.85),0_0_24px_rgba(34,211,238,0.22)] backdrop-blur-2xl"
+            className="fixed top-[60px] left-1/2 -translate-x-1/2 z-[110] px-5 py-2 bg-[#080d1a]/95 border border-cyan-400/55 text-cyan-100 text-xs font-mono font-semibold tracking-wide shadow-[0_18px_48px_rgba(0,0,0,0.85),0_0_24px_rgba(34,211,238,0.22)] backdrop-blur-2xl pointer-events-none"
             style={{
               clipPath:
                 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',

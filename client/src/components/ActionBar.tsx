@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Clock,
   Coffee,
   Coins,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { PlayerActionType, TableState } from '@shared/types';
 import { soundEngine } from '../utils/soundEngine';
+import { HandRankCheatSheet } from './HandRankCheatSheet';
 
 interface ActionBarProps {
   state: TableState;
@@ -94,6 +96,24 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const [pendingAllIn, setPendingAllIn] = useState(false);
   const [riffleCount, setRiffleCount] = useState(0);
   const [riffling, setRiffling] = useState(false);
+  const [ranksOpen, setRanksOpen] = useState(false);
+  const [turnPct, setTurnPct] = useState(100);
+
+  // Phase 4: Smooth Live Active-Turn Countdown Laser across Top of Broadcast Cockpit
+  useEffect(() => {
+    if (!isMyTurn || !state.turnDeadline) {
+      setTurnPct(100);
+      return;
+    }
+    const totalMs = Math.max(5000, state.settings.turnTimeoutSec * 1000);
+    const update = () => {
+      const rem = Math.max(0, (state.turnDeadline ?? 0) - Date.now());
+      setTurnPct(Math.min(100, (rem / totalMs) * 100));
+    };
+    update();
+    const id = window.setInterval(update, 100);
+    return () => window.clearInterval(id);
+  }, [isMyTurn, state.turnDeadline, state.settings.turnTimeoutSec]);
 
   const handleRiffleFidget = () => {
     soundEngine.playChipRiffle();
@@ -218,12 +238,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       } else if (key === 't' && hero && hero.timeBankSec >= 15 && onUseTimeBank) {
         soundEngine.play('click');
         onUseTimeBank();
-      } else if (canRaise && (key === '1' || key === '2' || key === '3' || key === '4')) {
+      } else if (canRaise && (key === '1' || key === '2' || key === '3' || key === '4' || key === '5')) {
         const idx = Number(key) - 1;
         if (quickPresets[idx]) {
           soundEngine.play('click');
           setBetAmount(quickPresets[idx].value);
         }
+      } else if (e.code === 'Space' && !isAllInOrFold) {
+        e.preventDefault();
+        onAction(toCall === 0 ? 'check' : 'call');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -426,7 +449,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         {!hero.sittingOut && onToggleSitOut && (
           <button
             type="button"
-            className={`quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+            className={`quick-bet-btn px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
               hero.sitOutNextHand
                 ? 'is-selected text-amber-200 border-amber-400/60'
                 : 'text-slate-300'
@@ -438,16 +461,32 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             title="Sit out starting next hand without losing your seat"
           >
             <Coffee size={11} />
-            <span>{hero.sitOutNextHand ? 'Sitting Out Next ✓' : 'Sit Out Next'}</span>
+            <span>{hero.sitOutNextHand ? 'Sit Out ✓' : 'Sit Out'}</span>
           </button>
         )}
+
+        {/* QoL 3: Instant Hand-Rankings Reference Popover Button */}
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.play('click');
+            setRanksOpen((v) => !v);
+          }}
+          title="Quick Poker Hand Rankings Cheat-Sheet"
+          className={`quick-bet-btn px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+            ranksOpen ? 'is-selected text-cyan-200' : 'text-slate-300'
+          }`}
+        >
+          <BookOpen size={11} className="text-cyan-300" />
+          <span>Ranks</span>
+        </button>
 
         {/* Tactile Poker Chip-Riffle Fidget Toy */}
         <button
           type="button"
           onClick={handleRiffleFidget}
           title="Riffle clay poker chips while waiting!"
-          className={`quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold text-amber-200 border-amber-400/35 inline-flex items-center gap-1 cursor-pointer ${
+          className={`quick-bet-btn px-2 py-1 text-[10px] font-bold text-amber-200 border-amber-400/35 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
             riffling ? 'chip-riffle-anim' : ''
           }`}
         >
@@ -505,10 +544,10 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           !hero.allIn &&
           !isAllInOrFold &&
           !state.isAllInRunout && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1 flex-nowrap shrink-0">
               {(
                 [
-                  { id: 'check_fold', label: 'Check / Fold' },
+                  { id: 'check_fold', label: 'Check/Fold' },
                   { id: 'check', label: 'Auto Check' },
                   { id: 'call_any', label: 'Call Any' },
                 ] as const
@@ -522,7 +561,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                       soundEngine.play('click');
                       setPreAction(active ? null : opt.id);
                     }}
-                    className={`quick-bet-btn px-2.5 py-1.5 text-[10.5px] font-bold uppercase cursor-pointer ${
+                    className={`quick-bet-btn px-2 py-1 text-[10px] font-bold uppercase whitespace-nowrap cursor-pointer ${
                       active ? 'is-selected' : 'text-slate-300'
                     }`}
                   >
@@ -533,6 +572,13 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               })}
             </div>
           )}
+
+        <HandRankCheatSheet
+          open={ranksOpen}
+          currentCategory={state.yourBestHand?.category}
+          isShortDeck={state.settings.variant === 'short_deck'}
+          onClose={() => setRanksOpen(false)}
+        />
       </div>
     );
   }
@@ -589,16 +635,70 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     ? 'BET'
     : 'RAISE TO';
 
+  const potRatio =
+    potAfterCall > 0 ? (Math.max(0, betAmount - state.currentBet) / potAfterCall) : 0;
+  const handTierPct = state.yourBestHand
+    ? Math.min(100, Math.max(12, Math.round(((state.yourBestHand.rankValue + 1) / 10) * 100)))
+    : 12;
+
   return (
     <div className="action-console action-console--active">
-      {/* Top Row: Hand Strength + Interactive Bet Sizer */}
-      <div className="console-top-row">
-        {showHandStrength && state.yourBestHand && (
-          <div className="hand-strength-pill">
-            <span className="hand-strength-label">HAND</span>
-            <span className="hand-strength-value">{state.yourBestHand.description}</span>
-          </div>
-        )}
+      {/* Phase 4: Active-Turn Shot Clock Countdown Laser */}
+      <div className="absolute inset-x-3 top-0 h-[2.5px] rounded-full bg-white/[0.08] overflow-hidden pointer-events-none">
+        <div
+          className="h-full transition-all duration-100 rounded-full"
+          style={{
+            width: `${turnPct}%`,
+            background:
+              turnPct > 45
+                ? 'linear-gradient(90deg, #06b6d4, #67e8f9)'
+                : turnPct > 22
+                ? 'linear-gradient(90deg, #f59e0b, #fde047)'
+                : 'linear-gradient(90deg, #e11d48, #fb7185)',
+          }}
+        />
+      </div>
+
+      {/* Top Row: Compact Single-Line Turn Beacon + Hand Strength + Bet Sizer */}
+      <div className="console-top-row !flex-nowrap !gap-2 overflow-hidden">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="px-1.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-400/60 font-mono text-[9px] font-black tracking-wider text-cyan-200 animate-pulse whitespace-nowrap">
+            YOUR TURN
+          </span>
+          {showHandStrength && state.yourBestHand && (
+            <div className="hand-strength-pill !py-1 !px-2.5 !gap-1.5">
+              <span className="hand-strength-value !text-[11.5px]">
+                {state.yourBestHand.description}
+              </span>
+              <span className="hidden 2xl:inline-block w-10 h-1.5 rounded-full bg-black/60 overflow-hidden">
+                <span
+                  className="block h-full rounded-full"
+                  style={{
+                    width: `${handTierPct}%`,
+                    background:
+                      handTierPct >= 60
+                        ? 'linear-gradient(90deg, #10b981, #fbbf24)'
+                        : 'linear-gradient(90deg, #38bdf8, #818cf8)',
+                  }}
+                />
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.play('click');
+              setRanksOpen((v) => !v);
+            }}
+            title="Quick Poker Hand Rankings Reference"
+            className={`quick-bet-btn !px-2 !py-1 text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+              ranksOpen ? 'is-selected text-cyan-200' : 'text-slate-300'
+            }`}
+          >
+            <BookOpen size={11} className="text-cyan-300" />
+            <span className="hidden xl:inline">Ranks</span>
+          </button>
+        </div>
 
         {hero && hero.timeBankSec >= 15 && onUseTimeBank && (
           <button
@@ -608,26 +708,28 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               onUseTimeBank();
             }}
             title={`Extend your turn timer by +15s (${hero.timeBankSec}s Time Bank left)`}
-            className="quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold text-amber-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="quick-bet-btn !px-2 !py-1 text-[10px] font-bold text-amber-300 inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Clock size={11} />
-            <span>+15s ({hero.timeBankSec}s)</span>
+            <span>+15s</span>
           </button>
         )}
 
         {canRaise && (
-          <div className="bet-sizing-bar">
-            <div className="quick-bets">
-              {quickPresets.map((p) => (
+          <div className="bet-sizing-bar !flex-nowrap !gap-2 min-w-0">
+            <div className="quick-bets !gap-1 shrink-0">
+              {quickPresets.map((p, idx) => (
                 <button
                   key={p.label}
-                  className={`quick-bet-btn ${betAmount === p.value ? 'is-selected' : ''}`}
+                  className={`quick-bet-btn !px-2 !py-1 !text-[10px] whitespace-nowrap ${
+                    idx === 4 ? 'hidden 2xl:inline-flex' : ''
+                  } ${betAmount === p.value ? 'is-selected' : ''}`}
                   onClick={() => {
                     soundEngine.play('click');
                     setBetAmount(p.value);
                   }}
                 >
-                  {p.label}
+                  {p.label.replace(' POT', '')}
                 </button>
               ))}
             </div>
@@ -733,10 +835,22 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               >
                 {betUnitBB ? 'BB' : '$'}
               </button>
+              {potRatio > 0 && (
+                <span className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 font-mono text-[9.5px] font-bold text-amber-200 whitespace-nowrap">
+                  {potRatio.toFixed(1)}× POT
+                </span>
+              )}
             </div>
           </div>
         )}
       </div>
+
+      <HandRankCheatSheet
+        open={ranksOpen}
+        currentCategory={state.yourBestHand?.category}
+        isShortDeck={state.settings.variant === 'short_deck'}
+        onClose={() => setRanksOpen(false)}
+      />
 
       {/* Bottom Row: Primary Physical Casino Action Buttons */}
       <div className="console-buttons console-buttons--quad">

@@ -576,10 +576,11 @@ export const HotkeyLegendModal: React.FC<HotkeyLegendModalProps> = ({ open, onCl
     { key: 'C', desc: 'Check or Call current bet' },
     { key: 'R', desc: 'Bet or Raise to sized amount' },
     { key: 'A', desc: 'Shove All-In / Max Pot' },
-    { key: '1 – 4', desc: 'Select quick bet sizing presets (MIN / Pot %)' },
+    { key: '1 – 5', desc: 'Select quick bet sizing presets (MIN / Pot % / 2× POT)' },
     { key: 'T', desc: 'Activate +15s Pro Time Bank on your turn' },
+    { key: 'W / Z', desc: 'Toggle Cinema XL Widescreen Table Focus Mode' },
     { key: 'H', desc: 'Open Quick Table Hop switcher' },
-    { key: 'Space', desc: 'Deal Next Hand (Host when waiting)' },
+    { key: 'Space', desc: 'Smart Check / Call on your turn (or Deal Hand when waiting)' },
     { key: 'Shift + ?', desc: 'Toggle this Live Hotkey Legend' },
     { key: '?', desc: 'Open Full Searchable Help Guide' },
   ];
