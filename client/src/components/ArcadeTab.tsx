@@ -6,6 +6,7 @@ import {
   Coins,
   Crown,
   Diamond,
+  Dices,
   Disc,
   Flame,
   Grid,
@@ -22,6 +23,7 @@ import {
 import type { Card, Rank, Suit } from '@shared/types';
 import { soundEngine } from '../utils/soundEngine';
 import { CyberPlinkoGame, RoyalRouletteGame } from './ArcadeApexGames';
+import { UltimateHoldemGame, CyberDiceGame } from './ArcadeEliteGames';
 import { CyberMinesGame, CasinoWarGame, RoyalCrashGame } from './ArcadeExtraGames';
 import { ApexBaccaratGame, CyberKenoGame } from './ArcadeVaultGames';
 import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
@@ -40,7 +42,9 @@ type ArcadeGame =
   | 'plinko'
   | 'roulette'
   | 'baccarat'
-  | 'keno';
+  | 'keno'
+  | 'ultimate_holdem'
+  | 'cyber_dice';
 
 interface ArcadeTabProps {
   bankroll: number;
@@ -626,7 +630,7 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
-            Instant-Play Casino Suite · 13 Games
+            Instant-Play Casino Suite · 15 Games
           </span>
           <h2
             className="text-2xl sm:text-3xl font-bold text-white mt-0.5"
@@ -665,13 +669,15 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
         </div>
       </div>
 
-      {/* 13-Game Clean Flex-Wrap Switcher (Zero Horizontal Scrollbar) */}
+      {/* 15-Game Clean Flex-Wrap Switcher (Zero Horizontal Scrollbar) */}
       <div className="flex flex-wrap items-center gap-1.5">
         {[
           { id: 'video_poker' as const, label: 'Video Poker', icon: <Spade size={13} /> },
           { id: 'blackjack' as const, label: 'Blackjack 21', icon: <Shield size={13} /> },
-          { id: 'baccarat' as const, label: 'Apex Baccarat', icon: <Crown size={13} />, badge: 'NEW' },
-          { id: 'keno' as const, label: 'Cyber Keno 80', icon: <Grid size={13} />, badge: 'NEW' },
+          { id: 'ultimate_holdem' as const, label: "Ultimate Hold'em", icon: <Swords size={13} />, badge: 'NEW' },
+          { id: 'cyber_dice' as const, label: 'Cyber Dice 100', icon: <Dices size={13} />, badge: 'NEW' },
+          { id: 'baccarat' as const, label: 'Apex Baccarat', icon: <Crown size={13} /> },
+          { id: 'keno' as const, label: 'Cyber Keno 80', icon: <Grid size={13} /> },
           { id: 'plinko' as const, label: 'Cyber Plinko', icon: <Triangle size={13} /> },
           { id: 'roulette' as const, label: 'Cyber Roulette', icon: <Disc size={13} /> },
           { id: 'crash' as const, label: 'Royal Crash', icon: <Rocket size={13} /> },
@@ -1294,6 +1300,14 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
 
       {game === 'keno' && (
         <CyberKenoGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'ultimate_holdem' && (
+        <UltimateHoldemGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'cyber_dice' && (
+        <CyberDiceGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
       )}
     </div>
   );

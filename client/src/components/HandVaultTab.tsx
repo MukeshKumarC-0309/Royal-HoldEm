@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  Image as ImageIcon,
   Star,
   Tag,
   Trash2,
@@ -20,6 +21,7 @@ import {
   type VaultHandRecord,
 } from '../utils/handVault';
 import { soundEngine } from '../utils/soundEngine';
+import { HandShareCardModal, type ShareCardHandData } from './HandShareCardModal';
 import { PlayingCard } from './PlayingCard';
 
 export const HandVaultTab: React.FC = () => {
@@ -27,6 +29,7 @@ export const HandVaultTab: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'bookmarked' | 'won' | 'big'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(() => loadHandVault()[0]?.id ?? null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [shareHand, setShareHand] = useState<ShareCardHandData | null>(null);
 
   const filtered = useMemo(() => {
     return hands.filter((h) => {
@@ -231,6 +234,26 @@ export const HandVaultTab: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setShareHand({
+                        handNumber: active.handNumber,
+                        roomName: active.roomName,
+                        roomId: active.roomId,
+                        variant: active.variant,
+                        totalPot: active.totalPot,
+                        heroCards: active.heroCards,
+                        communityCards: active.communityCards,
+                        winners: active.winners,
+                      });
+                    }}
+                    className="cyber-btn-ghost cyber-btn-xs text-cyan-200 border-cyan-400/40"
+                  >
+                    <ImageIcon size={12} />
+                    <span>PNG Card</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleDownloadTxt(active)}
                     className="cyber-btn-ghost cyber-btn-xs"
                   >
@@ -342,6 +365,7 @@ export const HandVaultTab: React.FC = () => {
           )}
         </div>
       )}
+      <HandShareCardModal hand={shareHand} onClose={() => setShareHand(null)} />
     </div>
   );
 };

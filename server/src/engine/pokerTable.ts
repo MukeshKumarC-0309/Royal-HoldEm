@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   POKER_VARIANTS,
   type ActionLogEntry,
+  type BadBeatJackpotEvent,
   type BettingStructure,
   type BotDifficulty,
   type BountyEvent,
@@ -18,6 +19,7 @@ import {
   type RoomSettings,
   type SevenDeuceEvent,
   type ShowdownWinner,
+  type SquidRoundEvent,
   type TableState,
   type TransactionRecord,
   type TransactionType,
@@ -57,6 +59,8 @@ export interface InternalPlayer {
   evCashoutOffer?: EvCashoutOffer;
   evCashedOut: boolean;
   straddled: boolean;
+  hasSquid: boolean;
+  sitOutNextHand: boolean;
   timeBankSec: number;
   shownCards: boolean;
 }
@@ -80,7 +84,10 @@ export class PokerTable {
   public seats: (InternalPlayer | null)[] = Array(MAX_SEATS).fill(null);
   public communityCards: Card[] = [];
   public secondBoardCards: Card[] = [];
+  public thirdBoardCards: Card[] = [];
   public runItTwiceEnabled = false;
+  public runItCount: 1 | 2 | 3 = 1;
+  public isDoubleBoard = false;
   public pots: Pot[] = [];
   public dealerSeatIndex = -1;
   public smallBlindSeatIndex = -1;
@@ -100,6 +107,10 @@ export class PokerTable {
   public straddleSeatIndex = -1;
   public sevenDeuceBounty = false;
   public sevenDeuceEvent: SevenDeuceEvent | null = null;
+  public squidGameEnabled = false;
+  public squidEvent: SquidRoundEvent | null = null;
+  public badBeatJackpot = 25000;
+  public badBeatEvent: BadBeatJackpotEvent | null = null;
   public evInsuranceEnabled = true;
   public spinMultiplier = 1;
   public bountyEvent: BountyEvent | null = null;
@@ -138,6 +149,9 @@ export class PokerTable {
     this.straddleEnabled = Boolean(settings.customRules?.straddleEnabled);
     this.sevenDeuceBounty = Boolean(settings.customRules?.sevenDeuceBounty);
     this.evInsuranceEnabled = settings.customRules?.evInsuranceEnabled ?? true;
+    this.isDoubleBoard =
+      settings.variant === 'double_board' || Boolean(settings.customRules?.doubleBoardEnabled);
+    this.squidGameEnabled = Boolean(settings.customRules?.squidGameEnabled);
   }
 
   public destroy(): void {
@@ -268,6 +282,7 @@ export class PokerTable {
   private getDiscardTargetCount(): number {
     const rules = this.getEffectiveRules();
     if (this.settings.variant === 'irish_poker') return 2;
+    if (this.settings.variant === 'three_card_omaha') return 0;
     if (this.settings.variant === 'pineapple' || rules.holeCards === 3) return 1;
     return 0;
   }
@@ -363,6 +378,8 @@ export class PokerTable {
       holeCards: [],
       evCashedOut: false,
       straddled: false,
+      hasSquid: this.squidGameEnabled,
+      sitOutNextHand: false,
       timeBankSec: 30,
       shownCards: false,
     };
@@ -527,6 +544,15 @@ export class PokerTable {
     this.clearAllTimers();
     this.processEliminations();
 
+    // Apply pending Sit-Out Next Hand requests before selecting eligible seats
+    for (const p of this.getSeatedPlayers()) {
+      if (p.sitOutNextHand) {
+        p.sittingOut = true;
+        p.sitOutNextHand = false;
+        this.addLog(`☕ ${p.name} is now sitting out.`, 'system');
+      }
+    }
+
     const eligible = this.getEligibleForNextHand();
     if (eligible.length < 2) {
       this.phase = 'WAITING';
@@ -544,9 +570,12 @@ export class PokerTable {
     this.handNumber += 1;
     this.communityCards = [];
     this.secondBoardCards = [];
+    this.thirdBoardCards = [];
     this.rabbitCards = [];
     this.bountyEvent = null;
     this.sevenDeuceEvent = null;
+    this.squidEvent = null;
+    this.badBeatEvent = null;
     this.straddleSeatIndex = -1;
     this.isAllInRunout = false;
     this.runoutEquities.clear();
@@ -647,8 +676,16 @@ export class PokerTable {
       // Deal Flop immediately, skipping Preflop
       this.deck.pop();
       this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      if (this.isDoubleBoard && this.deck.length >= 4) {
+        this.deck.pop();
+        this.secondBoardCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      }
       this.addLog(
-        `💣 BOMB POT FLOP: ${this.communityCards.map((c) => c.id).join(' ')}`,
+        `💣 BOMB POT FLOP: ${this.communityCards.map((c) => c.id).join(' ')}${
+          this.secondBoardCards.length > 0
+            ? ` | Board 2: ${this.secondBoardCards.map((c) => c.id).join(' ')}`
+            : ''
+        }`,
         'deal'
       );
       this.callbacks.onSoundEvent?.('deal');
@@ -1239,7 +1276,18 @@ export class PokerTable {
         const nextCard = this.deck.pop();
         if (nextCard) this.communityCards.push(nextCard);
       }
-      this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
+      if (this.isDoubleBoard && this.secondBoardCards.length === 0 && this.deck.length >= 4) {
+        this.deck.pop();
+        this.secondBoardCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      }
+      this.addLog(
+        `Flop: ${this.communityCards.map((c) => c.id).join(' ')}${
+          this.secondBoardCards.length > 0
+            ? ` | B2: ${this.secondBoardCards.map((c) => c.id).join(' ')}`
+            : ''
+        }`,
+        'deal'
+      );
       this.callbacks.onSoundEvent?.('deal');
 
       // Crazy Pineapple (3→2) or Irish Poker (4→2) post-flop discard before Flop betting
@@ -1252,14 +1300,28 @@ export class PokerTable {
       this.deck.pop();
       const card = this.deck.pop()!;
       this.communityCards.push(card);
-      this.addLog(`Turn: ${card.id}`, 'deal');
+      let b2Txt = '';
+      if (this.isDoubleBoard && this.secondBoardCards.length === 3 && this.deck.length >= 2) {
+        this.deck.pop();
+        const c2 = this.deck.pop()!;
+        this.secondBoardCards.push(c2);
+        b2Txt = ` | B2: ${c2.id}`;
+      }
+      this.addLog(`Turn: ${card.id}${b2Txt}`, 'deal');
       this.callbacks.onSoundEvent?.('deal');
     } else if (this.phase === 'TURN') {
       this.phase = 'RIVER';
       this.deck.pop();
       const card = this.deck.pop()!;
       this.communityCards.push(card);
-      this.addLog(`River: ${card.id}`, 'deal');
+      let b2Txt = '';
+      if (this.isDoubleBoard && this.secondBoardCards.length === 4 && this.deck.length >= 2) {
+        this.deck.pop();
+        const c2 = this.deck.pop()!;
+        this.secondBoardCards.push(c2);
+        b2Txt = ` | B2: ${c2.id}`;
+      }
+      this.addLog(`River: ${card.id}${b2Txt}`, 'deal');
       this.callbacks.onSoundEvent?.('deal');
     } else if (this.phase === 'RIVER') {
       this.resolveShowdown();
@@ -1379,9 +1441,11 @@ export class PokerTable {
 
   private runOutBoard(): void {
     this.isAllInRunout = true;
-    const ritPrefix = this.runItTwiceEnabled && this.communityCards.length < 5
-      ? [...this.communityCards]
-      : null;
+    const effectiveRunCount = this.isDoubleBoard ? 1 : this.runItCount;
+    const ritPrefix =
+      effectiveRunCount >= 2 && this.communityCards.length < 5
+        ? [...this.communityCards]
+        : null;
     this.computeRunoutEquities();
     this.callbacks.onStateChange();
 
@@ -1407,7 +1471,22 @@ export class PokerTable {
             if (extra.length === needed) {
               this.secondBoardCards = [...ritPrefix, ...extra];
               this.addLog(
-                `⚡ RUN IT TWICE — Board 2: ${this.secondBoardCards.map((c) => c.id).join(' ')}`,
+                `⚡ RUN IT ${effectiveRunCount}× — Board 2: ${this.secondBoardCards.map((c) => c.id).join(' ')}`,
+                'deal'
+              );
+            }
+          }
+          if (effectiveRunCount === 3 && this.deck.length >= needed) {
+            const extra3: Card[] = [];
+            for (let i = 0; i < needed; i++) {
+              if (this.deck.length > needed - i) this.deck.pop();
+              const c = this.deck.pop();
+              if (c) extra3.push(c);
+            }
+            if (extra3.length === needed) {
+              this.thirdBoardCards = [...ritPrefix, ...extra3];
+              this.addLog(
+                `⚡ RUN IT 3× — Board 3: ${this.thirdBoardCards.map((c) => c.id).join(' ')}`,
                 'deal'
               );
             }
@@ -1432,6 +1511,10 @@ export class PokerTable {
           const nextCard = this.deck.pop();
           if (nextCard) this.communityCards.push(nextCard);
         }
+        if (this.isDoubleBoard && this.secondBoardCards.length === 0 && this.deck.length >= 4) {
+          this.deck.pop();
+          this.secondBoardCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+        }
         this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
         if (this.getDiscardTargetCount() > 0) {
           this.callbacks.onSoundEvent?.('deal');
@@ -1443,12 +1526,20 @@ export class PokerTable {
         this.deck.pop();
         const c = this.deck.pop()!;
         this.communityCards.push(c);
+        if (this.isDoubleBoard && this.secondBoardCards.length === 3 && this.deck.length >= 2) {
+          this.deck.pop();
+          this.secondBoardCards.push(this.deck.pop()!);
+        }
         this.addLog(`Turn: ${c.id}`, 'deal');
       } else if (this.phase === 'TURN') {
         this.phase = 'RIVER';
         this.deck.pop();
         const c = this.deck.pop()!;
         this.communityCards.push(c);
+        if (this.isDoubleBoard && this.secondBoardCards.length === 4 && this.deck.length >= 2) {
+          this.deck.pop();
+          this.secondBoardCards.push(this.deck.pop()!);
+        }
         this.addLog(`River: ${c.id}`, 'deal');
       }
 
@@ -1725,7 +1816,9 @@ export class PokerTable {
         street: 'SHOWDOWN',
       });
       this.callbacks.onSoundEvent?.('win');
+      this.badBeatJackpot += Math.max(5, Math.floor(totalPot * 0.02));
       this.maybeAwardSevenDeuceBounty(winner);
+      this.processSquidProgress([winner.id]);
     }
 
     this.processEliminations(winner);
@@ -1747,8 +1840,10 @@ export class PokerTable {
 
     const rules = this.getEffectiveRules();
     const isRunItTwice = this.secondBoardCards.length === 5;
+    const isRunItThrice = isRunItTwice && this.thirdBoardCards.length === 5;
     const evalMap1 = new Map<string, EvaluatedHand>();
     const evalMap2 = new Map<string, EvaluatedHand>();
+    const evalMap3 = new Map<string, EvaluatedHand>();
 
     for (const p of contending) {
       const evaluated1 = evaluateHandForVariant(
@@ -1772,6 +1867,17 @@ export class PokerTable {
           evalMap2.set(p.id, evaluated2);
         }
       }
+      if (isRunItThrice) {
+        const evaluated3 = evaluateHandForVariant(
+          p.holeCards,
+          this.thirdBoardCards,
+          this.settings.variant,
+          { holeCardsCount: rules.holeCards, deckType: rules.deckType }
+        );
+        if (evaluated3) {
+          evalMap3.set(p.id, evaluated3);
+        }
+      }
     }
 
     const winnersList: ShowdownWinner[] = [];
@@ -1782,7 +1888,7 @@ export class PokerTable {
       eligiblePlayers: InternalPlayer[],
       evalMap: Map<string, EvaluatedHand>,
       potIdx: number,
-      boardIdx?: 1 | 2
+      boardIdx?: 1 | 2 | 3
     ) => {
       if (sliceAmount <= 0 || eligiblePlayers.length === 0) return;
 
@@ -1904,7 +2010,15 @@ export class PokerTable {
         return;
       }
 
-      if (isRunItTwice) {
+      if (isRunItThrice) {
+        const part1 = Math.ceil(pot.amount / 3);
+        const rem = pot.amount - part1;
+        const part2 = Math.ceil(rem / 2);
+        const part3 = rem - part2;
+        awardBoardSlice(part1, eligiblePlayers, evalMap1, potIdx, 1);
+        awardBoardSlice(part2, eligiblePlayers, evalMap2, potIdx, 2);
+        awardBoardSlice(part3, eligiblePlayers, evalMap3, potIdx, 3);
+      } else if (isRunItTwice) {
         const half1 = Math.ceil(pot.amount / 2);
         const half2 = pot.amount - half1;
         awardBoardSlice(half1, eligiblePlayers, evalMap1, potIdx, 1);
@@ -1918,16 +2032,190 @@ export class PokerTable {
     this.winningCardIds = Array.from(highlightCardSet);
     this.callbacks.onSoundEvent?.('win');
 
+    const totalHandPot = this.pots.reduce((sum, p) => sum + p.amount, 0);
+    this.badBeatJackpot += Math.max(5, Math.floor(totalHandPot * 0.02));
+    this.maybeTriggerBadBeatJackpot(contending, evalMap1);
+
     const mainWinner = winnersList[0] ? this.getPlayerById(winnersList[0].playerId) : null;
     if (mainWinner) {
       this.maybeAwardSevenDeuceBounty(mainWinner);
     }
+    const uniqueWinnerIds = Array.from(new Set(winnersList.map((w) => w.playerId)));
+    this.processSquidProgress(uniqueWinnerIds);
     this.processEliminations(mainWinner);
     this.checkForChampion();
     this.callbacks.onStateChange();
 
     if (!this.manualTiming && !this.champion && !this.isPaused) {
       this.scheduleNextHand(SHOWDOWN_DELAY_MS);
+    }
+  }
+
+  /**
+   * Progressive Table Bad Beat Jackpot:
+   * Triggers when a losing showdown hand is Aces Full of Tens (or stronger: Quads / Straight Flush)
+   * beaten by an even stronger hand on Board 1. Splits 50% Loser / 25% Winner / 25% Table Share!
+   */
+  private maybeTriggerBadBeatJackpot(
+    contending: InternalPlayer[],
+    evalMap: Map<string, EvaluatedHand>
+  ): void {
+    if (contending.length < 2 || this.badBeatJackpot < 1000) return;
+    const ranked = contending
+      .map((p) => ({ player: p, hand: evalMap.get(p.id) }))
+      .filter((x): x is { player: InternalPlayer; hand: EvaluatedHand } => Boolean(x.hand))
+      .sort((a, b) => compareScores(b.hand.score, a.hand.score));
+
+    if (ranked.length < 2) return;
+    const top = ranked[0];
+    // Find the strongest strictly-losing hand (not tied with top)
+    const runnerUp = ranked.find((r) => compareScores(top.hand.score, r.hand.score) > 0);
+    if (!runnerUp) return;
+
+    const qualifies =
+      runnerUp.hand.rankValue >= 7 ||
+      (runnerUp.hand.rankValue === 6 &&
+        runnerUp.hand.score[1] === 14 &&
+        (runnerUp.hand.score[2] ?? 0) >= 10);
+
+    if (!qualifies) return;
+
+    const pool = this.badBeatJackpot;
+    const loserShare = Math.floor(pool * 0.5);
+    const winnerShare = Math.floor(pool * 0.25);
+    const others = this.getSeatedPlayers().filter(
+      (p) => !p.eliminated && p.id !== runnerUp.player.id && p.id !== top.player.id
+    );
+    const tablePool = pool - loserShare - winnerShare;
+    const tableShareEach = others.length > 0 ? Math.floor(tablePool / others.length) : 0;
+
+    const lBefore = runnerUp.player.chips;
+    runnerUp.player.chips += loserShare;
+    this.recordTransaction({
+      player: runnerUp.player,
+      type: 'BAD_BEAT_JACKPOT',
+      delta: loserShare,
+      balanceBefore: lBefore,
+      balanceAfter: runnerUp.player.chips,
+      note: `BAD BEAT JACKPOT (50% Loser Share — ${runnerUp.hand.description})`,
+      street: 'SHOWDOWN',
+    });
+
+    const wBefore = top.player.chips;
+    top.player.chips += winnerShare;
+    this.recordTransaction({
+      player: top.player,
+      type: 'BAD_BEAT_JACKPOT',
+      delta: winnerShare,
+      balanceBefore: wBefore,
+      balanceAfter: top.player.chips,
+      note: `BAD BEAT JACKPOT (25% Winner Share — ${top.hand.description})`,
+      street: 'SHOWDOWN',
+    });
+
+    for (const o of others) {
+      if (tableShareEach <= 0) continue;
+      const oBefore = o.chips;
+      o.chips += tableShareEach;
+      this.recordTransaction({
+        player: o,
+        type: 'BAD_BEAT_JACKPOT',
+        delta: tableShareEach,
+        balanceBefore: oBefore,
+        balanceAfter: o.chips,
+        note: 'BAD BEAT JACKPOT Table Share',
+        street: 'SHOWDOWN',
+      });
+    }
+
+    this.badBeatEvent = {
+      id: crypto.randomUUID(),
+      loserId: runnerUp.player.id,
+      loserName: runnerUp.player.name,
+      loserHandDesc: runnerUp.hand.description,
+      winnerId: top.player.id,
+      winnerName: top.player.name,
+      winnerHandDesc: top.hand.description,
+      totalPool: pool,
+      loserShare,
+      winnerShare,
+      tableShareEach,
+    };
+    this.badBeatJackpot = 10000;
+    this.addLog(
+      `💥 BAD BEAT JACKPOT ($${pool.toLocaleString()})! ${runnerUp.player.name}'s ${runnerUp.hand.description} beaten by ${top.player.name}'s ${top.hand.description}!`,
+      'win'
+    );
+  }
+
+  /**
+   * High-Stakes Stand-Up / Squid Game Side-Game:
+   * Winners drop their Squid and become Safe. When only 1 active player still holds a Squid,
+   * they pay a 3×BB Squid Penalty split among all Safe players, then a fresh Squid Round begins!
+   */
+  private processSquidProgress(winnerIds: string[]): void {
+    if (!this.squidGameEnabled || winnerIds.length === 0) return;
+    for (const wid of winnerIds) {
+      const p = this.getPlayerById(wid);
+      if (p) p.hasSquid = false;
+    }
+
+    const active = this.getSeatedPlayers().filter((p) => !p.eliminated && !p.sittingOut && p.chips > 0);
+    if (active.length < 2) return;
+
+    const remainingSquids = active.filter((p) => p.hasSquid);
+    const safePlayers = active.filter((p) => !p.hasSquid);
+    if (remainingSquids.length === 1 && safePlayers.length >= 1) {
+      const loser = remainingSquids[0];
+      const penaltyTarget = this.getEffectiveBigBlind() * 3;
+      const paid = Math.min(loser.chips, penaltyTarget);
+      if (paid > 0) {
+        const lBefore = loser.chips;
+        loser.chips -= paid;
+        this.recordTransaction({
+          player: loser,
+          type: 'SQUID_PENALTY',
+          delta: -paid,
+          balanceBefore: lBefore,
+          balanceAfter: loser.chips,
+          note: `Last Squid Penalty (${safePlayers.length} Safe players)`,
+          street: 'SHOWDOWN',
+        });
+
+        const share = Math.floor(paid / safePlayers.length);
+        let rem = paid % safePlayers.length;
+        for (const s of safePlayers) {
+          const bonus = share + (rem > 0 ? 1 : 0);
+          if (rem > 0) rem--;
+          const sBefore = s.chips;
+          s.chips += bonus;
+          this.recordTransaction({
+            player: s,
+            type: 'SQUID_PENALTY',
+            delta: bonus,
+            balanceBefore: sBefore,
+            balanceAfter: s.chips,
+            note: `Squid Game Safe Share (from ${loser.name})`,
+            street: 'SHOWDOWN',
+          });
+        }
+
+        this.squidEvent = {
+          id: crypto.randomUUID(),
+          loserId: loser.id,
+          loserName: loser.name,
+          penaltyPaid: paid,
+          safeWinnersCount: safePlayers.length,
+        };
+        this.addLog(
+          `🦑 SQUID GAME! ${loser.name} was last standing — paid $${paid.toLocaleString()} split across ${safePlayers.length} Safe players!`,
+          'win'
+        );
+      }
+      // Reset all active players for a fresh Squid Round
+      for (const p of active) {
+        p.hasSquid = true;
+      }
     }
   }
 
@@ -2167,14 +2455,121 @@ export class PokerTable {
    * Toggle Run It Twice (Dual-Board All-In Splits) for this table.
    */
   public setRunItTwice(enabled: boolean): void {
-    this.runItTwiceEnabled = enabled;
+    this.setRunItCount(enabled ? 2 : 1);
+  }
+
+  public setRunItCount(count: 1 | 2 | 3): void {
+    this.runItCount = count;
+    this.runItTwiceEnabled = count >= 2;
     this.addLog(
-      `⚡ Run It Twice ${enabled ? 'ENABLED' : 'DISABLED'} — All-In runouts deal ${
-        enabled ? '2 boards (50/50 split)' : '1 standard board'
+      `⚡ Run It ${count}× ACTIVE — All-In runouts deal ${count} independent ${
+        count === 1 ? 'board' : 'boards'
       }.`,
       'system'
     );
     this.callbacks.onStateChange();
+  }
+
+  public setSquidGameEnabled(enabled: boolean): void {
+    this.squidGameEnabled = enabled;
+    for (const p of this.getSeatedPlayers()) {
+      p.hasSquid = enabled && !p.eliminated;
+    }
+    this.addLog(
+      `🦑 Stand-Up Squid Game ${enabled ? 'ENABLED (Last Squid pays 3×BB!)' : 'DISABLED'}.`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+  }
+
+  public toggleSitOut(playerId: string): { ok: boolean; sittingOut?: boolean; pending?: boolean; error?: string } {
+    const player = this.getPlayerById(playerId);
+    if (!player) return { ok: false, error: 'You are not seated.' };
+    if (player.eliminated) return { ok: false, error: 'Eliminated players must rebuy first.' };
+
+    // If already sitting out or queued to sit out -> resume immediately ("I'm Back")
+    if (player.sittingOut || player.sitOutNextHand) {
+      player.sittingOut = false;
+      player.sitOutNextHand = false;
+      this.addLog(`✅ ${player.name} is back in action!`, 'system');
+      this.callbacks.onStateChange();
+      if (this.phase === 'WAITING' && this.getEligibleForNextHand().length >= 2 && !this.manualTiming) {
+        this.scheduleNextHand(1500);
+      }
+      return { ok: true, sittingOut: false, pending: false };
+    }
+
+    const inLiveHand =
+      this.phase !== 'WAITING' &&
+      this.phase !== 'SHOWDOWN' &&
+      !player.folded;
+
+    if (inLiveHand) {
+      player.sitOutNextHand = true;
+      this.addLog(`☕ ${player.name} will sit out next hand.`, 'system');
+      this.callbacks.onStateChange();
+      return { ok: true, sittingOut: false, pending: true };
+    }
+
+    player.sittingOut = true;
+    player.sitOutNextHand = false;
+    this.addLog(`☕ ${player.name} is sitting out.`, 'system');
+    this.callbacks.onStateChange();
+    return { ok: true, sittingOut: true, pending: false };
+  }
+
+  /**
+   * Live Table Deal Maker / ICM Chip Chop Settlement (Host Admin).
+   */
+  public executeChopDeal(
+    payouts: { playerId: string; amount: number }[]
+  ): { ok: boolean; error?: string } {
+    if (this.phase !== 'WAITING' && this.phase !== 'SHOWDOWN') {
+      return { ok: false, error: 'Finish the current hand before settling a Chop Deal.' };
+    }
+    if (payouts.length < 2) {
+      return { ok: false, error: 'At least 2 players are needed for a Chop Deal.' };
+    }
+    this.clearAllTimers();
+    this.phase = 'WAITING';
+
+    let topPlayer: InternalPlayer | null = null;
+    for (const item of payouts) {
+      const p = this.getPlayerById(item.playerId);
+      if (!p) continue;
+      const before = p.chips;
+      const target = Math.max(0, Math.round(item.amount));
+      p.chips = target;
+      p.eliminated = target <= 0;
+      this.recordTransaction({
+        player: p,
+        type: 'CHOP_DEAL',
+        delta: target - before,
+        balanceBefore: before,
+        balanceAfter: target,
+        note: 'Agreed ICM / Chip-Chop Deal Settlement',
+        street: 'SYSTEM',
+      });
+      if (!topPlayer || p.chips > topPlayer.chips) {
+        topPlayer = p;
+      }
+    }
+
+    if (topPlayer) {
+      this.champion = {
+        playerId: topPlayer.id,
+        playerName: `${topPlayer.name} (Chop Deal)`,
+        avatar: topPlayer.avatar,
+        chips: topPlayer.chips,
+      };
+    }
+    this.addLog(
+      `🤝 TABLE CHOP DEAL AGREED across ${payouts.length} players — stacks settled!`,
+      'win'
+    );
+    this.callbacks.onSoundEvent?.('win');
+    this.callbacks.onStateChange();
+    return { ok: true };
   }
 
   /**
@@ -2389,6 +2784,8 @@ export class PokerTable {
         evCashoutOffer: isViewer ? p.evCashoutOffer : undefined,
         evCashedOut: p.evCashedOut,
         straddled: p.straddled,
+        hasSquid: this.squidGameEnabled ? p.hasSquid : undefined,
+        sitOutNextHand: p.sitOutNextHand,
         timeBankSec: p.timeBankSec,
         shownCards: p.shownCards,
       };
@@ -2425,6 +2822,7 @@ export class PokerTable {
       effectiveBigBlind: this.getEffectiveBigBlind(),
       effectiveBettingStructure: rules.bettingStructure,
       isBombPotHand: this.isBombPotHand,
+      isDoubleBoard: this.isDoubleBoard,
       isAllInRunout: this.isAllInRunout,
       isPaused: this.isPaused,
       botDifficulty: this.botDifficulty,
@@ -2432,13 +2830,19 @@ export class PokerTable {
       straddleSeatIndex: this.straddleSeatIndex,
       sevenDeuceBounty: this.sevenDeuceBounty,
       sevenDeuceEvent: this.sevenDeuceEvent,
+      squidGameEnabled: this.squidGameEnabled,
+      squidEvent: this.squidEvent,
+      badBeatJackpot: this.badBeatJackpot,
+      badBeatEvent: this.badBeatEvent,
       evInsuranceEnabled: this.evInsuranceEnabled,
       spinMultiplier: this.spinMultiplier,
       seats: publicSeats,
       communityCards: this.communityCards,
       secondBoardCards: this.secondBoardCards,
+      thirdBoardCards: this.thirdBoardCards,
       rabbitCards: this.rabbitCards,
       runItTwiceEnabled: this.runItTwiceEnabled,
+      runItCount: this.runItCount,
       pots: this.pots,
       totalPot,
       totalChipsInPlay,

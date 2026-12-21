@@ -44,6 +44,8 @@ const HOUSE_ROOM_CODES = new Set([
   'ROYAL20',
   'COURCH',
   'IRISH4',
+  'DBLBRD',
+  'PLO3CR',
 ]);
 
 export class RoomManager {
@@ -189,6 +191,34 @@ export class RoomManager {
         maxPlayers: 6,
       },
       'IRISH4'
+    );
+    this.createRoom(
+      {
+        name: 'Vegas Double Board VIP',
+        variant: 'double_board',
+        gameMode: 'standard',
+        customRules: { doubleBoardEnabled: true, squidGameEnabled: true },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 4000,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'DBLBRD'
+    );
+    this.createRoom(
+      {
+        name: 'Zurich 3-Card Omaha PLO',
+        variant: 'three_card_omaha',
+        gameMode: 'standard',
+        customRules: { straddleEnabled: true, evInsuranceEnabled: true },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 3500,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'PLO3CR'
     );
   }
 
@@ -512,17 +542,66 @@ export class RoomManager {
     return entry.table.activateTimeBank(membership.playerId);
   }
 
-  public toggleRunItTwice(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+  public toggleRunItTwice(socketId: string): { ok: boolean; enabled?: boolean; count?: 1 | 2 | 3; error?: string } {
     const membership = this.socketToRoom.get(socketId);
     if (!membership) return { ok: false, error: 'Not in a room.' };
     const entry = this.rooms.get(membership.roomId);
     if (!entry) return { ok: false, error: 'Room not found.' };
     if (entry.hostPlayerId !== membership.playerId) {
-      return { ok: false, error: 'Only the table host can toggle Run It Twice.' };
+      return { ok: false, error: 'Only the table host can change Run It count.' };
     }
-    const next = !entry.table.runItTwiceEnabled;
-    entry.table.setRunItTwice(next);
+    const nextCount: 1 | 2 | 3 =
+      entry.table.runItCount === 1 ? 2 : entry.table.runItCount === 2 ? 3 : 1;
+    entry.table.setRunItCount(nextCount);
+    return { ok: true, enabled: nextCount >= 2, count: nextCount };
+  }
+
+  public setRunItCount(socketId: string, count: 1 | 2 | 3): { ok: boolean; count?: 1 | 2 | 3; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can change Run It count.' };
+    }
+    const safe: 1 | 2 | 3 = count === 3 ? 3 : count === 2 ? 2 : 1;
+    entry.table.setRunItCount(safe);
+    return { ok: true, count: safe };
+  }
+
+  public toggleSquidGame(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can toggle Squid Game.' };
+    }
+    const next = !entry.table.squidGameEnabled;
+    entry.table.setSquidGameEnabled(next);
     return { ok: true, enabled: next };
+  }
+
+  public toggleSitOut(socketId: string): { ok: boolean; sittingOut?: boolean; pending?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    return entry.table.toggleSitOut(membership.playerId);
+  }
+
+  public executeChopDeal(
+    socketId: string,
+    payouts: { playerId: string; amount: number }[]
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can settle a Chop Deal.' };
+    }
+    return entry.table.executeChopDeal(payouts);
   }
 
   public showPlayerCards(socketId: string): { ok: boolean; error?: string } {

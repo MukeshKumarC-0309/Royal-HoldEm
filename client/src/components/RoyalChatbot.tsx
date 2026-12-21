@@ -119,19 +119,19 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
       'In Crazy Pineapple (code PINE3C), every player is dealt 3 hole cards preflop. Right after the 3-card Flop lands, you click 1 of your 3 cards to discard face-down before Flop betting begins!',
   },
   {
-    keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '10', 'courchevel', 'irish', 'spit'],
-    phrases: ['poker modes', 'all 10 modes', 'bomb pot', 'royal 20', 'courchevel', 'irish poker'],
+    keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '12', 'courchevel', 'irish', 'spit', 'double', 'board', 'plo3'],
+    phrases: ['poker modes', 'all 12 modes', 'double board', '3-card omaha', 'courchevel', 'irish poker'],
     answer:
-      'APEX ROYALE features 10 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT), Royal Flush 20 (ROYAL20), Courchevel 5-Card Spit-Flop (COURCH — 1st Flop card dealt face-up preflop!), and Irish Poker (IRISH4 — 4 cards preflop, discard 2 on the Flop!). Swipe left/right on the 3D Arena carousel to switch!',
+      'APEX ROYALE features 12 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Double Board Hold’em (DBLBRD — 2 live boards, 50/50 split!), 3-Card Omaha PLO-3 (PLO3CR), Courchevel 5-Card Spit-Flop (COURCH), Irish Poker 4→2 (IRISH4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT), and Royal Flush 20 (ROYAL20)!',
     action: { label: 'Go to 3D Arena', targetTab: 'home' },
   },
   {
-    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video', 'plinko', 'roulette', 'baccarat', 'keno', '13'],
-    phrases: ['mini games', '13 games', '13 mini-games', 'arcade games', 'baccarat', 'cyber keno', 'cyber plinko', 'royal roulette'],
+    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video', 'plinko', 'roulette', 'baccarat', 'keno', 'ultimate', 'dice', '15'],
+    phrases: ['mini games', '15 games', '15 mini-games', 'arcade games', 'ultimate holdem', 'cyber dice', 'baccarat', 'cyber keno'],
     answer:
-      'The Poker Arcade features 13 instant-play games using your free rechargeable Arcade Bankroll: Video Poker 5-Draw, Cyber Blackjack 21, Apex Baccarat (Punto Banco + Bead Plate), Cyber Keno 80, Cyber Plinko, Cyber Roulette, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Wheel — all earning VIP XP!',
-    action: { label: 'Open 13-Game Arcade', targetTab: 'arcade' },
-    followUps: ['How do I reload Arcade chips?', 'How does the Season Pass work?'],
+      'The Poker Arcade features 15 instant-play games: Ultimate Texas Hold’em, Cyber Dice 100, Apex Baccarat (Punto Banco), Cyber Keno 80, Cyber Plinko, Cyber Roulette, Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, Hold’em Flip, and Royal Wheel — all earning VIP XP!',
+    action: { label: 'Open 15-Game Arcade', targetTab: 'arcade' },
+    followUps: ['How does the Armory Shop work?', 'How does the Season Pass work?'],
   },
   {
     keywords: ['time', 'bank', 'timer', 'clock', 'extra', '15s', 'slow'],
@@ -182,10 +182,10 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     action: { label: 'Open Custom Mode Studio', targetTab: 'custom' },
   },
   {
-    keywords: ['straddle', '7-2', '72', 'cashout', 'insurance', 'pause', 'host', 'solver', 'pass', 'season', 'clock', 'vault', 'hop', 'topup', 'privacy'],
-    phrases: ['straddle', '7-2 bounty', 'ev cashout', 'ev insurance', 'host control', 'post-flop solver', 'season pass', 'hand vault', 'blind clock', 'table hop'],
+    keywords: ['straddle', '7-2', '72', 'cashout', 'insurance', 'pause', 'host', 'solver', 'pass', 'season', 'clock', 'vault', 'hop', 'topup', 'privacy', 'squid', 'bad', 'beat', 'jackpot', 'chop', 'deal', 'armory', 'shop', 'png', 'coach', 'multiway', 'zen', 'sit'],
+    phrases: ['straddle', '7-2 bounty', 'squid game', 'bad beat jackpot', 'deal maker', 'run it 3', 'armory shop', 'playthrough coach', '4p equity', 'png card', 'sit out', 'zen mode'],
     answer:
-      'New APEX Pro Upgrades include: Live 2×BB UTG Straddle, 7-2 Bounty Side-Game (win with 7-2 to collect 2×BB from everyone!), All-In EV Cash-Out Insurance, Host Admin Control Center (Pause/Resume, Live Blinds, Bot AI Difficulty & Seat Kick), Quick Table Hop (H), Post-Flop GTO Board Solver in Academy, 20-Tier Season Battle Pass & MTT Blind Clock in Compete, and persistent Career Hand Vault!',
+      'APEX ROYALE Pro Suite includes: Double Board Hold’em, 3-Card PLO, Stand-Up Squid Game (3×BB penalty), Progressive Bad Beat Jackpot, Run It 1×/2×/3×, Live ICM Deal Maker, 7-2 Bounty, UTG Straddle, All-In EV Cash-Out, Sit Out Next Hand, Theater Zen Mode (Z), Scroll-Wheel & BB Bet Sizing, 1200×630 PNG Share Cards, Academy Playthrough Coach & 4P Monte Carlo Equity Lab, Club Wars Boss Duels, and VIP Armory Shop!',
     action: { label: 'Open Full Help Guide', openHelp: true },
   },
   {
@@ -220,9 +220,9 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
 
 const QUICK_PROMPTS = [
   'How do Pot Odds work?',
-  'What are the 10 poker modes?',
-  'What are the 13 mini-games?',
-  'How do 7-2 Bounty & Straddle work?',
+  'What are the 12 poker modes?',
+  'What are the 15 mini-games?',
+  'How do Squid Game & Bad Beat Jackpot work?',
   'How do I learn poker math?',
   'How to customize UI & POV?',
 ];
@@ -241,8 +241,8 @@ function findBestAnswer(query: string): {
 
   if (/^(hi|hello|hey|yo|sup|hola)\b/.test(q)) {
     return {
-      text: 'Hey! I’m the APEX ROYALE AI Concierge. Ask me about any of the 10 poker modes, 13 Arcade mini-games, 7-2 Bounty / Straddle / EV Cash-Out, Post-Flop Solver, or poker math like Pot Odds, EV & MDF!',
-      followUps: ['What are the 10 poker modes?', 'What are the 13 mini-games?', 'How do 7-2 Bounty & Straddle work?'],
+      text: 'Hey! I’m the APEX ROYALE AI Concierge. Ask me about any of the 12 poker modes, 15 Arcade mini-games, Squid Game / Bad Beat Jackpot / Double Board, Playthrough Coach, or poker math!',
+      followUps: ['What are the 12 poker modes?', 'What are the 15 mini-games?', 'How do Squid Game & Bad Beat Jackpot work?'],
     };
   }
 

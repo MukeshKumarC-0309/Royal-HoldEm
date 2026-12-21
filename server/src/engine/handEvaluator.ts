@@ -321,6 +321,7 @@ export function evaluateHandForVariant(
     variant === 'omaha_plo' ||
     variant === 'big_o' ||
     variant === 'courchevel' ||
+    variant === 'three_card_omaha' ||
     (variant !== 'irish_poker' &&
       options?.holeCardsCount !== undefined &&
       options.holeCardsCount >= 4);

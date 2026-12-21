@@ -527,6 +527,22 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             <span className="player-name">{player.name}</span>
             {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
+            {player.hasSquid !== undefined && !player.eliminated && (
+              <span
+                title={
+                  player.hasSquid
+                    ? 'Squid Holder — win a pot to become Safe!'
+                    : 'Safe from Squid Penalty this round!'
+                }
+                className={`px-1 rounded text-[9px] font-mono font-bold shrink-0 ${
+                  player.hasSquid
+                    ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50'
+                    : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
+                }`}
+              >
+                {player.hasSquid ? '🦑' : '🛡️'}
+              </span>
+            )}
           </div>
           {player.profile?.title && !player.eliminated && (
             <div
@@ -546,6 +562,8 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
           <div className="status-pill status-pill--eliminated">
             ELIMINATED {player.eliminatedAtHand ? `• H#${player.eliminatedAtHand}` : ''}
           </div>
+        ) : player.sittingOut ? (
+          <div className="status-pill status-pill--fold">SITTING OUT</div>
         ) : player.needsDiscard ? (
           <div className="status-pill status-pill--raise">
             DROP {Math.max(1, player.needsDiscardCount || 1)}

@@ -404,6 +404,33 @@
   padding-bottom: 14px;
 }
 
+.table-center-stage--dual {
+  justify-content: flex-start;
+  padding-top: 34px;
+  padding-bottom: 92px;
+  gap: 5px;
+}
+
+.table-center-stage--dual .community-board {
+  min-height: 76px;
+  gap: 5px;
+}
+
+.table-center-stage--dual .board-slot {
+  width: 54px;
+  height: 76px;
+}
+
+.table-center-stage--dual .board-slot-placeholder {
+  width: 52px;
+  height: 74px;
+}
+
+.table-center-stage--dual .showdown-banner {
+  top: 18px;
+  padding: 5px 15px;
+}
+
 .pot-header-row {
   display: flex;
   flex-direction: column;
@@ -5565,6 +5592,8 @@
 .variant-chip--royal_holdem { background: rgba(34, 211, 238, 0.2); color: #a5f3fc; border: 1px solid rgba(34, 211, 238, 0.48); }
 .variant-chip--courchevel { background: rgba(167, 139, 250, 0.22); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.52); }
 .variant-chip--irish_poker { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.52); }
+.variant-chip--double_board { background: rgba(251, 191, 36, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.55); }
+.variant-chip--three_card_omaha { background: rgba(232, 121, 249, 0.22); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.52); }
 
 .live-table-card__name {
   font-family: var(--font-display);

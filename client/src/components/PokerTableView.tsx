@@ -7,6 +7,7 @@ import {
   Coins,
   Copy,
   Crown,
+  EyeOff,
   Film,
   Flame,
   HelpCircle,
@@ -44,6 +45,7 @@ import {
 import { ActionBar } from './ActionBar';
 import { BankrollHUD } from './BankrollHUD';
 import { ChipStack } from './ChipStack';
+import { DealMakerModal } from './DealMakerModal';
 import { EmoteBar } from './EmoteBar';
 import {
   HostControlModal,
@@ -91,12 +93,16 @@ interface PokerTableViewProps {
   onRabbitHunt: () => void;
   onRebuy: () => void;
   onTopUp: () => void;
+  onToggleSitOut: () => void;
   onClaimEvCashout: () => void;
   onUseTimeBank: () => void;
   onToggleRunItTwice: () => void;
+  onSetRunItCount: (count: 1 | 2 | 3) => void;
   onToggleStraddle: () => void;
   onToggleSevenDeuce: () => void;
+  onToggleSquidGame: () => void;
   onToggleEvInsurance: () => void;
+  onExecuteChopDeal: (payouts: { playerId: string; amount: number }[]) => void;
   onTogglePause: () => void;
   onUpdateBlinds: (sb: number, bb: number) => void;
   onSetBotDifficulty: (difficulty: BotDifficulty) => void;
@@ -137,12 +143,16 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onRabbitHunt,
   onRebuy,
   onTopUp,
+  onToggleSitOut,
   onClaimEvCashout,
   onUseTimeBank,
   onToggleRunItTwice,
+  onSetRunItCount,
   onToggleStraddle,
   onToggleSevenDeuce,
+  onToggleSquidGame,
   onToggleEvInsurance,
+  onExecuteChopDeal,
   onTogglePause,
   onUpdateBlinds,
   onSetBotDifficulty,
@@ -163,8 +173,10 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [dealMakerOpen, setDealMakerOpen] = useState(false);
   const [hopModalOpen, setHopModalOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
+  const [zenTheater, setZenTheater] = useState(false);
   const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
   const [celebration, setCelebration] = useState<WinCelebrationEvent | null>(null);
   const recordedReplayRef = useRef<string>('');
@@ -208,7 +220,20 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
       ) {
         return;
       }
-      if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'Escape') {
+        setHostModalOpen(false);
+        setDealMakerOpen(false);
+        setHopModalOpen(false);
+        setHotkeysOpen(false);
+        setRulesOpen(false);
+        setDrawerOpen(false);
+        return;
+      }
+      if (e.key.toLowerCase() === 'z' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        soundEngine.play('click');
+        setZenTheater((v) => !v);
+      } else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         soundEngine.play('click');
         setHopModalOpen((v) => !v);
@@ -493,6 +518,19 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                   7-2
                 </span>
               )}
+              {state.badBeatJackpot > 0 && (
+                <span
+                  title="Progressive Table Bad Beat Jackpot — lose with Aces Full of Tens+ to explode the pool!"
+                  className="hidden 2xl:inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/45 text-amber-200 font-mono text-[9px] font-bold"
+                >
+                  BBJ ${(state.badBeatJackpot / 1000).toFixed(1)}k
+                </span>
+              )}
+              {state.squidGameEnabled && (
+                <span className="hidden 2xl:inline-block ml-1 px-1.5 py-0.5 rounded bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200 font-mono text-[9px] font-bold">
+                  🦑 SQUID
+                </span>
+              )}
               {state.spinMultiplier > 1 && (
                 <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-mono text-[9.5px] font-bold">
                   {state.spinMultiplier}×
@@ -680,9 +718,24 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                   soundEngine.play('click');
                   setHopModalOpen(true);
                 }}
-                title="Quick Table Hop — jump to any of the 10 live salons (Hotkey: H)"
+                title="Quick Table Hop — jump to any of the 12 live salons (Hotkey: H)"
               >
                 <Shuffle size={13} />
+              </button>
+
+              <button
+                className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
+                  zenTheater
+                    ? 'bg-cyan-400/25 text-cyan-200'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-cyan-200'
+                }`}
+                onClick={() => {
+                  soundEngine.play('click');
+                  setZenTheater((v) => !v);
+                }}
+                title={zenTheater ? 'Exit Theater Focus Mode (Z)' : 'Theater Focus Mode — Hide Side HUDs (Z)'}
+              >
+                <EyeOff size={13} />
               </button>
 
               <button
@@ -800,7 +853,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
       {/* Main 3-Zone Table Stage: Non-Overlapping HUD Sidebars + Centered Poker Oval */}
       <main className="table-stage">
-        {prefs.showBankrollHud && (
+        {prefs.showBankrollHud && !zenTheater && (
           <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
             <BankrollHUD state={state} />
           </aside>
@@ -873,7 +926,15 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                   </div>
 
                   {/* Center Pot & Board Area */}
-                  <div className="table-center-stage">
+                  <div
+                    className={`table-center-stage ${
+                      state.isDoubleBoard ||
+                      state.secondBoardCards.length > 0 ||
+                      state.thirdBoardCards.length > 0
+                        ? 'table-center-stage--dual'
+                        : ''
+                    }`}
+                  >
                     <div
                       className={`pot-header-row ${
                         state.champion || showdownSummary ? 'opacity-0 pointer-events-none' : ''
@@ -921,13 +982,19 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                             !winningCardSet.has(card.id)
                         );
 
+                        const isMultiBoard =
+                          state.isDoubleBoard ||
+                          state.secondBoardCards.length > 0 ||
+                          state.thirdBoardCards.length > 0;
+                        const boardCardSize = isMultiBoard ? 'sm' : 'lg';
+
                         return (
                           <div key={slotIdx} className="board-slot relative">
                             {card ? (
                               <PlayingCard
                                 key={`${state.handNumber}-${card.id}`}
                                 card={card}
-                                size="lg"
+                                size={boardCardSize}
                                 highlighted={isHighlighted}
                                 dimmed={isDimmed}
                                 dealFrom="shoe"
@@ -935,7 +1002,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                               />
                             ) : rabbitCard ? (
                               <div className="relative opacity-75 ring-1 ring-cyan-400/60 rounded-lg">
-                                <PlayingCard card={rabbitCard} size="lg" />
+                                <PlayingCard card={rabbitCard} size={boardCardSize} />
                                 <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/50 text-[8.5px] font-mono font-bold text-cyan-200 tracking-widest">
                                   RABBIT
                                 </span>
@@ -948,17 +1015,45 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       })}
                     </div>
 
-                    {/* Run It Twice — Second Independent Board */}
-                    {state.secondBoardCards.length > 0 && (
-                      <div className="mt-1.5 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/75 border border-amber-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
-                        <span className="font-mono text-[9px] font-black tracking-widest text-amber-300 uppercase">
-                          RUN 2
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {state.secondBoardCards.map((c) => (
-                            <PlayingCard key={`rit2-${c.id}`} card={c} size="xs" />
-                          ))}
-                        </div>
+                    {/* Double Board / Run It 2x / 3x Additional Boards */}
+                    {(state.secondBoardCards.length > 0 || state.thirdBoardCards.length > 0) && (
+                      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                        {state.secondBoardCards.length > 0 && (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-950/80 border border-amber-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
+                            <span className="font-mono text-[9px] font-black tracking-widest text-amber-300 uppercase">
+                              {state.isDoubleBoard ? 'BOARD 2' : 'RUN 2'}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {state.secondBoardCards.map((c) => (
+                                <PlayingCard key={`rit2-${c.id}`} card={c} size="xs" />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {state.thirdBoardCards.length > 0 && (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-fuchsia-950/80 border border-fuchsia-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
+                            <span className="font-mono text-[9px] font-black tracking-widest text-fuchsia-300 uppercase">
+                              RUN 3
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {state.thirdBoardCards.map((c) => (
+                                <PlayingCard key={`rit3-${c.id}`} card={c} size="xs" />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {state.badBeatEvent && (
+                      <div className="px-3 py-1 rounded-xl bg-amber-500/25 border border-amber-300 text-amber-100 font-mono text-[10.5px] font-black shadow-[0_0_26px_rgba(251,191,36,0.45)]">
+                        💥 BAD BEAT JACKPOT ${state.badBeatEvent.totalPool.toLocaleString()}! {state.badBeatEvent.loserName} (+${state.badBeatEvent.loserShare.toLocaleString()})
+                      </div>
+                    )}
+
+                    {state.squidEvent && (
+                      <div className="px-3 py-1 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/65 text-fuchsia-100 font-mono text-[10.5px] font-bold">
+                        🦑 SQUID PENALTY! {state.squidEvent.loserName} paid ${state.squidEvent.penaltyPaid.toLocaleString()} to {state.squidEvent.safeWinnersCount} Safe players!
                       </div>
                     )}
 
@@ -1078,7 +1173,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           </div>
         </div>
 
-        {prefs.showIntelHud && (
+        {prefs.showIntelHud && !zenTheater && (
           <aside className="hidden lg:flex w-[212px] shrink-0 self-start pt-2 z-20">
             <TableInsightsHUD
               state={state}
@@ -1112,26 +1207,37 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           onRabbitHunt={onRabbitHunt}
           onRebuy={onRebuy}
           onTopUp={onTopUp}
+          onToggleSitOut={onToggleSitOut}
           onClaimEvCashout={onClaimEvCashout}
           onUseTimeBank={onUseTimeBank}
           onShowCards={onShowCards}
         />
       </footer>
 
-      {/* Host Control Center, Quick Table Hop & Hotkey Legend Modals */}
+      {/* Host Control Center, Deal Maker, Quick Table Hop & Hotkey Legend Modals */}
       <HostControlModal
         open={hostModalOpen}
         state={state}
         onClose={() => setHostModalOpen(false)}
         onTogglePause={onTogglePause}
         onToggleRunItTwice={onToggleRunItTwice}
+        onSetRunItCount={onSetRunItCount}
         onToggleStraddle={onToggleStraddle}
         onToggleSevenDeuce={onToggleSevenDeuce}
+        onToggleSquidGame={onToggleSquidGame}
         onToggleEvInsurance={onToggleEvInsurance}
+        onOpenDealMaker={() => setDealMakerOpen(true)}
         onUpdateBlinds={onUpdateBlinds}
         onSetBotDifficulty={onSetBotDifficulty}
         onKickSeat={onKickSeat}
         onTransferHost={onTransferHost}
+      />
+
+      <DealMakerModal
+        open={dealMakerOpen}
+        state={state}
+        onClose={() => setDealMakerOpen(false)}
+        onExecuteDeal={onExecuteChopDeal}
       />
 
       <QuickHopModal

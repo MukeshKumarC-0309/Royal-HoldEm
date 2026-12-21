@@ -120,7 +120,7 @@ export const SessionAnalyticsTab: React.FC<SessionAnalyticsTabProps> = ({ stats 
       {
         id: 'diversity',
         metric: 'Multi-Variant Mastery',
-        value: `${diversity} / 10 Modes`,
+        value: `${diversity} / 12 Modes`,
         grade: divGrade,
         diagnosis:
           diversity >= 4

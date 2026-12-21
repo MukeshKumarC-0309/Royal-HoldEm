@@ -11,7 +11,9 @@ export type PokerVariant =
   | 'bomb_pot'
   | 'royal_holdem'
   | 'courchevel'
-  | 'irish_poker';
+  | 'irish_poker'
+  | 'double_board'
+  | 'three_card_omaha';
 
 export type DeckType = 'standard' | 'short_deck' | 'royal_20';
 export type BettingStructure = 'no_limit' | 'pot_limit' | 'all_in_fold';
@@ -31,6 +33,8 @@ export interface CustomGameRules {
   straddleEnabled?: boolean; // Live 2xBB UTG straddle with last preflop action
   sevenDeuceBounty?: boolean; // Winning any pot with 7-2 pays 2xBB from every opponent
   evInsuranceEnabled?: boolean; // All-In EV Cash-Out insurance offers before the River
+  doubleBoardEnabled?: boolean; // Deals 2 simultaneous community boards every hand (50/50 split)
+  squidGameEnabled?: boolean; // Stand-Up Squid side-game: last player without a pot win pays 3xBB
 }
 
 export interface VariantInfo {
@@ -178,6 +182,32 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     tagline: 'Dealt 4 hole cards preflop — discard 2 after seeing the Flop into Hold’em!',
     keyRule: 'Start with 4 cards like Omaha, discard 2 on the Flop, then play No-Limit Hold’em',
   },
+  double_board: {
+    id: 'double_board',
+    name: 'Double Board Hold’em',
+    shortName: 'Double Board',
+    houseCode: 'DBLBRD',
+    holeCards: 2,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'no_limit',
+    bettingLabel: '2 Live Boards • 50/50 Split',
+    tagline: 'Two full 5-card boards run simultaneously — win half on each or SCOOP both!',
+    keyRule: 'Board 1 & Board 2 deal together on Flop, Turn & River • Best hand on each wins 50%',
+  },
+  three_card_omaha: {
+    id: 'three_card_omaha',
+    name: '3-Card Omaha (PLO-3)',
+    shortName: '3-Card PLO',
+    houseCode: 'PLO3CR',
+    holeCards: 3,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'pot_limit',
+    bettingLabel: '3 Hole • Exact 2+3 PLO',
+    tagline: 'Ultra-sharp 3-card Pot-Limit Omaha with zero discard & pure 2+3 reads',
+    keyRule: 'Dealt 3 hole cards (no discard) • Must use EXACTLY 2 hole + 3 board cards • Pot-Limit',
+  },
 };
 
 export interface Card {
@@ -229,7 +259,7 @@ export interface ShowdownWinner {
   amountWon: number;
   hand?: EvaluatedHand;
   potIndex: number;
-  boardIndex?: 1 | 2;
+  boardIndex?: 1 | 2 | 3;
 }
 
 export type TransactionType =
@@ -246,6 +276,9 @@ export type TransactionType =
   | 'SIDE_POT_WIN'
   | 'BOUNTY_WIN'
   | 'SEVEN_DEUCE_BOUNTY'
+  | 'SQUID_PENALTY'
+  | 'BAD_BEAT_JACKPOT'
+  | 'CHOP_DEAL'
   | 'EV_CASHOUT'
   | 'TOP_UP'
   | 'REBUY'
@@ -343,6 +376,8 @@ export interface PlayerPublicState {
   evCashoutOffer?: EvCashoutOffer;
   evCashedOut?: boolean;
   straddled?: boolean;
+  hasSquid?: boolean; // Squid Game: true = still needs a pot win to become Safe
+  sitOutNextHand?: boolean;
   timeBankSec: number; // Remaining pro Time Bank reserve (e.g. 30s -> 15s -> 0s)
   shownCards?: boolean; // Player voluntarily flashed hole cards after uncontested win
 }
@@ -431,6 +466,28 @@ export interface SevenDeuceEvent {
   handCards: Card[];
 }
 
+export interface SquidRoundEvent {
+  id: string;
+  loserId: string;
+  loserName: string;
+  penaltyPaid: number;
+  safeWinnersCount: number;
+}
+
+export interface BadBeatJackpotEvent {
+  id: string;
+  loserId: string;
+  loserName: string;
+  loserHandDesc: string;
+  winnerId: string;
+  winnerName: string;
+  winnerHandDesc: string;
+  totalPool: number;
+  loserShare: number;
+  winnerShare: number;
+  tableShareEach: number;
+}
+
 export interface TableState {
   roomId: string;
   settings: RoomSettings;
@@ -440,6 +497,7 @@ export interface TableState {
   effectiveBigBlind: number;
   effectiveBettingStructure: BettingStructure;
   isBombPotHand: boolean;
+  isDoubleBoard: boolean;
   isAllInRunout: boolean;
   isPaused: boolean;
   botDifficulty: BotDifficulty;
@@ -447,13 +505,19 @@ export interface TableState {
   straddleSeatIndex: number;
   sevenDeuceBounty: boolean;
   sevenDeuceEvent: SevenDeuceEvent | null;
+  squidGameEnabled: boolean;
+  squidEvent: SquidRoundEvent | null;
+  badBeatJackpot: number;
+  badBeatEvent: BadBeatJackpotEvent | null;
   evInsuranceEnabled: boolean;
   spinMultiplier: number;
   seats: (PlayerPublicState | null)[]; // Length 6
   communityCards: Card[];
-  secondBoardCards: Card[]; // Populated on Run It Twice All-In runouts
+  secondBoardCards: Card[]; // Populated on Double Board OR Run It Twice/Thrice All-In runouts
+  thirdBoardCards: Card[]; // Populated on Run It Thrice (3x) All-In runouts
   rabbitCards: Card[];
   runItTwiceEnabled: boolean;
+  runItCount: 1 | 2 | 3;
   pots: Pot[];
   totalPot: number;
   totalChipsInPlay: number;

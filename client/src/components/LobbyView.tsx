@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Award,
   Bot,
+  Calculator,
   CheckCircle2,
   Clock,
   Coins,
@@ -25,9 +26,11 @@ import {
   PlusCircle,
   RotateCcw,
   Settings,
+  ShoppingBag,
   Sliders,
   Spade,
   Star,
+  Swords,
   Trophy,
   VolumeX,
   Wifi,
@@ -58,6 +61,7 @@ import { ArcadeTab } from './ArcadeTab';
 import { BoardSolverLab } from './BoardSolverLab';
 import { CareerProfileTab } from './CareerProfileTab';
 import { ClubsRivalsHub } from './ClubsRivalsHub';
+import { ClubWarsArena } from './ClubWarsArena';
 import { CommandPalette } from './CommandPalette';
 import { CustomModeStudio } from './CustomModeStudio';
 import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
@@ -68,14 +72,18 @@ import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
 import { ModeCarousel3D } from './ModeCarousel3D';
+import { MultiwayEquityLab } from './MultiwayEquityLab';
 import { PokerBlitzTrainer } from './PokerBlitzTrainer';
 import { PokerTeacherStudio } from './PokerTeacherStudio';
 import { ProToolsSuite } from './ProToolsSuite';
 import { SeasonPassHub } from './SeasonPassHub';
 import { SessionAnalyticsTab } from './SessionAnalyticsTab';
 import { SpatialBackdrop } from './SpatialBackdrop';
+import { StreetCoachSim } from './StreetCoachSim';
 import { TournamentDirectorClock } from './TournamentDirectorClock';
 import { TournamentHub } from './TournamentHub';
+import { TrophyCabinetSection } from './TrophyCabinetSection';
+import { VaultArmoryShop } from './VaultArmoryShop';
 
 type HomeNavTab =
   | 'home'
@@ -138,6 +146,8 @@ const VARIANT_ORDER: PokerVariant[] = [
   'royal_holdem',
   'courchevel',
   'irish_poker',
+  'double_board',
+  'three_card_omaha',
 ];
 
 const STAKE_PRESETS = [
@@ -205,9 +215,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
-  const [academyView, setAcademyView] = useState<'teacher' | 'solver' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
+  const [academyView, setAcademyView] = useState<'teacher' | 'solver' | 'coach' | 'equity' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
   const [competeView, setCompeteView] = useState<'rankings' | 'pass' | 'tournaments' | 'clock' | 'clubs'>('rankings');
   const [careerView, setCareerView] = useState<'overview' | 'vault_hands' | 'analytics'>('overview');
+  const [vaultView, setVaultView] = useState<'studio' | 'armory'>('studio');
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -770,7 +781,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         : 'bg-amber-400 animate-pulse'
                     }`}
                   />
-                  {connected ? `${rooms.length} Live Salons · 10 Variants` : 'Connecting Uplink...'}
+                  {connected ? `${rooms.length} Live Salons · 12 Variants` : 'Connecting Uplink...'}
                   {pingMs !== null && (
                     <span className="inline-flex items-center gap-0.5 text-emerald-300 ml-1">
                       <Wifi size={9} />
@@ -928,27 +939,27 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   id: 'tables' as const,
                   icon: <Flame size={17} className="text-cyan-300" />,
                   title: `Live Tables (${rooms.length})`,
-                  desc: 'All 10 variants · 6-max occupancy',
+                  desc: 'All 12 variants · 6-max occupancy',
                 },
                 {
                   id: 'arcade' as const,
                   icon: <Dices size={17} className="text-emerald-300" />,
-                  title: 'Poker Arcade (13 Games)',
+                  title: 'Poker Arcade (15 Games)',
                   desc: prefs.streamPrivacyMode
-                    ? '13 mini-games · Bankroll •••••'
-                    : `13 mini-games · Bankroll $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()}`,
+                    ? '15 mini-games · Bankroll •••••'
+                    : `15 mini-games · Bankroll $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()}`,
                 },
                 {
                   id: 'custom' as const,
                   icon: <Sliders size={17} className="text-indigo-300" />,
                   title: 'Custom Mode Studio',
-                  desc: 'Straddle, 7-2 Bounty, Bomb Pots & EV',
+                  desc: 'Double Board, Squid, 7-2 & Straddle',
                 },
                 {
                   id: 'compete' as const,
                   icon: <Trophy size={17} className="text-amber-300" />,
                   title: claimableMissions > 0 ? `Compete (${claimableMissions} Ready)` : `${vipRank.title}`,
-                  desc: 'Season Pass, MTT Clock & Clubs',
+                  desc: 'Season Pass, Club Wars & MTT Clock',
                 },
               ].map((card) => (
                 <SpotlightBentoCard
@@ -1165,10 +1176,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               ) : competeView === 'clock' ? (
                 <TournamentDirectorClock />
               ) : (
-                <ClubsRivalsHub
-                  currentClubTag={profile.clubTag}
-                  onSelectClubTag={(clubTag) => onUpdateProfile({ clubTag })}
-                />
+                <div className="flex flex-col gap-5">
+                  <ClubWarsArena
+                    currentClubTag={profile.clubTag}
+                    onSelectClubTag={(clubTag) => onUpdateProfile({ clubTag })}
+                    onReward={(chips, xp) => onArcadeDelta(chips, xp)}
+                  />
+                  <ClubsRivalsHub
+                    currentClubTag={profile.clubTag}
+                    onSelectClubTag={(clubTag) => onUpdateProfile({ clubTag })}
+                  />
+                </div>
               )}
             </div>
           </motion.main>
@@ -1229,9 +1247,39 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   >
                     <Cpu size={12} />
                     <span>Post-Flop Solver</span>
-                    <span className="px-1 py-0.2 rounded bg-indigo-400/25 text-[8.5px] font-mono text-indigo-200">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('coach');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'coach'
+                        ? 'bg-fuchsia-400/20 border border-fuchsia-400/50 text-fuchsia-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Swords size={12} />
+                    <span>Playthrough Coach</span>
+                    <span className="px-1 py-0.2 rounded bg-fuchsia-400/25 text-[8.5px] font-mono text-fuchsia-200">
                       NEW
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('equity');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'equity'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Calculator size={12} />
+                    <span>4P Equity Lab</span>
                   </button>
                   <button
                     type="button"
@@ -1284,6 +1332,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 />
               ) : academyView === 'solver' ? (
                 <BoardSolverLab />
+              ) : academyView === 'coach' ? (
+                <StreetCoachSim onAwardXp={(xp) => onArcadeDelta(0, xp)} />
+              ) : academyView === 'equity' ? (
+                <MultiwayEquityLab />
               ) : academyView === 'blitz' ? (
                 <PokerBlitzTrainer onAwardXp={(xp) => onArcadeDelta(0, xp)} />
               ) : academyView === 'pro_tools' ? (
@@ -1367,15 +1419,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
 
               {careerView === 'overview' ? (
-                <CareerProfileTab
-                  playerName={resolvedName}
-                  avatar={avatar}
-                  profile={profile}
-                  stats={careerStats}
-                  onClaimDailyCheckIn={onClaimDailyCheckIn}
-                  onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
-                  onResetStats={onResetStats}
-                />
+                <div className="flex flex-col gap-5">
+                  <TrophyCabinetSection stats={careerStats} />
+                  <CareerProfileTab
+                    playerName={resolvedName}
+                    avatar={avatar}
+                    profile={profile}
+                    stats={careerStats}
+                    onClaimDailyCheckIn={onClaimDailyCheckIn}
+                    onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
+                    onResetStats={onResetStats}
+                  />
+                </div>
               ) : careerView === 'vault_hands' ? (
                 <HandVaultTab />
               ) : (
@@ -1397,14 +1452,64 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{ transformStyle: 'preserve-3d' }}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto p-6 sm:px-10"
           >
-            <CustomizeVaultTab
-              prefs={prefs}
-              profile={profile}
-              vipTitle={vipRank.title}
-              onChangeProfile={onUpdateProfile}
-              onChange={onUpdatePrefs}
-              onReset={onResetPrefs}
-            />
+            <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setVaultView('studio');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      vaultView === 'studio'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Identity &amp; POV Studio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setVaultView('armory');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      vaultView === 'armory'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <ShoppingBag size={12} />
+                    <span>VIP Armory Shop</span>
+                    <span className="px-1.5 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                      NEW
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {vaultView === 'studio' ? (
+                <CustomizeVaultTab
+                  prefs={prefs}
+                  profile={profile}
+                  vipTitle={vipRank.title}
+                  onChangeProfile={onUpdateProfile}
+                  onChange={onUpdatePrefs}
+                  onReset={onResetPrefs}
+                />
+              ) : (
+                <VaultArmoryShop
+                  arcadeBankroll={careerStats.arcadeBankroll ?? 10000}
+                  profile={profile}
+                  prefs={prefs}
+                  onSpendChips={onArcadeDelta}
+                  onEquipProfile={onUpdateProfile}
+                  onEquipPrefs={onUpdatePrefs}
+                />
+              )}
+            </div>
           </motion.main>
         )}
       </AnimatePresence>

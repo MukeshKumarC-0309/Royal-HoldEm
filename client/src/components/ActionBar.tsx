@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
+  Coffee,
   Coins,
   Eye,
   Flame,
@@ -29,6 +30,7 @@ interface ActionBarProps {
   onRabbitHunt: () => void;
   onRebuy: () => void;
   onTopUp?: () => void;
+  onToggleSitOut?: () => void;
   onClaimEvCashout?: () => void;
   onUseTimeBank?: () => void;
   onShowCards?: () => void;
@@ -49,6 +51,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onRabbitHunt,
   onRebuy,
   onTopUp,
+  onToggleSitOut,
   onClaimEvCashout,
   onUseTimeBank,
   onShowCards,
@@ -86,6 +89,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const [betAmount, setBetAmount] = useState<number>(minBetTarget);
   const [editingBet, setEditingBet] = useState(false);
   const [betDraft, setBetDraft] = useState('');
+  const [betUnitBB, setBetUnitBB] = useState(false);
   const [preAction, setPreAction] = useState<PreActionMode>(null);
   const [pendingAllIn, setPendingAllIn] = useState(false);
 
@@ -390,6 +394,39 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           </span>
         )}
 
+        {hero.sittingOut && onToggleSitOut && (
+          <button
+            type="button"
+            className="btn-casino btn-casino--gold"
+            onClick={() => {
+              soundEngine.play('click');
+              onToggleSitOut();
+            }}
+          >
+            <Play size={14} />
+            <span>I&apos;m Back! (Resume Seat)</span>
+          </button>
+        )}
+
+        {!hero.sittingOut && onToggleSitOut && (
+          <button
+            type="button"
+            className={`quick-bet-btn px-2.5 py-1.5 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+              hero.sitOutNextHand
+                ? 'is-selected text-amber-200 border-amber-400/60'
+                : 'text-slate-300'
+            }`}
+            onClick={() => {
+              soundEngine.play('click');
+              onToggleSitOut();
+            }}
+            title="Sit out starting next hand without losing your seat"
+          >
+            <Coffee size={11} />
+            <span>{hero.sitOutNextHand ? 'Sitting Out Next ✓' : 'Sit Out Next'}</span>
+          </button>
+        )}
+
         {state.canTopUp && onTopUp && (
           <button
             type="button"
@@ -564,7 +601,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 </button>
               ))}
             </div>
-            <div className="bet-slider-wrap">
+            <div
+              className="bet-slider-wrap"
+              onWheel={(e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? stepSize : -stepSize;
+                setBetAmount((v) => clampBet(v + delta));
+              }}
+              title="Tip: Scroll mouse wheel over slider to fine-tune bet size"
+            >
               <button
                 type="button"
                 className="stepper-btn"
@@ -600,19 +645,26 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 <input
                   type="number"
                   autoFocus
-                  min={minBetTarget}
-                  max={maxTotalBet}
+                  step={betUnitBB ? 0.5 : 1}
                   value={betDraft}
                   onChange={(e) => setBetDraft(e.target.value)}
                   onBlur={() => {
                     const num = Number(betDraft);
-                    if (!Number.isNaN(num) && num > 0) setBetAmount(clampBet(num));
+                    if (!Number.isNaN(num) && num > 0) {
+                      setBetAmount(
+                        clampBet(betUnitBB ? num * state.effectiveBigBlind : num)
+                      );
+                    }
                     setEditingBet(false);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       const num = Number(betDraft);
-                      if (!Number.isNaN(num) && num > 0) setBetAmount(clampBet(num));
+                      if (!Number.isNaN(num) && num > 0) {
+                        setBetAmount(
+                          clampBet(betUnitBB ? num * state.effectiveBigBlind : num)
+                        );
+                      }
                       setEditingBet(false);
                     } else if (e.key === 'Escape') {
                       setEditingBet(false);
@@ -625,15 +677,32 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setBetDraft(String(betAmount));
+                    setBetDraft(
+                      betUnitBB
+                        ? (betAmount / Math.max(1, state.effectiveBigBlind)).toFixed(1)
+                        : String(betAmount)
+                    );
                     setEditingBet(true);
                   }}
                   title="Click to type an exact custom bet amount"
                   className="bet-slider-readout hover:text-cyan-200 underline decoration-dotted decoration-cyan-400/50 cursor-text"
                 >
-                  ${betAmount.toLocaleString()}
+                  {betUnitBB
+                    ? `${(betAmount / Math.max(1, state.effectiveBigBlind)).toFixed(1)} BB`
+                    : `$${betAmount.toLocaleString()}`}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.play('click');
+                  setBetUnitBB((v) => !v);
+                }}
+                title="Toggle Bet Input Unit ($ Chips vs Big Blinds)"
+                className="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/15 border border-white/12 font-mono text-[9.5px] font-bold text-slate-300 cursor-pointer"
+              >
+                {betUnitBB ? 'BB' : '$'}
+              </button>
             </div>
           </div>
         )}

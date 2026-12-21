@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Copy,
   Film,
+  Image as ImageIcon,
   MessageSquare,
   Pause,
   Play,
@@ -25,6 +26,7 @@ import {
   type TransactionRecord,
 } from '@shared/types';
 import { CyberAvatar } from './CyberAvatar';
+import { HandShareCardModal, type ShareCardHandData } from './HandShareCardModal';
 import { PlayingCard } from './PlayingCard';
 import { loadHandVault, updateVaultHandMeta } from '../utils/handVault';
 
@@ -76,6 +78,9 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
   SIDE_POT_WIN: 'SIDE POT',
   BOUNTY_WIN: 'BOUNTY',
   SEVEN_DEUCE_BOUNTY: '7-2 BOUNTY',
+  SQUID_PENALTY: 'SQUID',
+  BAD_BEAT_JACKPOT: 'BBJ WIN',
+  CHOP_DEAL: 'CHOP DEAL',
   EV_CASHOUT: 'EV CASHOUT',
   TOP_UP: 'TOP-UP',
   REBUY: 'REBUY',
@@ -84,11 +89,11 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
 };
 
 const REPLAY_STREETS = [
-  { id: 'PREFLOP', label: 'Preflop', boardCount: 0 },
-  { id: 'FLOP', label: 'Flop', boardCount: 3 },
-  { id: 'TURN', label: 'Turn', boardCount: 4 },
-  { id: 'RIVER', label: 'River', boardCount: 5 },
-  { id: 'SHOWDOWN', label: 'Showdown', boardCount: 5 },
+  { id: 'PREFLOP', label: 'PRE', boardCount: 0 },
+  { id: 'FLOP', label: 'FLOP', boardCount: 3 },
+  { id: 'TURN', label: 'TURN', boardCount: 4 },
+  { id: 'RIVER', label: 'RIV', boardCount: 5 },
+  { id: 'SHOWDOWN', label: 'SHOW', boardCount: 5 },
 ] as const;
 
 export const TableDrawer: React.FC<TableDrawerProps> = ({
@@ -108,6 +113,7 @@ export const TableDrawer: React.FC<TableDrawerProps> = ({
   const [streetStep, setStreetStep] = useState<number>(4);
   const [isPlaying, setIsPlaying] = useState(false);
   const [copiedHand, setCopiedHand] = useState(false);
+  const [shareHand, setShareHand] = useState<ShareCardHandData | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const activeReplay = useMemo(() => {
@@ -472,6 +478,26 @@ export const TableDrawer: React.FC<TableDrawerProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setShareHand({
+                        handNumber: activeReplay.handNumber,
+                        roomName: 'APEX ROYALE Salon',
+                        roomId: activeReplay.id.split('-')[0] || 'ROYALE',
+                        variant: activeReplay.variant,
+                        totalPot: activeReplay.totalPot,
+                        heroCards: activeReplay.heroCards,
+                        communityCards: activeReplay.communityCards,
+                        winners: activeReplay.winners,
+                      });
+                    }}
+                    title="Render 1200×630 PNG Broadcast Share Card"
+                    className="h-7 px-2 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-cyan-200 inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer"
+                  >
+                    <ImageIcon size={11} />
+                    <span>PNG</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleCopyReplay}
                     className="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/12 text-[10.5px] font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
                   >
@@ -623,6 +649,7 @@ export const TableDrawer: React.FC<TableDrawerProps> = ({
           <div ref={bottomRef} />
         </div>
       )}
+      <HandShareCardModal hand={shareHand} onClose={() => setShareHand(null)} />
     </aside>
   );
 };

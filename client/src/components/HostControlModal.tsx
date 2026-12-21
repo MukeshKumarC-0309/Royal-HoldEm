@@ -4,6 +4,7 @@ import {
   Bot,
   Crown,
   Flame,
+  Handshake,
   Layers,
   Pause,
   Play,
@@ -31,9 +32,12 @@ interface HostControlModalProps {
   onClose: () => void;
   onTogglePause: () => void;
   onToggleRunItTwice: () => void;
+  onSetRunItCount: (count: 1 | 2 | 3) => void;
   onToggleStraddle: () => void;
   onToggleSevenDeuce: () => void;
+  onToggleSquidGame: () => void;
   onToggleEvInsurance: () => void;
+  onOpenDealMaker: () => void;
   onUpdateBlinds: (sb: number, bb: number) => void;
   onSetBotDifficulty: (difficulty: BotDifficulty) => void;
   onKickSeat: (seatIndex: number) => void;
@@ -53,10 +57,13 @@ export const HostControlModal: React.FC<HostControlModalProps> = ({
   state,
   onClose,
   onTogglePause,
-  onToggleRunItTwice,
+  onToggleRunItTwice: _onToggleRunItTwice,
+  onSetRunItCount,
   onToggleStraddle,
   onToggleSevenDeuce,
+  onToggleSquidGame,
   onToggleEvInsurance,
+  onOpenDealMaker,
   onUpdateBlinds,
   onSetBotDifficulty,
   onKickSeat,
@@ -108,14 +115,29 @@ export const HostControlModal: React.FC<HostControlModalProps> = ({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
-                aria-label="Close Host Control Center"
-              >
-                <X size={15} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.play('click');
+                    onClose();
+                    onOpenDealMaker();
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  title="Negotiate an ICM or Chip-Chop Deal"
+                >
+                  <Handshake size={13} />
+                  <span>Deal Maker</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                  aria-label="Close Host Control Center"
+                >
+                  <X size={15} />
+                </button>
+              </div>
             </div>
 
             {/* Pause / Resume Banner */}
@@ -155,6 +177,32 @@ export const HostControlModal: React.FC<HostControlModalProps> = ({
               </button>
             </div>
 
+            {/* Run It 1x / 2x / 3x Selector */}
+            <div className="flex flex-col gap-2">
+              <div className="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold flex items-center gap-1.5">
+                <Layers size={12} /> All-In Board Runout Mode (1× / 2× / 3×)
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([1, 2, 3] as const).map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      onSetRunItCount(cnt);
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      state.runItCount === cnt
+                        ? 'bg-amber-400/20 border-amber-400 text-amber-100'
+                        : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Run It {cnt}× {cnt === 1 ? '(Standard)' : cnt === 2 ? '(50/50)' : '(Thirds)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Live High-Stakes Mechanics Grid */}
             <div className="flex flex-col gap-2">
               <div className="text-[10px] font-mono uppercase tracking-widest text-cyan-300 font-bold">
@@ -163,12 +211,12 @@ export const HostControlModal: React.FC<HostControlModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
                   {
-                    id: 'rit',
-                    icon: <Layers size={14} className="text-amber-300" />,
-                    title: 'Run It Twice (2×)',
-                    desc: 'Splits All-In runouts across 2 boards (50/50 pot)',
-                    active: state.runItTwiceEnabled,
-                    onToggle: onToggleRunItTwice,
+                    id: 'squid',
+                    icon: <Sparkles size={14} className="text-fuchsia-300" />,
+                    title: 'Stand-Up Squid Game',
+                    desc: 'Last player without a pot win pays 3×BB split to Safe players',
+                    active: state.squidGameEnabled,
+                    onToggle: onToggleSquidGame,
                   },
                   {
                     id: 'straddle',

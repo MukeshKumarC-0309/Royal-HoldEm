@@ -125,9 +125,15 @@ export const App: React.FC = () => {
     setPrefs(DEFAULT_PREFERENCES);
   }, []);
 
-  // Global '?' or 'F1' shortcut to toggle the Interactive Help Guide
+  // Global '?' / 'F1' Help Guide + 'Esc' Modal Close QoL
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSettingsOpen(false);
+        setHelpOpen(false);
+        setBotOpen(false);
+        return;
+      }
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -144,6 +150,22 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Phase 11 QoL: Auto-Seat on Join when enabled in Settings
+  const autoSeatedRoomRef = useRef<string>('');
+  useEffect(() => {
+    if (!prefs.autoSeatOnJoin || !tableState) return;
+    if (tableState.yourSeatIndex >= 0) {
+      autoSeatedRoomRef.current = tableState.roomId;
+      return;
+    }
+    if (autoSeatedRoomRef.current === tableState.roomId) return;
+    const openIdx = tableState.seats.findIndex((s) => s === null);
+    if (openIdx >= 0) {
+      autoSeatedRoomRef.current = tableState.roomId;
+      socket.emit('seat:take', { seatIndex: openIdx });
+    }
+  }, [prefs.autoSeatOnJoin, tableState]);
 
   // Phase 14 QoL: Live WebSocket latency ping telemetry (every 10s)
   useEffect(() => {
@@ -610,6 +632,43 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleSetRunItCount = (count: 1 | 2 | 3) => {
+    socket.emit(
+      'table:setRunItCount',
+      { count },
+      (res: { ok: boolean; count?: 1 | 2 | 3; error?: string }) => {
+        if (!res.ok && res.error) showToast(res.error);
+        else showToast(`Run It ${res.count ?? count}× ACTIVE!`);
+      }
+    );
+  };
+
+  const handleToggleSquidGame = () => {
+    socket.emit('table:toggleSquidGame', (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(res.enabled ? '🦑 Stand-Up Squid Game ENABLED (3×BB)!' : 'Squid Game DISABLED');
+    });
+  };
+
+  const handleToggleSitOut = () => {
+    socket.emit(
+      'player:toggleSitOut',
+      (res: { ok: boolean; sittingOut?: boolean; pending?: boolean; error?: string }) => {
+        if (!res.ok && res.error) showToast(res.error);
+        else if (res.pending) showToast('Queued: Sitting out next hand');
+        else if (res.sittingOut) showToast('Sitting out — click I’m Back anytime');
+        else showToast('Welcome back to the table!');
+      }
+    );
+  };
+
+  const handleExecuteChopDeal = (payouts: { playerId: string; amount: number }[]) => {
+    socket.emit('host:executeChopDeal', { payouts }, (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast('ICM / Chip Chop Deal settled!');
+    });
+  };
+
   const handleTogglePause = () => {
     socket.emit('host:togglePause', (res: { ok: boolean; paused?: boolean; error?: string }) => {
       if (!res.ok && res.error) showToast(res.error);
@@ -717,12 +776,16 @@ export const App: React.FC = () => {
               onRabbitHunt={handleRabbitHunt}
               onRebuy={handleRebuy}
               onTopUp={handleTopUp}
+              onToggleSitOut={handleToggleSitOut}
               onClaimEvCashout={handleClaimEvCashout}
               onUseTimeBank={handleUseTimeBank}
               onToggleRunItTwice={handleToggleRunItTwice}
+              onSetRunItCount={handleSetRunItCount}
               onToggleStraddle={handleToggleStraddle}
               onToggleSevenDeuce={handleToggleSevenDeuce}
+              onToggleSquidGame={handleToggleSquidGame}
               onToggleEvInsurance={handleToggleEvInsurance}
+              onExecuteChopDeal={handleExecuteChopDeal}
               onTogglePause={handleTogglePause}
               onUpdateBlinds={handleUpdateBlinds}
               onSetBotDifficulty={handleSetBotDifficulty}

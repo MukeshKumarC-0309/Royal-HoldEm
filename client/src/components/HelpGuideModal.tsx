@@ -55,7 +55,7 @@ const TOUR_STEPS: TourStep[] = [
     num: '01',
     title: '3D Mode Carousel & Instant Navigation',
     subtitle: 'ARENA SHOWCASE',
-    desc: 'Cycle smoothly through all 10 real-time multiplayer poker variants directly on the 3D orbital stage—no clutter or scrolling required.',
+    desc: 'Cycle smoothly through all 12 real-time multiplayer poker variants directly on the 3D orbital stage—no clutter or scrolling required.',
     highlights: [
       'Swipe left/right with two fingers on your touchpad, drag with mouse, or press ← / → arrow keys.',
       'Press keys 1–9 & 0 to jump straight to any poker mode, or press Ctrl+K anytime to open the Command Palette.',
@@ -67,11 +67,11 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     num: '02',
-    title: '10 Poker Variants + Custom Mode Studio',
+    title: '12 Poker Variants + Custom Mode Studio',
     subtitle: 'GAMEPLAY & SANDBOX',
-    desc: 'Play Texas Hold’em, Pot-Limit Omaha, Short Deck 6+, Crazy Pineapple, Big O, All-In or Fold, Bomb Pot, Royal 20, Courchevel Spit-Flop, or Irish Poker (4→2)—or mix your own custom ruleset.',
+    desc: 'Play Texas Hold’em, Omaha PLO, Double Board Hold’em, 3-Card Omaha, Short Deck 6+, Crazy Pineapple, Big O, All-In or Fold, Bomb Pot, Royal 20, Courchevel Spit-Flop, or Irish Poker (4→2)!',
     highlights: [
-      'Use Custom Mode Studio to combine 52 / 36 / 20-card decks, 2–5 hole cards, UTG Straddles, 7-2 Bounties, All-In EV Cash-Out, Bomb Pots, Mystery Bounties & Turbo Blinds.',
+      'Use Custom Mode Studio to combine Double Board (2×), Stand-Up Squid Game, UTG Straddles, 7-2 Bounties, All-In EV Cash-Out, Bomb Pots & Mystery Bounties.',
       'Add up to 5 AI bots with tunable difficulty (Rookie/Balanced/Shark) or invite friends via your 6-character room code.',
     ],
     targetTab: 'custom',
@@ -106,12 +106,12 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     num: '05',
-    title: '13-Game Instant Poker Arcade & Season Pass',
+    title: '15-Game Instant Poker Arcade & Season Pass',
     subtitle: 'ARCADE & REWARDS',
-    desc: 'Play 13 instant solo poker & casino games anytime to grow your Arcade Bankroll, earn VIP XP, and climb the 20-Tier Season Battle Pass.',
+    desc: 'Play 15 instant solo poker & casino games anytime to grow your Arcade Bankroll, earn VIP XP, unlock Armory cosmetics, and climb the 20-Tier Season Battle Pass.',
     highlights: [
-      '13 playable Arcade games: Apex Baccarat, Cyber Keno 80, Cyber Plinko, Cyber Roulette, Video Poker, Blackjack 21, Royal Crash, Cyber Mines, Casino War, Three Card, Hi-Lo, Hold’em Flip & Royal Wheel.',
-      'Visit Career for your 7-Day Streak & Hand History Vault, or Compete for the 20-Tier Season Pass, MTT Blind Clock & Daily Quests.',
+      '15 playable Arcade games: Ultimate Texas Hold’em, Cyber Dice 100, Apex Baccarat, Cyber Keno 80, Plinko, Roulette, Video Poker, Blackjack 21, Crash, Mines, War, Three Card, Hi-Lo, Flip & Wheel.',
+      'Visit Career for your 3D Trophy Cabinet & Hand Vault (with PNG Share Cards), or Compete for Season Pass, Club Wars Boss Duels & MTT Blind Clock.',
     ],
     targetTab: 'arcade',
     targetLabel: 'Open Poker Arcade',
@@ -209,7 +209,8 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Live Table Tools',
     icon: <Shield size={13} />,
     entries: [
-      { name: '10 Live Variants (incl. Courchevel & Irish 4→2)', detail: 'Play Texas Hold’em, Omaha PLO, Short Deck 6+, Crazy Pineapple, Big O, All-In or Fold, Bomb Pot, Royal 20, Courchevel (5-card Spit-Flop PLO), and Irish Poker (4 cards, discard 2 on Flop)!', tag: '10 MODES' },
+      { name: '12 Live Variants (incl. Double Board & 3-Card PLO)', detail: 'Play Texas Hold’em, Omaha PLO, Double Board Hold’em (2 simultaneous 5-card boards, 50/50 split), 3-Card Omaha (PLO-3), Courchevel Spit-Flop, Irish 4→2, Short Deck 6+, Pineapple, Big O, AoF, Bomb Pot & Royal 20!', tag: '12 MODES' },
+      { name: 'Squid Game, Bad Beat Jackpot, Run It 3× & Deal Maker', detail: 'Enable Stand-Up Squid Game (last without a win pays 3×BB), watch the progressive Bad Beat Jackpot grow on every hand, run All-Ins 1×/2×/3×, and settle tables with the live ICM Deal Maker!', tag: 'NEW' },
       { name: 'UTG 2× Straddle, 7-2 Bounty & All-In EV Cash-Out', detail: 'Enable Live 2×BB UTG Straddles, the legendary 7-2 Bounty Side-Game (win with 7-2 to collect 2×BB from everyone), and instant All-In EV Cash-Out Insurance before the River!', tag: 'NEW' },
       { name: 'Host Admin Control Center & Quick Table Hop (H)', detail: 'Hosts can Pause/Resume the table clock, scale blinds live, tune Bot AI difficulty (Rookie/Balanced/Shark), and kick/transfer Host. Press H anywhere on a table to Quick Hop across all 10 salons!', tag: 'HOST PRO' },
       { name: 'Run It Twice (Dual-Board All-In Splits)', detail: 'Hosts can toggle RIT 2× so All-In runouts deal 2 independent boards and split every pot 50/50 between Board 1 and Board 2.', tag: 'APEX PRO' },
@@ -233,8 +234,9 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     title: 'Arcade & Career',
     icon: <Dices size={13} />,
     entries: [
-      { name: '13 Instant Arcade Games (Baccarat & Cyber Keno 80)', detail: 'Play Apex Baccarat (Punto Banco + Bead Plate), Cyber Keno 80, Cyber Plinko, Cyber Roulette, Video Poker, Blackjack 21, Royal Crash, Cyber Mines 5×5, Casino War, Three Card, Hi-Lo Streak, Hold’em Flip, and Royal Wheel.', tag: '13 GAMES' },
-      { name: 'Post-Flop GTO Board Texture & Range Solver Lab', detail: 'Inside Academy → Post-Flop Solver, inspect Range Advantage, Nut Advantage, Wetness, C-Bet Sizing, and an interactive 13×13 Post-Flop Strategy Matrix across classic board textures.', tag: 'SOLVER' },
+      { name: '15 Instant Arcade Games (Ultimate Hold’em & Cyber Dice)', detail: 'Play Ultimate Texas Hold’em, Cyber Dice 100, Apex Baccarat, Cyber Keno 80, Cyber Plinko, Cyber Roulette, Video Poker, Blackjack 21, Royal Crash, Cyber Mines, Casino War, Three Card, Hi-Lo, Flip & Royal Wheel.', tag: '15 GAMES' },
+      { name: 'Playthrough Coach, 4P Equity Lab & Post-Flop Solver', detail: 'Inside Academy, train Flop→Turn→River decisions with EV grading in Playthrough Coach, run 500-trial 4-Player Monte Carlo simulations, and inspect 13×13 Post-Flop GTO strategies.', tag: 'ACADEMY PRO' },
+      { name: 'Club Wars Boss Duels, VIP Armory Shop & PNG Share Cards', detail: 'Battle rival Club Captains in Compete → Clubs, unlock rare titles & themes with Arcade chips in Vault → Armory Shop, and render 1200×630 PNG Hand Share Cards from Replay & Hand Vault!', tag: 'APEX' },
       { name: '20-Tier Season Battle Pass & MTT Blind Clock', detail: 'Climb 20 Free & VIP Season Pass tiers in Compete for chips & exclusive prestige titles, or run a ticking Home-Game Tournament Director Blind Clock & Payout Architect.', tag: 'COMPETE' },
       { name: 'Persistent Hand History Vault & Mistake Tagger', detail: 'Every live hand is saved across sessions in Career → Hand Vault — bookmark great hands, tag GTO leaks (Hero Call / Bad Beat / Value Missed), add notes, and export .TXT histories.', tag: 'VAULT' },
       { name: 'Push/Fold Nash Chart & Exact ICM Calculator', detail: 'Inside Academy → Push/Fold & ICM, explore 6-max short-stack Nash shove grids (5BB–20BB) and compute exact Malmuth-Harville ICM prize-pool dollar equity.', tag: 'GTO SOLVER' },
@@ -254,7 +256,7 @@ const GUIDE_CHAPTERS: GuideChapter[] = [
     entries: [
       { name: 'Global UI Accent & Audio Packs', detail: 'Pick from 5 UI accent themes (Cyan, Gold, Emerald, Rose, Violet), adjust Master Volume (0–100%), and swap Casino/Cyber/Soft synth packs.' },
       { name: 'Confirm All-In Guard & Zen Mode', detail: 'Enable double-click All-In protection to prevent misclicks, or Zen Mode to hide opponent emote popups.' },
-      { name: 'In-Game Hotkeys & Streamer Privacy Mode', detail: 'F = Fold · C = Check/Call · R = Bet/Raise · A = All-In · 1–4 = Bet Sizing · T = +15s Time Bank · H = Quick Table Hop · Space = Deal · Shift+? = Hotkey Legend · Streamer Privacy & Full JSON Backup in Settings.' },
+      { name: 'In-Game Hotkeys, Scroll Sizing & Theater Focus (Z)', detail: 'F=Fold · C=Check/Call · R=Raise · A=All-In · 1–4=Sizing · Mouse Wheel on slider = fine-step · $ / BB toggle · Z = Theater Zen Mode · H = Quick Table Hop · Esc = Close Modals.' },
     ],
   },
 ];

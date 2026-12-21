@@ -284,11 +284,11 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between">
-              <span className="font-mono text-[9.5px] font-bold tracking-wider text-slate-400">
+            <div className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="font-mono text-[9.5px] font-bold tracking-wider text-slate-400 shrink-0">
                 SPR / STREET
               </span>
-              <span className="font-mono text-xs font-bold text-cyan-300">
+              <span className="font-mono text-[11px] font-bold text-cyan-300 text-right truncate">
                 {spr}× · {state.phase}
               </span>
             </div>

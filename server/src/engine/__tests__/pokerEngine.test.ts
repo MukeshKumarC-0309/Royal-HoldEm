@@ -623,4 +623,127 @@ describe('PokerTable Engine', () => {
     table.setPaused(false);
     expect(table.handleAction(active.id, 'fold').ok).toBe(true);
   });
+
+  it('Double Board Holdem deals 2 simultaneous 5-card boards from Flop to River and splits pot 50/50', () => {
+    const table = makeTable({ variant: 'double_board', startingChips: 1000 });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', seatIndex: 1 });
+    expect(table.startNewHand().ok).toBe(true);
+    expect(table.isDoubleBoard).toBe(true);
+
+    // Complete preflop -> Flop deals 3 cards on BOTH Board 1 and Board 2
+    const first = table.seats[table.activeSeatIndex]!;
+    table.handleAction(first.id, 'call');
+    const second = table.seats[table.activeSeatIndex]!;
+    table.handleAction(second.id, 'check');
+
+    expect(table.phase).toBe('FLOP');
+    expect(table.communityCards).toHaveLength(3);
+    expect(table.secondBoardCards).toHaveLength(3);
+
+    // Check down Flop, Turn, River -> both boards reach 5 cards and conserve chips strictly
+    for (let s = 0; s < 6; s++) {
+      if (table.phase === 'SHOWDOWN') break;
+      const cur = table.seats[table.activeSeatIndex]!;
+      table.handleAction(cur.id, 'check');
+    }
+
+    expect(table.phase).toBe('SHOWDOWN');
+    expect(table.communityCards).toHaveLength(5);
+    expect(table.secondBoardCards).toHaveLength(5);
+    expect(table.winners.some((w) => w.boardIndex === 1)).toBe(true);
+    expect(table.winners.some((w) => w.boardIndex === 2)).toBe(true);
+    const totalChips = table.getSeatedPlayers().reduce((sum, p) => sum + p.chips, 0);
+    expect(totalChips).toBe(2000);
+  });
+
+  it('3-Card Omaha deals 3 hole cards with zero discard and evaluates exact 2 hole + 3 board', () => {
+    const table = makeTable({ variant: 'three_card_omaha' });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A' });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B' });
+    table.startNewHand();
+    expect(table.getPlayerById('p1')!.holeCards).toHaveLength(3);
+
+    // Complete preflop -> goes straight to FLOP (NOT DISCARD!)
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'call');
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'check');
+    expect(table.phase).toBe('FLOP');
+    expect(table.getPlayerById('p1')!.holeCards).toHaveLength(3);
+
+    // Verify exact 2+3 evaluator: 4 spades on board + only 1 spade in 3-card hand is NOT a flush
+    const res = evaluateHandForVariant(
+      [c('As'), c('Kd'), c('Qc')],
+      [c('Ks'), c('9s'), c('6s'), c('3s'), c('2d')],
+      'three_card_omaha'
+    );
+    expect(res?.category).not.toBe('Flush');
+  });
+
+  it('Run It 3x deals 3 independent boards on All-In and conserves chips across all 3 thirds', () => {
+    const table = makeTable({ startingChips: 1000 });
+    table.setRunItCount(3);
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A' });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B' });
+    table.startNewHand();
+
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'all-in');
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'call');
+
+    expect(table.phase).toBe('SHOWDOWN');
+    expect(table.communityCards).toHaveLength(5);
+    expect(table.secondBoardCards).toHaveLength(5);
+    expect(table.thirdBoardCards).toHaveLength(5);
+    expect(table.winners.some((w) => w.boardIndex === 3)).toBe(true);
+    const total = table.getSeatedPlayers().reduce((sum, p) => sum + p.chips, 0);
+    expect(total).toBe(2000);
+  });
+
+  it('Stand-Up Squid Game penalizes last remaining Squid holder 3xBB and resets round', () => {
+    const table = makeTable({
+      smallBlind: 25,
+      bigBlind: 50,
+      startingChips: 1000,
+      customRules: { squidGameEnabled: true },
+    });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const folder = table.seats[table.activeSeatIndex]!;
+    const winner = table.getSeatedPlayers().find((p) => p.id !== folder.id)!;
+    const loserBeforeFold = folder.chips;
+    table.handleAction(folder.id, 'fold');
+
+    // In 2-player game, 1 win leaves 1 Squid holder -> immediate 3xBB ($150) Squid Penalty!
+    expect(table.squidEvent).not.toBeNull();
+    expect(table.squidEvent!.loserId).toBe(folder.id);
+    expect(table.squidEvent!.penaltyPaid).toBe(150);
+    expect(folder.chips).toBe(loserBeforeFold - 150);
+    // Fresh round resets both to hasSquid = true
+    expect(winner.hasSquid).toBe(true);
+    expect(folder.hasSquid).toBe(true);
+  });
+
+  it('Sit Out Next Hand queues sit-out mid-hand and Host Chop Deal settles stacks cleanly', () => {
+    const table = makeTable({ startingChips: 1000 });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    const res = table.toggleSitOut('p1');
+    expect(res.ok).toBe(true);
+    expect(res.pending).toBe(true);
+    expect(table.getPlayerById('p1')!.sitOutNextHand).toBe(true);
+
+    // Finish hand -> Chop Deal works at SHOWDOWN
+    table.handleAction(table.seats[table.activeSeatIndex]!.id, 'fold');
+    const chopRes = table.executeChopDeal([
+      { playerId: 'p1', amount: 1100 },
+      { playerId: 'p2', amount: 900 },
+    ]);
+    expect(chopRes.ok).toBe(true);
+    expect(table.getPlayerById('p1')!.chips).toBe(1100);
+    expect(table.getPlayerById('p2')!.chips).toBe(900);
+    expect(table.transactions.some((t) => t.type === 'CHOP_DEAL')).toBe(true);
+  });
 });

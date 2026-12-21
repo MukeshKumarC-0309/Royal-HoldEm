@@ -551,6 +551,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onToggle={() => onChange({ autoMuck: !prefs.autoMuck })}
                   />
                   <ToggleRow
+                    title="Auto-Seat On Join / Table Hop"
+                    desc="Automatically take the first open seat whenever you enter or hop into a salon"
+                    checked={prefs.autoSeatOnJoin}
+                    onToggle={() => onChange({ autoSeatOnJoin: !prefs.autoSeatOnJoin })}
+                  />
+                  <ToggleRow
                     title="Final-5s Turn Countdown Ping"
                     desc="Play a crisp audio pulse during the last 5 seconds of your live turn clock"
                     checked={prefs.turnSoundAlert}
@@ -612,6 +618,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onChange={(e) => onChange({ masterVolume: Number(e.target.value) })}
                       className="w-full accent-cyan-400 cursor-pointer"
                     />
+                  </div>
+
+                  {/* Phase 15 QoL: Per-Channel Audio Mixer */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] mb-1">
+                        <span className="text-slate-300">Cards &amp; Deal SFX</span>
+                        <span className="font-mono text-cyan-300">{prefs.cardsVolume ?? 85}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={prefs.cardsVolume ?? 85}
+                        onChange={(e) => onChange({ cardsVolume: Number(e.target.value) })}
+                        className="w-full accent-emerald-400 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] mb-1">
+                        <span className="text-slate-300">Chips &amp; Wins SFX</span>
+                        <span className="font-mono text-amber-300">{prefs.chipsVolume ?? 85}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={prefs.chipsVolume ?? 85}
+                        onChange={(e) => onChange({ chipsVolume: Number(e.target.value) })}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
                   </div>
 
                   <div>

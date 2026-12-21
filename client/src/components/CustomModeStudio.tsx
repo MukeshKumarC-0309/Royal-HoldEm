@@ -171,6 +171,8 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
   const [rabbitHunt, setRabbitHunt] = useState(true);
   const [straddleEnabled, setStraddleEnabled] = useState(false);
   const [sevenDeuceBounty, setSevenDeuceBounty] = useState(false);
+  const [doubleBoardEnabled, setDoubleBoardEnabled] = useState(false);
+  const [squidGameEnabled, setSquidGameEnabled] = useState(false);
   const [evInsuranceEnabled, setEvInsuranceEnabled] = useState(true);
   const [bigBlind, setBigBlind] = useState(50);
   const [startingChips, setStartingChips] = useState(3000);
@@ -198,16 +200,22 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
     e.preventDefault();
     soundEngine.play('allin');
     const resolvedVariant: PokerVariant =
-      variant === 'courchevel'
+      doubleBoardEnabled && holeCards === 2
+        ? 'double_board'
+        : variant === 'courchevel'
         ? 'courchevel'
         : variant === 'irish_poker'
         ? 'irish_poker'
+        : variant === 'three_card_omaha'
+        ? 'three_card_omaha'
         : holeCards === 5
         ? 'big_o'
         : holeCards === 4
         ? 'omaha_plo'
         : holeCards === 3
-        ? 'pineapple'
+        ? betting === 'pot_limit'
+          ? 'three_card_omaha'
+          : 'pineapple'
         : deckType === 'royal_20'
         ? 'royal_holdem'
         : deckType === 'short_deck'
@@ -236,6 +244,8 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
         spinMultiplierEnabled: spin,
         straddleEnabled,
         sevenDeuceBounty,
+        doubleBoardEnabled,
+        squidGameEnabled,
         evInsuranceEnabled,
       },
       smallBlind: Math.max(5, Math.floor(bigBlind / 2)),
@@ -634,6 +644,38 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
             >
               <ShieldCheck size={13} />
               <span>EV Cash-Out: {evInsuranceEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setDoubleBoardEnabled((v) => !v);
+              }}
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                doubleBoardEnabled
+                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              }`}
+            >
+              <Layers size={13} />
+              <span>Double Board (2×): {doubleBoardEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setSquidGameEnabled((v) => !v);
+              }}
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                squidGameEnabled
+                  ? 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-200'
+                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              }`}
+            >
+              <Sparkles size={13} />
+              <span>🦑 Squid Game: {squidGameEnabled ? 'ON' : 'OFF'}</span>
             </button>
           </div>
         </SpotlightBentoCard>

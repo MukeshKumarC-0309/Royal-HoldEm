@@ -31,7 +31,10 @@ export interface UserPreferences {
   autoRebuy: boolean;
   autoTopUp: boolean;
   autoMuck: boolean;
+  autoSeatOnJoin: boolean;
   turnSoundAlert: boolean;
+  cardsVolume: number; // 0..100
+  chipsVolume: number; // 0..100
   streamPrivacyMode: boolean;
   colorblindSuits: boolean;
   // First-Person Player POV & Control Customizations
@@ -65,7 +68,10 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoRebuy: false,
   autoTopUp: false,
   autoMuck: true,
+  autoSeatOnJoin: false,
   turnSoundAlert: true,
+  cardsVolume: 85,
+  chipsVolume: 85,
   streamPrivacyMode: false,
   colorblindSuits: false,
   tableCameraPov: 'classic',

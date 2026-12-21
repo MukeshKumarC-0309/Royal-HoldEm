@@ -166,6 +166,33 @@ export const MODE_SHOWCASE_LIST: ModeVisualMeta[] = [
       { rank: 12, suit: 'hearts', id: 'Qh' },
     ],
   },
+  {
+    variant: 'double_board',
+    accentHex: '#fbbf24',
+    accentGlow: 'rgba(251, 191, 36, 0.32)',
+    badgeText: '2 LIVE BOARDS · 50/50 SPLIT',
+    speed: 80,
+    action: 99,
+    skill: 93,
+    cards: [
+      { rank: 14, suit: 'spades', id: 'As' },
+      { rank: 13, suit: 'spades', id: 'Ks' },
+    ],
+  },
+  {
+    variant: 'three_card_omaha',
+    accentHex: '#e879f9',
+    accentGlow: 'rgba(232, 121, 249, 0.30)',
+    badgeText: '3 HOLE · EXACT 2+3 PLO',
+    speed: 84,
+    action: 90,
+    skill: 91,
+    cards: [
+      { rank: 14, suit: 'hearts', id: 'Ah' },
+      { rank: 14, suit: 'diamonds', id: 'Ad' },
+      { rank: 13, suit: 'hearts', id: 'Kh' },
+    ],
+  },
 ];
 
 interface ModeCarousel3DProps {

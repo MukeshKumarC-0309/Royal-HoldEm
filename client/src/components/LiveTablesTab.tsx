@@ -7,6 +7,7 @@ import {
   PlusCircle,
   RefreshCw,
   Search,
+  Star,
   Users,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
@@ -26,9 +27,11 @@ interface LiveTablesTabProps {
 }
 
 const FILTER_OPTIONS: { id: 'all' | PokerVariant; label: string }[] = [
-  { id: 'all', label: 'All 10 Modes' },
+  { id: 'all', label: 'All 12 Modes' },
   { id: 'texas_holdem', label: "Hold'em" },
   { id: 'omaha_plo', label: 'Omaha PLO' },
+  { id: 'double_board', label: 'Double Board' },
+  { id: 'three_card_omaha', label: '3-Card PLO' },
   { id: 'courchevel', label: 'Courchevel' },
   { id: 'irish_poker', label: 'Irish 4→2' },
   { id: 'big_o', label: 'Big O 5-Card' },
@@ -40,6 +43,7 @@ const FILTER_OPTIONS: { id: 'all' | PokerVariant; label: string }[] = [
 ];
 
 const TABLES_FILTER_STORAGE = 'apex_tables_filter_v1';
+const FAVORITE_ROOMS_STORAGE = 'apex_favorite_rooms_v1';
 
 export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
   rooms,
@@ -73,6 +77,29 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
       return 'occupancy';
     }
   });
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(FAVORITE_ROOMS_STORAGE);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleFavorite = (roomId: string) => {
+    soundEngine.play('click');
+    setFavoriteIds((prev) => {
+      const next = prev.includes(roomId)
+        ? prev.filter((id) => id !== roomId)
+        : [roomId, ...prev];
+      try {
+        localStorage.setItem(FAVORITE_ROOMS_STORAGE, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -101,10 +128,13 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
         }
         return true;
       })
-      .sort((a, b) =>
-        sortBy === 'stakes' ? b.bigBlind - a.bigBlind : b.playerCount - a.playerCount
-      );
-  }, [rooms, variantFilter, openSeatsOnly, searchQuery, sortBy]);
+      .sort((a, b) => {
+        const fa = favoriteIds.includes(a.roomId) ? 1 : 0;
+        const fb = favoriteIds.includes(b.roomId) ? 1 : 0;
+        if (fa !== fb) return fb - fa;
+        return sortBy === 'stakes' ? b.bigBlind - a.bigBlind : b.playerCount - a.playerCount;
+      });
+  }, [rooms, variantFilter, openSeatsOnly, searchQuery, sortBy, favoriteIds]);
 
   const totalPlayersOnline = useMemo(
     () => rooms.reduce((sum, r) => sum + r.playerCount, 0),
@@ -263,9 +293,33 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-cyan-300 tracking-widest shrink-0">
-                    {room.roomId}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(room.roomId);
+                      }}
+                      title={
+                        favoriteIds.includes(room.roomId)
+                          ? 'Unpin from favorites'
+                          : 'Pin favorite salon to top'
+                      }
+                      className="p-1 rounded-md hover:bg-white/10 cursor-pointer"
+                    >
+                      <Star
+                        size={13}
+                        className={
+                          favoriteIds.includes(room.roomId)
+                            ? 'text-amber-300 fill-amber-300'
+                            : 'text-slate-500 hover:text-amber-200'
+                        }
+                      />
+                    </button>
+                    <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-cyan-300 tracking-widest">
+                      {room.roomId}
+                    </span>
+                  </div>
                 </div>
 
               <div>

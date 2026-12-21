@@ -123,6 +123,8 @@ io.on('connection', (socket) => {
               straddleEnabled: Boolean(payload.customRules.straddleEnabled),
               sevenDeuceBounty: Boolean(payload.customRules.sevenDeuceBounty),
               evInsuranceEnabled: payload.customRules.evInsuranceEnabled ?? true,
+              doubleBoardEnabled: Boolean(payload.customRules.doubleBoardEnabled),
+              squidGameEnabled: Boolean(payload.customRules.squidGameEnabled),
             }
           : undefined;
 
@@ -301,6 +303,38 @@ io.on('connection', (socket) => {
     const res = roomManager.toggleEvInsurance(socket.id);
     cb?.(res);
   });
+
+  socket.on('table:toggleSquidGame', (cb?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void) => {
+    const res = roomManager.toggleSquidGame(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
+    'table:setRunItCount',
+    (
+      payload: { count: 1 | 2 | 3 },
+      cb?: (res: { ok: boolean; count?: 1 | 2 | 3; error?: string }) => void
+    ) => {
+      const res = roomManager.setRunItCount(socket.id, payload?.count ?? 1);
+      cb?.(res);
+    }
+  );
+
+  socket.on('player:toggleSitOut', (cb?: (res: { ok: boolean; sittingOut?: boolean; pending?: boolean; error?: string }) => void) => {
+    const res = roomManager.toggleSitOut(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
+    'host:executeChopDeal',
+    (
+      payload: { payouts: { playerId: string; amount: number }[] },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const res = roomManager.executeChopDeal(socket.id, Array.isArray(payload?.payouts) ? payload.payouts : []);
+      cb?.(res);
+    }
+  );
 
   socket.on('host:togglePause', (cb?: (res: { ok: boolean; paused?: boolean; error?: string }) => void) => {
     const res = roomManager.togglePause(socket.id);
