@@ -18,6 +18,7 @@ interface TableInsightsHUDProps {
   state: TableState;
   feltTheme: FeltTheme;
   onFeltThemeChange: (t: FeltTheme) => void;
+  onArcadeDelta?: (delta: number, gameLabel?: string) => void;
 }
 
 const FELT_SWATCHES: { id: FeltTheme; color: string; label: string }[] = [
@@ -31,14 +32,19 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
   state,
   feltTheme,
   onFeltThemeChange,
+  onArcadeDelta,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
-  const [propPick, setPropPick] = useState<null | 'red' | 'pair' | 'ace'>(null);
+  const [propMode, setPropMode] = useState<'flop' | 'rail'>('flop');
+  const [propPick, setPropPick] = useState<null | 'red' | 'pair' | 'ace' | 'mono'>(null);
+  const [railPickId, setRailPickId] = useState<string | null>(null);
+  const [railResult, setRailResult] = useState<string | null>(null);
   const [propResult, setPropResult] = useState<string | null>(null);
   const [propHits, setPropHits] = useState(0);
   const evaluatedFlopHandRef = useRef<number>(0);
+  const evaluatedRailHandRef = useRef<number>(0);
 
-  // Next-Flop Prop Side-Game resolver (fun engagement even while folded or spectating!)
+  // Phase 8: Next-Flop Prop Side-Game resolver with Arcade chip payouts!
   useEffect(() => {
     if (!propPick || state.communityCards.length < 3 || state.handNumber <= 0) return;
     if (evaluatedFlopHandRef.current === state.handNumber) return;
@@ -51,20 +57,50 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
       flop[1].rank === flop[2].rank ||
       flop[0].rank === flop[2].rank;
     const hasAce = flop.some((c) => c.rank === 14);
+    const isMono = flop[0].suit === flop[1].suit && flop[1].suit === flop[2].suit;
 
-    const hit =
-      (propPick === 'red' && isAllRed) ||
-      (propPick === 'pair' && isPaired) ||
-      (propPick === 'ace' && hasAce);
+    const hitMap = {
+      red: { hit: isAllRed, mult: 7 },
+      pair: { hit: isPaired, mult: 5 },
+      ace: { hit: hasAce, mult: 4 },
+      mono: { hit: isMono, mult: 16 },
+    } as const;
+    const res = hitMap[propPick];
 
-    if (hit) {
+    if (res.hit) {
+      const winAmt = 100 * res.mult;
       setPropHits((n) => n + 1);
-      setPropResult('HIT! Nice call!');
+      setPropResult(`HIT ${res.mult}× (+$${winAmt})!`);
+      onArcadeDelta?.(winAmt - 100, 'Live Flop Prop');
     } else {
-      setPropResult('Missed — call next flop');
+      setPropResult('Missed (-$100)');
+      onArcadeDelta?.(-100, 'Live Flop Prop');
     }
     setPropPick(null);
-  }, [state.communityCards, state.handNumber, propPick]);
+  }, [state.communityCards, state.handNumber, propPick, onArcadeDelta]);
+
+  // Phase 8: Live Rail Winner Prediction settlement at Showdown
+  useEffect(() => {
+    if (!railPickId || state.phase !== 'SHOWDOWN' || state.winners.length === 0) return;
+    if (evaluatedRailHandRef.current === state.handNumber) return;
+    evaluatedRailHandRef.current = state.handNumber;
+
+    const won = state.winners.some((w) => w.playerId === railPickId);
+    const contenders = Math.max(
+      2,
+      state.seats.filter((s) => s && !s.eliminated).length
+    );
+    const payout = Math.round(100 * (contenders * 0.85));
+    if (won) {
+      setPropHits((n) => n + 1);
+      setRailResult(`RAIL HIT! +$${payout}`);
+      onArcadeDelta?.(payout - 100, 'Live Rail Pick');
+    } else {
+      setRailResult('Rail missed (-$100)');
+      onArcadeDelta?.(-100, 'Live Rail Pick');
+    }
+    setRailPickId(null);
+  }, [state.phase, state.winners, state.handNumber, state.seats, railPickId, onArcadeDelta]);
 
   const hero = state.yourSeatIndex >= 0 ? state.seats[state.yourSeatIndex] : null;
   const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
@@ -281,43 +317,101 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
             </div>
           </div>
 
-          {/* Next-Flop Prop Side-Game */}
+          {/* Phase 8: Live Side-Bet & Rail Predictions ($100 Arcade Stakes) */}
           <div className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-[9px] font-mono">
-              <span className="inline-flex items-center gap-1 text-amber-300 font-bold tracking-wider">
-                <Dices size={10} /> FLOP PROP
-              </span>
-              <span className="text-emerald-300 font-bold">{propHits} HITS</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { id: 'red', label: 'All Red' },
-                  { id: 'pair', label: 'Paired' },
-                  { id: 'ace', label: 'Ace+' },
-                ] as const
-              ).map((opt) => (
+              <div className="inline-flex items-center gap-1">
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => {
-                    setPropPick(propPick === opt.id ? null : opt.id);
-                    setPropResult(null);
-                  }}
-                  className={`py-1 rounded text-[9px] font-mono font-bold border cursor-pointer transition ${
-                    propPick === opt.id
-                      ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                      : 'bg-black/40 border-white/10 text-slate-400 hover:text-white'
+                  onClick={() => setPropMode('flop')}
+                  className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                    propMode === 'flop'
+                      ? 'bg-amber-400/20 text-amber-200'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {opt.label}
+                  <Dices size={9} className="inline mr-0.5" />
+                  FLOP
                 </button>
-              ))}
-            </div>
-            {propResult && (
-              <div className="text-[9.5px] font-mono text-center text-cyan-200">
-                {propResult}
+                <button
+                  type="button"
+                  onClick={() => setPropMode('rail')}
+                  className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                    propMode === 'rail'
+                      ? 'bg-cyan-400/20 text-cyan-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  RAIL
+                </button>
               </div>
+              <span className="text-emerald-300 font-bold">{propHits} HITS</span>
+            </div>
+
+            {propMode === 'flop' ? (
+              <>
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'red', label: 'Red 7×' },
+                      { id: 'pair', label: 'Pair 5×' },
+                      { id: 'ace', label: 'Ace+ 4×' },
+                      { id: 'mono', label: 'Mono 16×' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setPropPick(propPick === opt.id ? null : opt.id);
+                        setPropResult(null);
+                      }}
+                      className={`py-1 rounded text-[9px] font-mono font-bold border cursor-pointer transition ${
+                        propPick === opt.id
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                          : 'bg-black/40 border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {propResult && (
+                  <div className="text-[9.5px] font-mono text-center text-cyan-200">
+                    {propResult}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-1">
+                  {state.seats
+                    .filter((s): s is NonNullable<typeof s> => Boolean(s && !s.eliminated && !s.folded))
+                    .slice(0, 4)
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setRailPickId(railPickId === s.id ? null : s.id);
+                          setRailResult(null);
+                        }}
+                        className={`py-1 px-1.5 rounded text-[9px] font-mono font-bold border truncate cursor-pointer transition ${
+                          railPickId === s.id
+                            ? 'bg-cyan-400/20 border-cyan-400 text-cyan-200'
+                            : 'bg-black/40 border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {s.name}
+                      </button>
+                    ))}
+                </div>
+                {railResult && (
+                  <div className="text-[9.5px] font-mono text-center text-emerald-200">
+                    {railResult}
+                  </div>
+                )}
+              </>
             )}
           </div>
 

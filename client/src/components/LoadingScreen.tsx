@@ -30,7 +30,7 @@ interface LoadingScreenProps {
 const LOADING_STEPS = [
   'Seeding cryptographic 52-card shuffle & anti-cheat RNG',
   'Calibrating 3D spatial shaders & dual side-wing optics',
-  'Booting Monte Carlo equity core & 11 arcade modules',
+  'Booting Monte Carlo equity core & 13 arcade modules',
   'Synchronizing 6-max APEX ROYALE dealer WebSocket uplink',
 ];
 
@@ -799,7 +799,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             APEX ROYALE
           </h1>
           <p className="text-[11px] font-mono font-semibold tracking-[0.26em] text-cyan-300/85 uppercase">
-            Spatial Poker Syndicate · 8 Modes · 11 Arcade Games
+            Spatial Poker Syndicate · 10 Modes · 13 Arcade Games
           </p>
         </div>
 

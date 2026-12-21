@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type {
+  BotDifficulty,
   ChatMessage,
   CreateRoomPayload,
   PlayerActionType,
@@ -52,6 +53,14 @@ export const App: React.FC = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [botOpen, setBotOpen] = useState(false);
   const [lobbyActiveTab, setLobbyActiveTab] = useState<GuideTargetTab>('home');
+  const [pingMs, setPingMs] = useState<number | null>(null);
+  const [lastRoomCode, setLastRoomCode] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('apex_last_room');
+    } catch {
+      return null;
+    }
+  });
   const [inviteJoinCode, setInviteJoinCode] = useState<string | null>(() => {
     try {
       const code = new URLSearchParams(window.location.search).get('join');
@@ -135,6 +144,35 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Phase 14 QoL: Live WebSocket latency ping telemetry (every 10s)
+  useEffect(() => {
+    if (!connected) {
+      setPingMs(null);
+      return;
+    }
+    const measure = () => {
+      const start = performance.now();
+      socket.emit('ping:echo', () => {
+        setPingMs(Math.max(1, Math.round(performance.now() - start)));
+      });
+    };
+    measure();
+    const id = window.setInterval(measure, 10000);
+    return () => window.clearInterval(id);
+  }, [connected]);
+
+  // Save active room code for instant Auto-Reconnect Recovery if page refreshes
+  useEffect(() => {
+    if (tableState?.roomId) {
+      try {
+        sessionStorage.setItem('apex_last_room', tableState.roomId);
+      } catch {
+        // ignore
+      }
+      setLastRoomCode(tableState.roomId);
+    }
+  }, [tableState?.roomId]);
 
   const resetCareerStats = useCallback(() => {
     saveCareerStats(DEFAULT_CAREER_STATS);
@@ -387,6 +425,12 @@ export const App: React.FC = () => {
     setChat([]);
     setActiveEmotes({});
     setActiveThrowables([]);
+    setLastRoomCode(null);
+    try {
+      sessionStorage.removeItem('apex_last_room');
+    } catch {
+      // ignore
+    }
     socket.emit('rooms:fetch');
   };
 
@@ -525,6 +569,95 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleTopUp = () => {
+    socket.emit('table:topUp', (res: { ok: boolean; added?: number; error?: string }) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      } else if (res.added) {
+        showToast(`Stack topped up +$${res.added.toLocaleString()}!`);
+      }
+    });
+  };
+
+  const handleClaimEvCashout = () => {
+    socket.emit('table:claimEvCashout', (res: { ok: boolean; amount?: number; error?: string }) => {
+      if (!res.ok && res.error) {
+        showToast(res.error);
+      } else if (res.amount) {
+        showToast(`EV Cash-Out locked for $${res.amount.toLocaleString()}!`);
+      }
+    });
+  };
+
+  const handleToggleStraddle = () => {
+    socket.emit('table:toggleStraddle', (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(res.enabled ? 'Live 2×BB UTG Straddle ENABLED!' : 'UTG Straddle DISABLED');
+    });
+  };
+
+  const handleToggleSevenDeuce = () => {
+    socket.emit('table:toggleSevenDeuce', (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(res.enabled ? '7-2 Bounty Side-Game ENABLED (2×BB)!' : '7-2 Bounty DISABLED');
+    });
+  };
+
+  const handleToggleEvInsurance = () => {
+    socket.emit('table:toggleEvInsurance', (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(res.enabled ? 'All-In EV Cash-Out ENABLED' : 'All-In EV Cash-Out DISABLED');
+    });
+  };
+
+  const handleTogglePause = () => {
+    socket.emit('host:togglePause', (res: { ok: boolean; paused?: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(res.paused ? 'Table PAUSED by Host' : 'Table RESUMED');
+    });
+  };
+
+  const handleUpdateBlinds = (smallBlind: number, bigBlind: number) => {
+    socket.emit(
+      'host:updateBlinds',
+      { smallBlind, bigBlind },
+      (res: { ok: boolean; error?: string }) => {
+        if (!res.ok && res.error) showToast(res.error);
+        else showToast(`Blinds updated to $${smallBlind}/$${bigBlind} for next hand!`);
+      }
+    );
+  };
+
+  const handleSetBotDifficulty = (difficulty: BotDifficulty) => {
+    socket.emit(
+      'host:setBotDifficulty',
+      { difficulty },
+      (res: { ok: boolean; error?: string }) => {
+        if (!res.ok && res.error) showToast(res.error);
+        else showToast(`Bot AI set to ${difficulty.toUpperCase()}`);
+      }
+    );
+  };
+
+  const handleKickSeat = (seatIndex: number) => {
+    socket.emit('host:kickSeat', { seatIndex }, (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(`Removed Seat ${seatIndex + 1}`);
+    });
+  };
+
+  const handleTransferHost = (seatIndex: number) => {
+    socket.emit('host:transferHost', { seatIndex }, (res: { ok: boolean; error?: string }) => {
+      if (!res.ok && res.error) showToast(res.error);
+      else showToast(`Host Admin transferred to Seat ${seatIndex + 1}`);
+    });
+  };
+
+  const handleHopRoom = (roomId: string) => {
+    const name = playerProfile.name.trim() || 'High Roller';
+    handleJoinRoom(roomId, name, playerProfile.avatar || 'crest-apex');
+  };
+
   const handleThrowItem = (targetSeatIndex: number, item: ThrowableKind) => {
     socket.emit(
       'table:throw',
@@ -542,7 +675,9 @@ export const App: React.FC = () => {
         prefs.fourColorDeck ? 'deck-4color' : ''
       } ${prefs.reducedMotion ? 'pref-reduced-motion' : ''} ${
         !prefs.showHotkeys ? 'pref-hide-hotkeys' : ''
-      } ${prefs.highContrast ? 'pref-high-contrast' : ''}`}
+      } ${prefs.highContrast ? 'pref-high-contrast' : ''} ${
+        prefs.colorblindSuits ? 'pref-colorblind-suits' : ''
+      }`}
     >
       {/* True 3D Card-Flip Screen Transition between Arena Lobby and Live Poker Table */}
       <AnimatePresence mode="wait">
@@ -558,6 +693,8 @@ export const App: React.FC = () => {
           >
             <PokerTableView
               state={tableState}
+              rooms={rooms}
+              pingMs={pingMs}
               chat={chat}
               activeEmotes={activeEmotes}
               activeThrowables={activeThrowables}
@@ -579,8 +716,25 @@ export const App: React.FC = () => {
               onResetTournament={handleResetTournament}
               onRabbitHunt={handleRabbitHunt}
               onRebuy={handleRebuy}
+              onTopUp={handleTopUp}
+              onClaimEvCashout={handleClaimEvCashout}
               onUseTimeBank={handleUseTimeBank}
               onToggleRunItTwice={handleToggleRunItTwice}
+              onToggleStraddle={handleToggleStraddle}
+              onToggleSevenDeuce={handleToggleSevenDeuce}
+              onToggleEvInsurance={handleToggleEvInsurance}
+              onTogglePause={handleTogglePause}
+              onUpdateBlinds={handleUpdateBlinds}
+              onSetBotDifficulty={handleSetBotDifficulty}
+              onKickSeat={handleKickSeat}
+              onTransferHost={handleTransferHost}
+              onHopRoom={handleHopRoom}
+              onArcadeDelta={(delta, label) => {
+                handleArcadeDelta(delta, delta > 0 ? 30 : 10);
+                if (label) {
+                  showToast(`${label}: ${delta >= 0 ? '+' : ''}$${delta.toLocaleString()} Arcade Chips`);
+                }
+              }}
               onShowCards={handleShowCards}
               onThrowItem={handleThrowItem}
               onSendChat={handleSendChat}
@@ -600,6 +754,16 @@ export const App: React.FC = () => {
           >
             <LobbyView
               connected={connected}
+              pingMs={pingMs}
+              lastRoomCode={lastRoomCode}
+              onDismissLastRoom={() => {
+                setLastRoomCode(null);
+                try {
+                  sessionStorage.removeItem('apex_last_room');
+                } catch {
+                  // ignore
+                }
+              }}
               rooms={rooms}
               prefs={prefs}
               profile={playerProfile}

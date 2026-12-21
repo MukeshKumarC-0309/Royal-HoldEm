@@ -11,6 +11,7 @@ import {
   ReceiptText,
   ScrollText,
   Send,
+  Star,
   Trophy,
   X,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
 } from '@shared/types';
 import { CyberAvatar } from './CyberAvatar';
 import { PlayingCard } from './PlayingCard';
+import { loadHandVault, updateVaultHandMeta } from '../utils/handVault';
 
 export type DrawerTab = 'ledger' | 'replay' | 'chat' | 'log';
 
@@ -65,6 +67,7 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
   ANTE: 'ANTE',
   SMALL_BLIND: 'SB',
   BIG_BLIND: 'BB',
+  STRADDLE: 'STRADDLE',
   CALL: 'CALL',
   BET: 'BET',
   RAISE: 'RAISE',
@@ -72,6 +75,9 @@ const TX_LABELS: Record<TransactionRecord['type'], string> = {
   POT_WIN: 'POT WIN',
   SIDE_POT_WIN: 'SIDE POT',
   BOUNTY_WIN: 'BOUNTY',
+  SEVEN_DEUCE_BOUNTY: '7-2 BOUNTY',
+  EV_CASHOUT: 'EV CASHOUT',
+  TOP_UP: 'TOP-UP',
   REBUY: 'REBUY',
   UNCALLED_RETURN: 'RETURN',
   ELIMINATED: 'BUSTED',
@@ -446,18 +452,37 @@ export const TableDrawer: React.FC<TableDrawerProps> = ({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyReplay}
-                  className="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/12 text-[10.5px] font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {copiedHand ? (
-                    <Check size={12} className="text-emerald-300" />
-                  ) : (
-                    <Copy size={12} />
-                  )}
-                  <span>{copiedHand ? 'Copied!' : 'Copy Hand'}</span>
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const vault = loadHandVault();
+                      const match = vault.find((h) => h.id === activeReplay.id);
+                      if (match) {
+                        updateVaultHandMeta(activeReplay.id, { bookmarked: !match.bookmarked });
+                      }
+                      setCopiedHand(true);
+                      setTimeout(() => setCopiedHand(false), 1200);
+                    }}
+                    title="Star / Bookmark this hand in your Career Hand Vault"
+                    className="h-7 px-2 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer"
+                  >
+                    <Star size={11} />
+                    <span>Save</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyReplay}
+                    className="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/12 text-[10.5px] font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedHand ? (
+                      <Check size={12} className="text-emerald-300" />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                    <span>{copiedHand ? 'Saved!' : 'Copy'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Street Pills */}

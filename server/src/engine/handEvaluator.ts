@@ -320,7 +320,10 @@ export function evaluateHandForVariant(
   const isOmahaFamily =
     variant === 'omaha_plo' ||
     variant === 'big_o' ||
-    (options?.holeCardsCount !== undefined && options.holeCardsCount >= 4);
+    variant === 'courchevel' ||
+    (variant !== 'irish_poker' &&
+      options?.holeCardsCount !== undefined &&
+      options.holeCardsCount >= 4);
   const isShortDeck =
     variant === 'short_deck' || options?.deckType === 'short_deck';
 

@@ -8,6 +8,7 @@ import {
   Diamond,
   Disc,
   Flame,
+  Grid,
   Layers,
   RefreshCw,
   Rocket,
@@ -22,6 +23,7 @@ import type { Card, Rank, Suit } from '@shared/types';
 import { soundEngine } from '../utils/soundEngine';
 import { CyberPlinkoGame, RoyalRouletteGame } from './ArcadeApexGames';
 import { CyberMinesGame, CasinoWarGame, RoyalCrashGame } from './ArcadeExtraGames';
+import { ApexBaccaratGame, CyberKenoGame } from './ArcadeVaultGames';
 import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
 import { PlayingCard } from './PlayingCard';
 
@@ -36,7 +38,9 @@ type ArcadeGame =
   | 'mines'
   | 'war'
   | 'plinko'
-  | 'roulette';
+  | 'roulette'
+  | 'baccarat'
+  | 'keno';
 
 interface ArcadeTabProps {
   bankroll: number;
@@ -622,7 +626,7 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-cyan-300 uppercase">
-            Instant-Play Casino Suite · 11 Games
+            Instant-Play Casino Suite · 13 Games
           </span>
           <h2
             className="text-2xl sm:text-3xl font-bold text-white mt-0.5"
@@ -661,20 +665,22 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
         </div>
       </div>
 
-      {/* 11-Game Clean Flex-Wrap Switcher (Zero Horizontal Scrollbar) */}
+      {/* 13-Game Clean Flex-Wrap Switcher (Zero Horizontal Scrollbar) */}
       <div className="flex flex-wrap items-center gap-1.5">
         {[
           { id: 'video_poker' as const, label: 'Video Poker', icon: <Spade size={13} /> },
           { id: 'blackjack' as const, label: 'Blackjack 21', icon: <Shield size={13} /> },
-          { id: 'plinko' as const, label: 'Cyber Plinko', icon: <Triangle size={13} />, badge: 'NEW' },
-          { id: 'roulette' as const, label: 'Cyber Roulette', icon: <Disc size={13} />, badge: 'NEW' },
+          { id: 'baccarat' as const, label: 'Apex Baccarat', icon: <Crown size={13} />, badge: 'NEW' },
+          { id: 'keno' as const, label: 'Cyber Keno 80', icon: <Grid size={13} />, badge: 'NEW' },
+          { id: 'plinko' as const, label: 'Cyber Plinko', icon: <Triangle size={13} /> },
+          { id: 'roulette' as const, label: 'Cyber Roulette', icon: <Disc size={13} /> },
           { id: 'crash' as const, label: 'Royal Crash', icon: <Rocket size={13} /> },
           { id: 'mines' as const, label: 'Cyber Mines', icon: <Diamond size={13} /> },
           { id: 'war' as const, label: 'Casino War', icon: <Flame size={13} /> },
           { id: 'three_card' as const, label: 'Three Card', icon: <Layers size={13} /> },
           { id: 'hi_lo' as const, label: 'Hi-Lo Streak', icon: <ArrowUp size={13} /> },
           { id: 'holdem_flip' as const, label: "Hold'em Flip", icon: <Swords size={13} /> },
-          { id: 'wheel' as const, label: 'Royal Wheel', icon: <Crown size={13} /> },
+          { id: 'wheel' as const, label: 'Royal Wheel', icon: <Sparkles size={13} /> },
         ].map((g) => {
           const active = game === g.id;
           return (
@@ -1280,6 +1286,14 @@ export const ArcadeTab: React.FC<ArcadeTabProps> = ({
 
       {game === 'roulette' && (
         <RoyalRouletteGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'baccarat' && (
+        <ApexBaccaratGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
+      )}
+
+      {game === 'keno' && (
+        <CyberKenoGame bankroll={bankroll} bet={safeBet} onBalanceDelta={onBalanceDelta} />
       )}
     </div>
   );

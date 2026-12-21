@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
+  Coins,
   Eye,
   Flame,
   Minus,
   Play,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Skull,
   Sparkles,
   Trophy,
@@ -19,11 +21,15 @@ interface ActionBarProps {
   customBetPresets?: [number, number, number];
   confirmAllIn?: boolean;
   showHandStrength?: boolean;
+  autoTopUp?: boolean;
+  turnSoundAlert?: boolean;
   onAction: (action: PlayerActionType, amount?: number) => void;
   onStartHand: () => void;
   onResetTournament: () => void;
   onRabbitHunt: () => void;
   onRebuy: () => void;
+  onTopUp?: () => void;
+  onClaimEvCashout?: () => void;
   onUseTimeBank?: () => void;
   onShowCards?: () => void;
 }
@@ -35,11 +41,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   customBetPresets = [33, 66, 100],
   confirmAllIn = false,
   showHandStrength = true,
+  autoTopUp = false,
+  turnSoundAlert = true,
   onAction,
   onStartHand,
   onResetTournament,
   onRabbitHunt,
   onRebuy,
+  onTopUp,
+  onClaimEvCashout,
   onUseTimeBank,
   onShowCards,
 }) => {
@@ -74,11 +84,34 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   );
   const stepSize = Math.max(5, state.effectiveSmallBlind);
   const [betAmount, setBetAmount] = useState<number>(minBetTarget);
+  const [editingBet, setEditingBet] = useState(false);
+  const [betDraft, setBetDraft] = useState('');
   const [preAction, setPreAction] = useState<PreActionMode>(null);
   const [pendingAllIn, setPendingAllIn] = useState(false);
 
+  // QoL Phase 11: Auto Top-Up between hands when stack dips below 60% of starting chips
+  useEffect(() => {
+    if (!autoTopUp || !state.canTopUp || !onTopUp || !hero) return;
+    if (hero.chips >= state.settings.startingChips * 0.6) return;
+    const t = window.setTimeout(() => onTopUp(), 900);
+    return () => window.clearTimeout(t);
+  }, [autoTopUp, state.canTopUp, state.handNumber, state.phase, hero, state.settings.startingChips, onTopUp]);
+
+  // QoL Phase 12: Turn Countdown Tick in final 5 seconds
+  useEffect(() => {
+    if (!isMyTurn || !turnSoundAlert || !state.turnDeadline) return;
+    const interval = window.setInterval(() => {
+      const rem = (state.turnDeadline ?? 0) - Date.now();
+      if (rem > 0 && rem <= 5200) {
+        soundEngine.play('click');
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isMyTurn, turnSoundAlert, state.turnDeadline]);
+
   useEffect(() => {
     setBetAmount(minBetTarget);
+    setEditingBet(false);
     setPendingAllIn(false);
   }, [minBetTarget, state.handNumber, state.phase, state.activeSeatIndex]);
 
@@ -120,16 +153,35 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     return () => clearTimeout(timer);
   }, [isMyTurn, preAction, isAllInOrFold, toCall, onAction]);
 
-  // Keyboard shortcuts when it's Hero's turn
+  const potAfterCall = Math.max(state.settings.bigBlind * 2, state.totalPot + toCall);
+  const clampBet = (v: number) =>
+    Math.max(minBetTarget, Math.min(maxTotalBet, Math.round(v)));
+
+  const quickPresets = [
+    { label: 'MIN', value: minBetTarget },
+    ...customBetPresets.map((pct) => ({
+      label: `${pct}% POT`,
+      value: clampBet(state.currentBet + potAfterCall * (pct / 100)),
+    })),
+    { label: '2× POT', value: clampBet(state.currentBet + potAfterCall * 2) },
+  ];
+
+  // Keyboard shortcuts: F/C/R/A + 1-4 sizing presets + T Time Bank + Space Deal Hand
   useEffect(() => {
-    if (!isMyTurn) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
       ) {
         return;
       }
+      if (e.code === 'Space' && state.phase === 'WAITING' && state.canStart && state.isHost) {
+        e.preventDefault();
+        onStartHand();
+        return;
+      }
+      if (!isMyTurn) return;
       const key = e.key.toLowerCase();
       if (key === 'f') {
         onAction('fold');
@@ -144,6 +196,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         }
       } else if (key === 'a' && hero && hero.chips > 0) {
         triggerAllIn();
+      } else if (key === 't' && hero && hero.timeBankSec >= 15 && onUseTimeBank) {
+        soundEngine.play('click');
+        onUseTimeBank();
+      } else if (canRaise && (key === '1' || key === '2' || key === '3' || key === '4')) {
+        const idx = Number(key) - 1;
+        if (quickPresets[idx]) {
+          soundEngine.play('click');
+          setBetAmount(quickPresets[idx].value);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -155,24 +216,17 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     betAmount,
     maxTotalBet,
     state.currentBet,
+    state.phase,
+    state.canStart,
+    state.isHost,
     hero,
     onAction,
+    onStartHand,
+    onUseTimeBank,
     confirmAllIn,
     pendingAllIn,
+    quickPresets,
   ]);
-
-  const potAfterCall = Math.max(state.settings.bigBlind * 2, state.totalPot + toCall);
-  const clampBet = (v: number) =>
-    Math.max(minBetTarget, Math.min(maxTotalBet, Math.round(v)));
-
-  const quickPresets = [
-    { label: 'MIN', value: minBetTarget },
-    ...customBetPresets.map((pct) => ({
-      label: `${pct}% POT`,
-      value: clampBet(state.currentBet + potAfterCall * (pct / 100)),
-    })),
-    { label: '2× POT', value: clampBet(state.currentBet + potAfterCall * 2) },
-  ];
 
   // Champion crowned — tournament finished!
   if (state.champion) {
@@ -257,8 +311,11 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     );
   }
 
-  // Crazy Pineapple Discard Phase
+  // Crazy Pineapple (3→2) & Irish Poker (4→2) Discard Phase
   if (state.phase === 'DISCARD') {
+    const modeLabel =
+      state.settings.variant === 'irish_poker' ? 'Irish Poker Discard' : 'Crazy Pineapple Discard';
+    const remDrops = Math.max(1, hero.needsDiscardCount || 1);
     return (
       <div className="action-console action-console--discard">
         <div className="console-status-msg">
@@ -266,10 +323,11 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           <span>
             {hero.needsDiscard ? (
               <>
-                <strong>Crazy Pineapple Discard:</strong> Click 1 of your 3 hole cards above to discard it before Flop betting!
+                <strong>{modeLabel}:</strong> Click <strong>{remDrops}</strong> of your hole{' '}
+                {remDrops > 1 ? 'cards' : 'card'} above to discard before Flop betting!
               </>
             ) : (
-              <span>Waiting for remaining players to discard 1 hole card...</span>
+              <span>Waiting for remaining players to finish discarding...</span>
             )}
           </span>
         </div>
@@ -303,6 +361,50 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             <span>Dealing cards from the shoe...</span>
           )}
         </div>
+        {/* Phase 2: All-In EV Equity Insurance Cash-Out Lock */}
+        {state.isAllInRunout &&
+          hero.evCashoutOffer &&
+          !hero.evCashedOut &&
+          onClaimEvCashout && (
+            <button
+              type="button"
+              className="btn-casino btn-casino--gold animate-pulse"
+              onClick={() => {
+                soundEngine.play('claim');
+                onClaimEvCashout();
+              }}
+              title="Lock guaranteed All-In EV Cash-Out payout right now before the River lands!"
+            >
+              <ShieldCheck size={14} />
+              <span>
+                Lock EV Cash-Out ${hero.evCashoutOffer.amount.toLocaleString()} (
+                {hero.evCashoutOffer.equityPct}%)
+              </span>
+            </button>
+          )}
+
+        {hero.evCashedOut && (
+          <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-mono text-[11px] font-bold inline-flex items-center gap-1">
+            <ShieldCheck size={12} />
+            EV CASHED OUT
+          </span>
+        )}
+
+        {state.canTopUp && onTopUp && (
+          <button
+            type="button"
+            className="quick-bet-btn px-2.5 py-1.5 text-[10.5px] font-bold text-emerald-300 border-emerald-400/45 inline-flex items-center gap-1 cursor-pointer"
+            onClick={() => {
+              soundEngine.play('chip');
+              onTopUp();
+            }}
+            title={`Instant Top-Up back to $${state.settings.startingChips.toLocaleString()}`}
+          >
+            <Coins size={12} />
+            <span>Top Up to ${state.settings.startingChips.toLocaleString()}</span>
+          </button>
+        )}
+
         {state.canShowCards && onShowCards && (
           <button
             type="button"
@@ -494,7 +596,44 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               >
                 <Plus size={12} />
               </button>
-              <span className="bet-slider-readout">${betAmount.toLocaleString()}</span>
+              {editingBet ? (
+                <input
+                  type="number"
+                  autoFocus
+                  min={minBetTarget}
+                  max={maxTotalBet}
+                  value={betDraft}
+                  onChange={(e) => setBetDraft(e.target.value)}
+                  onBlur={() => {
+                    const num = Number(betDraft);
+                    if (!Number.isNaN(num) && num > 0) setBetAmount(clampBet(num));
+                    setEditingBet(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const num = Number(betDraft);
+                      if (!Number.isNaN(num) && num > 0) setBetAmount(clampBet(num));
+                      setEditingBet(false);
+                    } else if (e.key === 'Escape') {
+                      setEditingBet(false);
+                    }
+                  }}
+                  className="w-20 px-1.5 py-0.5 rounded bg-black/80 border border-cyan-400/60 font-mono text-xs font-bold text-cyan-200 text-right outline-none"
+                  aria-label="Type custom bet amount"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBetDraft(String(betAmount));
+                    setEditingBet(true);
+                  }}
+                  title="Click to type an exact custom bet amount"
+                  className="bet-slider-readout hover:text-cyan-200 underline decoration-dotted decoration-cyan-400/50 cursor-text"
+                >
+                  ${betAmount.toLocaleString()}
+                </button>
+              )}
             </div>
           </div>
         )}

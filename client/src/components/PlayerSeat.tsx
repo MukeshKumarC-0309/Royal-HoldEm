@@ -191,6 +191,10 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         return 'ALL-IN';
       case 'blind':
         return isSmallBlind ? 'SB' : 'BB';
+      case 'straddle':
+        return `STRADDLE $${(amount ?? 0).toLocaleString()}`;
+      case 'cashout':
+        return `EV $${(amount ?? 0).toLocaleString()}`;
       case 'discard':
         return 'DISCARDED';
       default:
@@ -543,7 +547,11 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             ELIMINATED {player.eliminatedAtHand ? `• H#${player.eliminatedAtHand}` : ''}
           </div>
         ) : player.needsDiscard ? (
-          <div className="status-pill status-pill--raise">DISCARDING...</div>
+          <div className="status-pill status-pill--raise">
+            DROP {Math.max(1, player.needsDiscardCount || 1)}
+          </div>
+        ) : player.evCashedOut ? (
+          <div className="status-pill status-pill--winner">EV LOCKED</div>
         ) : isWinner && winnerInfo ? (
           <div className="status-pill status-pill--winner">
             WIN +${winnerInfo.amountWon.toLocaleString()}

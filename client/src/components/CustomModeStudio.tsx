@@ -7,6 +7,7 @@ import {
   Layers,
   Play,
   Sliders,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Trophy,
@@ -106,6 +107,36 @@ const MODE_TEMPLATES: ModeTemplate[] = [
     anteBB: 0.5,
     spin: true,
   },
+  {
+    id: 'courchevel_straddle',
+    title: 'Courchevel Straddle VIP',
+    desc: '5-Card Spit-Flop PLO + live 2×BB UTG Straddle & EV Cash-Out.',
+    variant: 'courchevel',
+    gameMode: 'custom',
+    holeCards: 5,
+    deckType: 'standard',
+    betting: 'pot_limit',
+    bombPotEvery: 0,
+    bounty: 0,
+    turboStep: 0,
+    anteBB: 0,
+    spin: false,
+  },
+  {
+    id: 'irish_72_bounty',
+    title: 'Irish 4→2 + 7-2 Bounty',
+    desc: 'Start with 4 cards, drop 2 on Flop, plus legendary 7-2 Bounty!',
+    variant: 'irish_poker',
+    gameMode: 'custom',
+    holeCards: 4,
+    deckType: 'standard',
+    betting: 'no_limit',
+    bombPotEvery: 0,
+    bounty: 300,
+    turboStep: 0,
+    anteBB: 0.25,
+    spin: false,
+  },
 ];
 
 const SAVED_PRESETS_KEY = 'royal_club_saved_custom_modes_v1';
@@ -138,6 +169,9 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
   const [anteBB, setAnteBB] = useState(0);
   const [spin, setSpin] = useState(false);
   const [rabbitHunt, setRabbitHunt] = useState(true);
+  const [straddleEnabled, setStraddleEnabled] = useState(false);
+  const [sevenDeuceBounty, setSevenDeuceBounty] = useState(false);
+  const [evInsuranceEnabled, setEvInsuranceEnabled] = useState(true);
   const [bigBlind, setBigBlind] = useState(50);
   const [startingChips, setStartingChips] = useState(3000);
   const [botCount, setBotCount] = useState(3);
@@ -156,13 +190,19 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
     setTurboStep(tpl.turboStep);
     setAnteBB(tpl.anteBB);
     setSpin(tpl.spin);
+    setStraddleEnabled(tpl.id === 'courchevel_straddle');
+    setSevenDeuceBounty(tpl.id === 'irish_72_bounty');
   };
 
   const handleLaunch = (e: React.FormEvent) => {
     e.preventDefault();
     soundEngine.play('allin');
     const resolvedVariant: PokerVariant =
-      holeCards === 5
+      variant === 'courchevel'
+        ? 'courchevel'
+        : variant === 'irish_poker'
+        ? 'irish_poker'
+        : holeCards === 5
         ? 'big_o'
         : holeCards === 4
         ? 'omaha_plo'
@@ -194,6 +234,9 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
         anteMultiplierBB: anteBB,
         rabbitHuntEnabled: rabbitHunt,
         spinMultiplierEnabled: spin,
+        straddleEnabled,
+        sevenDeuceBounty,
+        evInsuranceEnabled,
       },
       smallBlind: Math.max(5, Math.floor(bigBlind / 2)),
       bigBlind,
@@ -302,7 +345,7 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
       )}
 
       {/* Instant Mode Blueprints */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {MODE_TEMPLATES.map((tpl) => (
           <SpotlightBentoCard
             key={tpl.id}
@@ -535,7 +578,7 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
                 soundEngine.play('click');
                 setRabbitHunt((v) => !v);
               }}
-              className={`px-3.5 py-2 text-xs font-semibold border flex items-center gap-2 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
                 rabbitHunt
                   ? 'bg-cyan-400/20 border-cyan-400 text-cyan-200'
                   : 'bg-white/[0.04] border-white/10 text-slate-400'
@@ -543,6 +586,54 @@ export const CustomModeStudio: React.FC<CustomModeStudioProps> = ({
             >
               <Sparkles size={13} />
               <span>Rabbit Hunt: {rabbitHunt ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setStraddleEnabled((v) => !v);
+              }}
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                straddleEnabled
+                  ? 'bg-indigo-400/20 border-indigo-400 text-indigo-200'
+                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              }`}
+            >
+              <Zap size={13} />
+              <span>UTG Straddle: {straddleEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setSevenDeuceBounty((v) => !v);
+              }}
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                sevenDeuceBounty
+                  ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              }`}
+            >
+              <Flame size={13} />
+              <span>7-2 Bounty: {sevenDeuceBounty ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play('click');
+                setEvInsuranceEnabled((v) => !v);
+              }}
+              className={`px-3 py-2 text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                evInsuranceEnabled
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              }`}
+            >
+              <ShieldCheck size={13} />
+              <span>EV Cash-Out: {evInsuranceEnabled ? 'ON' : 'OFF'}</span>
             </button>
           </div>
         </SpotlightBentoCard>

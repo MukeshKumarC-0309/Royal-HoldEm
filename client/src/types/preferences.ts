@@ -29,6 +29,11 @@ export interface UserPreferences {
   confirmAllIn: boolean;
   muteEmotes: boolean;
   autoRebuy: boolean;
+  autoTopUp: boolean;
+  autoMuck: boolean;
+  turnSoundAlert: boolean;
+  streamPrivacyMode: boolean;
+  colorblindSuits: boolean;
   // First-Person Player POV & Control Customizations
   tableCameraPov: TableCameraPov;
   heroCardScale: HeroCardScale;
@@ -58,6 +63,11 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   confirmAllIn: false,
   muteEmotes: false,
   autoRebuy: false,
+  autoTopUp: false,
+  autoMuck: true,
+  turnSoundAlert: true,
+  streamPrivacyMode: false,
+  colorblindSuits: false,
   tableCameraPov: 'classic',
   heroCardScale: 'standard',
   cardFaceStyle: 'classic',

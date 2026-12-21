@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   Flame,
   PlusCircle,
   RefreshCw,
+  Search,
   Users,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
@@ -25,9 +26,11 @@ interface LiveTablesTabProps {
 }
 
 const FILTER_OPTIONS: { id: 'all' | PokerVariant; label: string }[] = [
-  { id: 'all', label: 'All 8 Modes' },
+  { id: 'all', label: 'All 10 Modes' },
   { id: 'texas_holdem', label: "Hold'em" },
   { id: 'omaha_plo', label: 'Omaha PLO' },
+  { id: 'courchevel', label: 'Courchevel' },
+  { id: 'irish_poker', label: 'Irish 4→2' },
   { id: 'big_o', label: 'Big O 5-Card' },
   { id: 'short_deck', label: 'Short Deck' },
   { id: 'pineapple', label: 'Pineapple' },
@@ -36,6 +39,8 @@ const FILTER_OPTIONS: { id: 'all' | PokerVariant; label: string }[] = [
   { id: 'royal_holdem', label: 'Royal 20' },
 ];
 
+const TABLES_FILTER_STORAGE = 'apex_tables_filter_v1';
+
 export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
   rooms,
   connected,
@@ -43,12 +48,63 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
   onJoinRoom,
   onOpenHostModal,
 }) => {
-  const [variantFilter, setVariantFilter] = useState<'all' | PokerVariant>('all');
+  const [variantFilter, setVariantFilter] = useState<'all' | PokerVariant>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TABLES_FILTER_STORAGE) || '{}');
+      return saved.variantFilter || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [openSeatsOnly, setOpenSeatsOnly] = useState<boolean>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TABLES_FILTER_STORAGE) || '{}');
+      return Boolean(saved.openSeatsOnly);
+    } catch {
+      return false;
+    }
+  });
+  const [sortBy, setSortBy] = useState<'occupancy' | 'stakes'>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TABLES_FILTER_STORAGE) || '{}');
+      return saved.sortBy === 'stakes' ? 'stakes' : 'occupancy';
+    } catch {
+      return 'occupancy';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        TABLES_FILTER_STORAGE,
+        JSON.stringify({ variantFilter, openSeatsOnly, sortBy })
+      );
+    } catch {
+      // ignore
+    }
+  }, [variantFilter, openSeatsOnly, sortBy]);
 
   const filteredRooms = useMemo(() => {
-    if (variantFilter === 'all') return rooms;
-    return rooms.filter((r) => r.variant === variantFilter);
-  }, [rooms, variantFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return rooms
+      .filter((r) => {
+        if (variantFilter !== 'all' && r.variant !== variantFilter) return false;
+        if (openSeatsOnly && r.playerCount >= r.maxPlayers) return false;
+        if (
+          q &&
+          !r.name.toLowerCase().includes(q) &&
+          !r.roomId.toLowerCase().includes(q) &&
+          !(POKER_VARIANTS[r.variant]?.name.toLowerCase().includes(q))
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) =>
+        sortBy === 'stakes' ? b.bigBlind - a.bigBlind : b.playerCount - a.playerCount
+      );
+  }, [rooms, variantFilter, openSeatsOnly, searchQuery, sortBy]);
 
   const totalPlayersOnline = useMemo(
     () => rooms.reduce((sum, r) => sum + r.playerCount, 0),
@@ -96,8 +152,71 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
         </div>
       </div>
 
+      {/* Phase 13 QoL: Persisted Search, Open-Seats & Sort Controls */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <Search
+            size={13}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search salon name, code or variant..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-black/50 border border-white/12 text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-400/60"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.play('click');
+            setOpenSeatsOnly((v) => !v);
+          }}
+          className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            openSeatsOnly
+              ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+              : 'bg-black/45 border-white/12 text-slate-400 hover:text-white'
+          }`}
+        >
+          {openSeatsOnly ? '✓ Open Seats Only' : 'Open Seats Only'}
+        </button>
+
+        <div className="inline-flex items-center p-0.5 rounded-xl bg-black/50 border border-white/12">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.play('click');
+              setSortBy('occupancy');
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
+              sortBy === 'occupancy'
+                ? 'bg-cyan-400/20 text-cyan-200'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Most Active
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.play('click');
+              setSortBy('stakes');
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
+              sortBy === 'stakes'
+                ? 'bg-amber-400/20 text-amber-200'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Highest Stakes
+          </button>
+        </div>
+      </div>
+
       {/* Segmented Hardware Filter Rail */}
-      <div className="cyber-nav-rail w-fit max-w-full overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1.5">
         {FILTER_OPTIONS.map((opt) => {
           const active = variantFilter === opt.id;
           return (
@@ -108,16 +227,13 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                 soundEngine.play('click');
                 setVariantFilter(opt.id);
               }}
-              className={`cyber-nav-tab whitespace-nowrap ${active ? 'is-active' : ''}`}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                active
+                  ? 'bg-cyan-400/20 border-cyan-400 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.18)]'
+                  : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
+              }`}
             >
               <span>{opt.label}</span>
-              {active && (
-                <motion.span
-                  layoutId="tables-filter-laser"
-                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                  className="cyber-nav-laser"
-                />
-              )}
             </button>
           );
         })}

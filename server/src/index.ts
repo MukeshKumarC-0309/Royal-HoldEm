@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
   POKER_VARIANTS,
+  type BotDifficulty,
   type CreateRoomPayload,
   type JoinRoomPayload,
   type PlayerActionPayload,
@@ -119,6 +120,9 @@ io.on('connection', (socket) => {
               ),
               rabbitHuntEnabled: payload.customRules.rabbitHuntEnabled ?? true,
               spinMultiplierEnabled: Boolean(payload.customRules.spinMultiplierEnabled),
+              straddleEnabled: Boolean(payload.customRules.straddleEnabled),
+              sevenDeuceBounty: Boolean(payload.customRules.sevenDeuceBounty),
+              evInsuranceEnabled: payload.customRules.evInsuranceEnabled ?? true,
             }
           : undefined;
 
@@ -271,6 +275,82 @@ io.on('connection', (socket) => {
   socket.on('table:showCards', (cb?: (res: { ok: boolean; error?: string }) => void) => {
     const res = roomManager.showPlayerCards(socket.id);
     cb?.(res);
+  });
+
+  socket.on('table:claimEvCashout', (cb?: (res: { ok: boolean; amount?: number; error?: string }) => void) => {
+    const res = roomManager.claimEvCashout(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('table:topUp', (cb?: (res: { ok: boolean; added?: number; error?: string }) => void) => {
+    const res = roomManager.topUpPlayer(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('table:toggleStraddle', (cb?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void) => {
+    const res = roomManager.toggleStraddle(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('table:toggleSevenDeuce', (cb?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void) => {
+    const res = roomManager.toggleSevenDeuce(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('table:toggleEvInsurance', (cb?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void) => {
+    const res = roomManager.toggleEvInsurance(socket.id);
+    cb?.(res);
+  });
+
+  socket.on('host:togglePause', (cb?: (res: { ok: boolean; paused?: boolean; error?: string }) => void) => {
+    const res = roomManager.togglePause(socket.id);
+    cb?.(res);
+  });
+
+  socket.on(
+    'host:updateBlinds',
+    (
+      payload: { smallBlind: number; bigBlind: number },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const res = roomManager.updateBlinds(
+        socket.id,
+        Number(payload?.smallBlind || 25),
+        Number(payload?.bigBlind || 50)
+      );
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'host:setBotDifficulty',
+    (
+      payload: { difficulty: BotDifficulty },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const res = roomManager.setBotDifficulty(socket.id, payload?.difficulty || 'balanced');
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'host:kickSeat',
+    (payload: { seatIndex: number }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.kickSeat(socket.id, Number(payload?.seatIndex));
+      cb?.(res);
+    }
+  );
+
+  socket.on(
+    'host:transferHost',
+    (payload: { seatIndex: number }, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const res = roomManager.transferHost(socket.id, Number(payload?.seatIndex));
+      cb?.(res);
+    }
+  );
+
+  socket.on('ping:echo', (cb?: (ts: number) => void) => {
+    cb?.(Date.now());
   });
 
   socket.on(

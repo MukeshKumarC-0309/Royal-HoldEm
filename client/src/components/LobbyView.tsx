@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Archive,
   ArrowRight,
   Award,
   Bot,
   CheckCircle2,
+  Clock,
   Coins,
   Command,
+  Cpu,
   Crown,
   Dices,
   Flame,
@@ -20,11 +23,14 @@ import {
   Pencil,
   Play,
   PlusCircle,
+  RotateCcw,
   Settings,
   Sliders,
   Spade,
+  Star,
   Trophy,
   VolumeX,
+  Wifi,
   X,
   XCircle,
 } from 'lucide-react';
@@ -49,6 +55,7 @@ import {
 } from '../types/playerProfile';
 import { soundEngine } from '../utils/soundEngine';
 import { ArcadeTab } from './ArcadeTab';
+import { BoardSolverLab } from './BoardSolverLab';
 import { CareerProfileTab } from './CareerProfileTab';
 import { ClubsRivalsHub } from './ClubsRivalsHub';
 import { CommandPalette } from './CommandPalette';
@@ -56,6 +63,7 @@ import { CustomModeStudio } from './CustomModeStudio';
 import { CyberAvatar, PLAYER_EMBLEMS } from './CyberAvatar';
 import { CustomizeVaultTab } from './CustomizeVaultTab';
 import { MagneticButton, SpotlightBentoCard } from './DynamicUI';
+import { HandVaultTab } from './HandVaultTab';
 import { LeaderboardTab } from './LeaderboardTab';
 import { LiveTablesTab } from './LiveTablesTab';
 import { LoungeExplorer } from './LoungeExplorer';
@@ -63,8 +71,10 @@ import { ModeCarousel3D } from './ModeCarousel3D';
 import { PokerBlitzTrainer } from './PokerBlitzTrainer';
 import { PokerTeacherStudio } from './PokerTeacherStudio';
 import { ProToolsSuite } from './ProToolsSuite';
+import { SeasonPassHub } from './SeasonPassHub';
 import { SessionAnalyticsTab } from './SessionAnalyticsTab';
 import { SpatialBackdrop } from './SpatialBackdrop';
+import { TournamentDirectorClock } from './TournamentDirectorClock';
 import { TournamentHub } from './TournamentHub';
 
 type HomeNavTab =
@@ -89,6 +99,9 @@ const TAB_ORDER: HomeNavTab[] = [
 
 interface LobbyViewProps {
   connected: boolean;
+  pingMs?: number | null;
+  lastRoomCode?: string | null;
+  onDismissLastRoom?: () => void;
   rooms: RoomSummary[];
   prefs: UserPreferences;
   profile: StoredPlayerProfile;
@@ -123,6 +136,8 @@ const VARIANT_ORDER: PokerVariant[] = [
   'allin_or_fold',
   'bomb_pot',
   'royal_holdem',
+  'courchevel',
+  'irish_poker',
 ];
 
 const STAKE_PRESETS = [
@@ -162,6 +177,9 @@ const tabFlipVariants = {
 
 export const LobbyView: React.FC<LobbyViewProps> = ({
   connected,
+  pingMs = null,
+  lastRoomCode = null,
+  onDismissLastRoom,
   rooms,
   prefs,
   profile,
@@ -187,9 +205,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onJoinRoom,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
-  const [academyView, setAcademyView] = useState<'teacher' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
-  const [competeView, setCompeteView] = useState<'rankings' | 'tournaments' | 'clubs'>('rankings');
-  const [careerView, setCareerView] = useState<'overview' | 'analytics'>('overview');
+  const [academyView, setAcademyView] = useState<'teacher' | 'solver' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
+  const [competeView, setCompeteView] = useState<'rankings' | 'pass' | 'tournaments' | 'clock' | 'clubs'>('rankings');
+  const [careerView, setCareerView] = useState<'overview' | 'vault_hands' | 'analytics'>('overview');
   const [navDir, setNavDir] = useState<number>(1);
   const [showCrestMenu, setShowCrestMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -743,7 +761,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           >
             <main className="flex-1 flex flex-col items-center justify-evenly gap-2 px-4 py-1 text-center min-h-0 overflow-hidden">
               {/* Futuristic Arena Telemetry Ribbon */}
-              <div className="flex items-center justify-center gap-3 flex-wrap">
+              <div className="flex items-center justify-center gap-2.5 flex-wrap">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono uppercase tracking-[0.2em] text-slate-300">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -752,8 +770,37 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         : 'bg-amber-400 animate-pulse'
                     }`}
                   />
-                  {connected ? `${rooms.length} Live Salons Online` : 'Connecting Uplink...'}
+                  {connected ? `${rooms.length} Live Salons · 10 Variants` : 'Connecting Uplink...'}
+                  {pingMs !== null && (
+                    <span className="inline-flex items-center gap-0.5 text-emerald-300 ml-1">
+                      <Wifi size={9} />
+                      {pingMs}ms
+                    </span>
+                  )}
                 </span>
+
+                {lastRoomCode && rooms.some((r) => r.roomId === lastRoomCode) && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/50 text-[10px] font-mono text-amber-200">
+                    <button
+                      type="button"
+                      onClick={() => handleJoinDirect(lastRoomCode)}
+                      className="inline-flex items-center gap-1 font-bold hover:text-white cursor-pointer"
+                    >
+                      <RotateCcw size={10} />
+                      <span>Rejoin {prefs.streamPrivacyMode ? '••••••' : lastRoomCode}</span>
+                    </button>
+                    {onDismissLastRoom && (
+                      <button
+                        type="button"
+                        onClick={onDismissLastRoom}
+                        aria-label="Dismiss reconnect prompt"
+                        className="text-amber-300/70 hover:text-white cursor-pointer"
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -881,25 +928,27 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   id: 'tables' as const,
                   icon: <Flame size={17} className="text-cyan-300" />,
                   title: `Live Tables (${rooms.length})`,
-                  desc: 'All 8 variants · 6-max occupancy',
+                  desc: 'All 10 variants · 6-max occupancy',
                 },
                 {
                   id: 'arcade' as const,
                   icon: <Dices size={17} className="text-emerald-300" />,
-                  title: 'Poker Arcade (11 Games)',
-                  desc: `11 mini-games · Bankroll $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()}`,
+                  title: 'Poker Arcade (13 Games)',
+                  desc: prefs.streamPrivacyMode
+                    ? '13 mini-games · Bankroll •••••'
+                    : `13 mini-games · Bankroll $${(careerStats.arcadeBankroll ?? 10000).toLocaleString()}`,
                 },
                 {
                   id: 'custom' as const,
                   icon: <Sliders size={17} className="text-indigo-300" />,
                   title: 'Custom Mode Studio',
-                  desc: 'Bomb Pots, Bounties, 20-Card & Turbo',
+                  desc: 'Straddle, 7-2 Bounty, Bomb Pots & EV',
                 },
                 {
                   id: 'compete' as const,
                   icon: <Trophy size={17} className="text-amber-300" />,
                   title: claimableMissions > 0 ? `Compete (${claimableMissions} Ready)` : `${vipRank.title}`,
-                  desc: 'Season leaderboard & XP missions',
+                  desc: 'Season Pass, MTT Clock & Clubs',
                 },
               ].map((card) => (
                 <SpotlightBentoCard
@@ -1007,14 +1056,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           >
             <div className="w-[min(1280px,100%)] mx-auto flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
+                <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-black/50 border border-white/12 gap-1">
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.play('click');
                       setCompeteView('rankings');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       competeView === 'rankings'
                         ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
                         : 'text-slate-400 hover:text-white'
@@ -1026,16 +1075,49 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.play('click');
+                      setCompeteView('pass');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      competeView === 'pass'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Star size={12} />
+                    <span>Season Pass</span>
+                    <span className="px-1 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                      NEW
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
                       setCompeteView('tournaments');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
                       competeView === 'tournaments'
                         ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
                     <Trophy size={13} />
-                    <span>8-Player Championships</span>
+                    <span>8-Player Cups</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setCompeteView('clock');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      competeView === 'clock'
+                        ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Clock size={12} />
+                    <span>MTT Blind Clock</span>
                   </button>
                   <button
                     type="button"
@@ -1043,16 +1125,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       soundEngine.play('click');
                       setCompeteView('clubs');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
                       competeView === 'clubs'
                         ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
                     <span>Clubs &amp; Rivals</span>
-                    <span className="px-1.5 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
-                      NEW
-                    </span>
                   </button>
                 </div>
               </div>
@@ -1063,6 +1142,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   avatar={avatar}
                   stats={careerStats}
                   onClaimMission={onClaimMission}
+                />
+              ) : competeView === 'pass' ? (
+                <SeasonPassHub
+                  stats={careerStats}
+                  arcadeBankroll={careerStats.arcadeBankroll ?? 10000}
+                  onClaimReward={onArcadeDelta}
+                  onUnlockProfileTitle={onUpdateProfile}
                 />
               ) : competeView === 'tournaments' ? (
                 <TournamentHub
@@ -1076,6 +1162,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onCreateRoom(payload);
                   }}
                 />
+              ) : competeView === 'clock' ? (
+                <TournamentDirectorClock />
               ) : (
                 <ClubsRivalsHub
                   currentClubTag={profile.clubTag}
@@ -1119,42 +1207,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       soundEngine.play('click');
                       setAcademyView('teacher');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       academyView === 'teacher'
                         ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    3-Mode Poker Teacher
+                    3-Mode Teacher
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.play('click');
-                      setAcademyView('blitz');
+                      setAcademyView('solver');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                      academyView === 'blitz'
-                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'solver'
+                        ? 'bg-indigo-400/20 border border-indigo-400/50 text-indigo-200'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    <span>Speed Blitz &amp; Dueler</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.play('click');
-                      setAcademyView('pro_tools');
-                    }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                      academyView === 'pro_tools'
-                        ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <span>Push/Fold &amp; ICM Lab</span>
-                    <span className="px-1 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
+                    <Cpu size={12} />
+                    <span>Post-Flop Solver</span>
+                    <span className="px-1 py-0.2 rounded bg-indigo-400/25 text-[8.5px] font-mono text-indigo-200">
                       NEW
                     </span>
                   </button>
@@ -1162,15 +1237,43 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.play('click');
+                      setAcademyView('blitz');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'blitz'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Speed Blitz</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
+                      setAcademyView('pro_tools');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      academyView === 'pro_tools'
+                        ? 'bg-emerald-400/20 border border-emerald-400/50 text-emerald-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Push/Fold &amp; ICM</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
                       setAcademyView('tools');
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       academyView === 'tools'
                         ? 'bg-cyan-400/20 border border-cyan-400/50 text-cyan-200'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    13×13 Matrix &amp; Rankings
+                    13×13 Matrix
                   </button>
                 </div>
               </div>
@@ -1179,6 +1282,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <PokerTeacherStudio
                   onPracticeLive={() => handleJoinDirect(POKER_VARIANTS.texas_holdem.houseCode)}
                 />
+              ) : academyView === 'solver' ? (
+                <BoardSolverLab />
               ) : academyView === 'blitz' ? (
                 <PokerBlitzTrainer onAwardXp={(xp) => onArcadeDelta(0, xp)} />
               ) : academyView === 'pro_tools' ? (
@@ -1230,6 +1335,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.play('click');
+                      setCareerView('vault_hands');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      careerView === 'vault_hands'
+                        ? 'bg-amber-400/20 border border-amber-400/50 text-amber-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Archive size={12} />
+                    <span>Hand Vault</span>
+                    <span className="px-1.5 py-0.2 rounded bg-amber-400/25 text-[8.5px] font-mono text-amber-200">
+                      NEW
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.play('click');
                       setCareerView('analytics');
                     }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
@@ -1239,9 +1362,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     }`}
                   >
                     <span>Pro Analytics &amp; Leak Finder</span>
-                    <span className="px-1.5 py-0.2 rounded bg-emerald-400/25 text-[8.5px] font-mono text-emerald-200">
-                      NEW
-                    </span>
                   </button>
                 </div>
               </div>
@@ -1256,6 +1376,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   onClaimVaultChest={(chips, xp) => onArcadeDelta(chips, xp)}
                   onResetStats={onResetStats}
                 />
+              ) : careerView === 'vault_hands' ? (
+                <HandVaultTab />
               ) : (
                 <SessionAnalyticsTab stats={careerStats} />
               )}

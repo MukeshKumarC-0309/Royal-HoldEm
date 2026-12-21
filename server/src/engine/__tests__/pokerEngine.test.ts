@@ -483,4 +483,144 @@ describe('PokerTable Engine', () => {
     expect(winnerSeatAfter.holeCards.every((c) => c !== null)).toBe(true);
     expect(winnerSeatAfter.shownCards).toBe(true);
   });
+
+  const makeTable = (override: Partial<typeof defaultSettings> = {}) =>
+    new PokerTable(
+      'TEST_ROOM',
+      { ...defaultSettings, ...override },
+      { onStateChange: () => {} },
+      { manualTiming: true }
+    );
+
+  it('Courchevel deals 5 hole cards + 1 face-up Spit Card preflop, then 2 remaining Flop cards', () => {
+    const table = makeTable({ variant: 'courchevel' });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A' });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B' });
+    expect(table.startNewHand().ok).toBe(true);
+
+    expect(table.phase).toBe('PREFLOP');
+    expect(table.communityCards).toHaveLength(1);
+    expect(table.getPlayerById('p1')!.holeCards).toHaveLength(5);
+    expect(table.getPlayerById('p2')!.holeCards).toHaveLength(5);
+
+    // Complete preflop -> Flop should have exactly 3 cards total (1 spit + 2 dealt)
+    const first = table.seats[table.activeSeatIndex]!;
+    expect(table.handleAction(first.id, 'call').ok).toBe(true);
+    const second = table.seats[table.activeSeatIndex]!;
+    expect(table.handleAction(second.id, 'check').ok).toBe(true);
+
+    expect(table.phase).toBe('FLOP');
+    expect(table.communityCards).toHaveLength(3);
+  });
+
+  it('Irish Poker deals 4 hole cards and requires 2 post-flop discards down to 2 cards', () => {
+    const table = makeTable({ variant: 'irish_poker' });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Alice', avatar: 'A' });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Bob', avatar: 'B' });
+    expect(table.startNewHand().ok).toBe(true);
+
+    expect(table.getPlayerById('p1')!.holeCards).toHaveLength(4);
+    expect(table.getPlayerById('p2')!.holeCards).toHaveLength(4);
+
+    // Complete preflop -> enters DISCARD phase needing 2 discards each
+    const first = table.seats[table.activeSeatIndex]!;
+    table.handleAction(first.id, 'call');
+    const second = table.seats[table.activeSeatIndex]!;
+    table.handleAction(second.id, 'check');
+
+    expect(table.phase).toBe('DISCARD');
+    const p1 = table.getPlayerById('p1')!;
+    const p2 = table.getPlayerById('p2')!;
+    expect(p1.needsDiscardCount).toBe(2);
+    expect(p2.needsDiscardCount).toBe(2);
+
+    // First discard leaves 1 more needed
+    expect(table.handleDiscard(p1.id, p1.holeCards[0].id).ok).toBe(true);
+    expect(p1.needsDiscardCount).toBe(1);
+    expect(p1.needsDiscard).toBe(true);
+    expect(table.phase).toBe('DISCARD');
+
+    // Second discard finishes p1
+    expect(table.handleDiscard(p1.id, p1.holeCards[0].id).ok).toBe(true);
+    expect(p1.holeCards).toHaveLength(2);
+    expect(p1.needsDiscard).toBe(false);
+
+    // p2 drops 2 cards -> transitions to FLOP betting
+    table.handleDiscard(p2.id, p2.holeCards[0].id);
+    table.handleDiscard(p2.id, p2.holeCards[0].id);
+    expect(p2.holeCards).toHaveLength(2);
+    expect(table.phase).toBe('FLOP');
+  });
+
+  it('Live UTG 2×BB Straddle posts 2×BB from UTG and gives UTG last preflop action', () => {
+    const table = makeTable({
+      smallBlind: 25,
+      bigBlind: 50,
+      customRules: { straddleEnabled: true },
+    });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', seatIndex: 1 });
+    table.sitPlayer({ id: 'p3', socketId: 's3', name: 'C', avatar: 'C', seatIndex: 2 });
+
+    expect(table.startNewHand().ok).toBe(true);
+    expect(table.straddleSeatIndex).toBeGreaterThanOrEqual(0);
+    const straddler = table.seats[table.straddleSeatIndex]!;
+    expect(straddler.straddled).toBe(true);
+    expect(straddler.currentBet).toBe(100);
+    expect(table.currentBet).toBe(100);
+    expect(table.transactions.some((t) => t.type === 'STRADDLE')).toBe(true);
+    // Straddler is NOT first to act; action starts to their left
+    expect(table.activeSeatIndex).not.toBe(table.straddleSeatIndex);
+  });
+
+  it('7-2 Bounty side-game auto-reveals 7-2 and collects 2×BB from every opponent on win', () => {
+    const table = makeTable({
+      smallBlind: 25,
+      bigBlind: 50,
+      startingChips: 1000,
+      customRules: { sevenDeuceBounty: true },
+    });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'Bluffer', avatar: 'A', seatIndex: 0 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'Victim', avatar: 'B', seatIndex: 1 });
+    table.startNewHand();
+
+    // Force active player to fold so opponent wins uncontested holding 7-2
+    const folder = table.seats[table.activeSeatIndex]!;
+    const winner = table.getSeatedPlayers().find((p) => p.id !== folder.id)!;
+    winner.holeCards = [
+      { rank: 7, suit: 'spades', id: '7s' },
+      { rank: 2, suit: 'diamonds', id: '2d' },
+    ];
+    const victimChipsBeforeFold = folder.chips;
+    table.handleAction(folder.id, 'fold');
+
+    expect(table.phase).toBe('SHOWDOWN');
+    expect(table.sevenDeuceEvent).not.toBeNull();
+    expect(table.sevenDeuceEvent!.winnerId).toBe(winner.id);
+    expect(table.sevenDeuceEvent!.totalBounty).toBe(100);
+    expect(winner.shownCards).toBe(true);
+    expect(folder.chips).toBe(victimChipsBeforeFold - 100);
+    expect(table.transactions.some((t) => t.type === 'SEVEN_DEUCE_BOUNTY')).toBe(true);
+  });
+
+  it('Host Pause freezes actions and Top-Up reloads short stacks between hands', () => {
+    const table = makeTable({ smallBlind: 25, bigBlind: 50, startingChips: 2000 });
+    table.sitPlayer({ id: 'p1', socketId: 's1', name: 'A', avatar: 'A', chips: 800 });
+    table.sitPlayer({ id: 'p2', socketId: 's2', name: 'B', avatar: 'B', chips: 2000 });
+
+    // Top-up while WAITING works immediately
+    const topRes = table.topUpPlayer('p1');
+    expect(topRes.ok).toBe(true);
+    expect(topRes.added).toBe(1200);
+    expect(table.getPlayerById('p1')!.chips).toBe(2000);
+
+    // Start hand & pause -> actions rejected while paused, allowed after resume
+    table.startNewHand();
+    table.setPaused(true);
+    const active = table.seats[table.activeSeatIndex]!;
+    expect(table.handleAction(active.id, 'fold').ok).toBe(false);
+
+    table.setPaused(false);
+    expect(table.handleAction(active.id, 'fold').ok).toBe(true);
+  });
 });

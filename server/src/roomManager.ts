@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import type {
+  BotDifficulty,
   ChatMessage,
   PlayerProfileMeta,
   RoomSettings,
@@ -41,6 +42,8 @@ const HOUSE_ROOM_CODES = new Set([
   'AOFVIP',
   'BOMBPOT',
   'ROYAL20',
+  'COURCH',
+  'IRISH4',
 ]);
 
 export class RoomManager {
@@ -158,6 +161,34 @@ export class RoomManager {
         maxPlayers: 6,
       },
       'ROYAL20'
+    );
+    this.createRoom(
+      {
+        name: 'Geneva Courchevel VIP',
+        variant: 'courchevel',
+        gameMode: 'standard',
+        customRules: { straddleEnabled: true, evInsuranceEnabled: true },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 4000,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'COURCH'
+    );
+    this.createRoom(
+      {
+        name: 'Dublin Irish Poker (4→2)',
+        variant: 'irish_poker',
+        gameMode: 'standard',
+        customRules: { sevenDeuceBounty: true, evInsuranceEnabled: true },
+        smallBlind: 25,
+        bigBlind: 50,
+        startingChips: 3000,
+        turnTimeoutSec: 25,
+        maxPlayers: 6,
+      },
+      'IRISH4'
     );
   }
 
@@ -503,6 +534,145 @@ export class RoomManager {
     return entry.table.showPlayerCards(membership.playerId);
   }
 
+  public claimEvCashout(socketId: string): { ok: boolean; amount?: number; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.claimEvCashout(membership.playerId);
+  }
+
+  public topUpPlayer(socketId: string): { ok: boolean; added?: number; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+
+    return entry.table.topUpPlayer(membership.playerId);
+  }
+
+  public toggleStraddle(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can toggle UTG Straddle.' };
+    }
+    const next = !entry.table.straddleEnabled;
+    entry.table.setStraddleEnabled(next);
+    return { ok: true, enabled: next };
+  }
+
+  public toggleSevenDeuce(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can toggle 7-2 Bounty.' };
+    }
+    const next = !entry.table.sevenDeuceBounty;
+    entry.table.setSevenDeuceBounty(next);
+    return { ok: true, enabled: next };
+  }
+
+  public toggleEvInsurance(socketId: string): { ok: boolean; enabled?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can toggle All-In EV Insurance.' };
+    }
+    const next = !entry.table.evInsuranceEnabled;
+    entry.table.setEvInsuranceEnabled(next);
+    return { ok: true, enabled: next };
+  }
+
+  public togglePause(socketId: string): { ok: boolean; paused?: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can pause/resume the table.' };
+    }
+    const next = !entry.table.isPaused;
+    entry.table.setPaused(next);
+    return { ok: true, paused: next };
+  }
+
+  public updateBlinds(
+    socketId: string,
+    smallBlind: number,
+    bigBlind: number
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can adjust blinds.' };
+    }
+    const res = entry.table.updateBlinds(smallBlind, bigBlind);
+    this.broadcastRoomList();
+    return res;
+  }
+
+  public setBotDifficulty(
+    socketId: string,
+    difficulty: BotDifficulty
+  ): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can tune Bot AI difficulty.' };
+    }
+    const safe: BotDifficulty =
+      difficulty === 'rookie' || difficulty === 'shark' ? difficulty : 'balanced';
+    entry.table.setBotDifficulty(safe);
+    return { ok: true };
+  }
+
+  public kickSeat(socketId: string, seatIndex: number): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the table host can remove players from seats.' };
+    }
+    const target = entry.table.seats[seatIndex];
+    if (!target) return { ok: false, error: 'That seat is already empty.' };
+    if (target.id === membership.playerId) {
+      return { ok: false, error: 'Use Stand Up to leave your own seat.' };
+    }
+    entry.table.standPlayer(target.id);
+    this.broadcastRoomList();
+    return { ok: true };
+  }
+
+  public transferHost(socketId: string, targetSeatIndex: number): { ok: boolean; error?: string } {
+    const membership = this.socketToRoom.get(socketId);
+    if (!membership) return { ok: false, error: 'Not in a room.' };
+    const entry = this.rooms.get(membership.roomId);
+    if (!entry) return { ok: false, error: 'Room not found.' };
+    if (entry.hostPlayerId !== membership.playerId) {
+      return { ok: false, error: 'Only the current table host can transfer host.' };
+    }
+    const target = entry.table.seats[targetSeatIndex];
+    if (!target || target.isBot) {
+      return { ok: false, error: 'Select a seated human player to receive Host admin.' };
+    }
+    entry.hostPlayerId = target.id;
+    this.broadcastRoomState(membership.roomId);
+    return { ok: true };
+  }
+
   public sendThrowable(
     socketId: string,
     targetSeatIndex: number,
@@ -596,6 +766,8 @@ export class RoomManager {
       clearTimeout(entry.botTimer);
       entry.botTimer = null;
     }
+
+    if (entry.table.isPaused) return;
 
     // Crazy Pineapple: auto-discard for any bot awaiting post-flop discard
     if (entry.table.phase === 'DISCARD') {

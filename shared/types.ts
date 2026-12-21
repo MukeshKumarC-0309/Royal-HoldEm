@@ -9,11 +9,14 @@ export type PokerVariant =
   | 'big_o'
   | 'allin_or_fold'
   | 'bomb_pot'
-  | 'royal_holdem';
+  | 'royal_holdem'
+  | 'courchevel'
+  | 'irish_poker';
 
 export type DeckType = 'standard' | 'short_deck' | 'royal_20';
 export type BettingStructure = 'no_limit' | 'pot_limit' | 'all_in_fold';
 export type TableGameMode = 'standard' | 'turbo' | 'bounty' | 'bomb_pot' | 'spin' | 'custom';
+export type BotDifficulty = 'rookie' | 'balanced' | 'shark';
 
 export interface CustomGameRules {
   holeCardsOverride?: 2 | 3 | 4 | 5;
@@ -25,6 +28,9 @@ export interface CustomGameRules {
   turboBlindStepHands?: number; // blinds increase 1.5x every N hands (0 = off)
   rabbitHuntEnabled?: boolean;
   spinMultiplierEnabled?: boolean;
+  straddleEnabled?: boolean; // Live 2xBB UTG straddle with last preflop action
+  sevenDeuceBounty?: boolean; // Winning any pot with 7-2 pays 2xBB from every opponent
+  evInsuranceEnabled?: boolean; // All-In EV Cash-Out insurance offers before the River
 }
 
 export interface VariantInfo {
@@ -146,6 +152,32 @@ export const POKER_VARIANTS: Record<PokerVariant, VariantInfo> = {
     tagline: 'Pure 10-J-Q-K-A Broadway deck where monsters clash every hand',
     keyRule: 'Only 10 through Ace exist (20 cards) • Straight Flush & Quads hit constantly',
   },
+  courchevel: {
+    id: 'courchevel',
+    name: 'Courchevel (Spit-Flop)',
+    shortName: 'Courchevel',
+    houseCode: 'COURCH',
+    holeCards: 5,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'pot_limit',
+    bettingLabel: '5-Card PLO • Spit Card',
+    tagline: '5-Card Pot-Limit Omaha where the 1st Flop card is revealed PREFLOP!',
+    keyRule: '1st Flop card is dealt face-up preflop • Must use EXACTLY 2 hole + 3 board cards',
+  },
+  irish_poker: {
+    id: 'irish_poker',
+    name: 'Irish Poker (4→2)',
+    shortName: 'Irish Poker',
+    houseCode: 'IRISH4',
+    holeCards: 4,
+    deckSize: 52,
+    deckType: 'standard',
+    bettingStructure: 'no_limit',
+    bettingLabel: '4-Card • 2-Discard',
+    tagline: 'Dealt 4 hole cards preflop — discard 2 after seeing the Flop into Hold’em!',
+    keyRule: 'Start with 4 cards like Omaha, discard 2 on the Flop, then play No-Limit Hold’em',
+  },
 };
 
 export interface Card {
@@ -205,6 +237,7 @@ export type TransactionType =
   | 'ANTE'
   | 'SMALL_BLIND'
   | 'BIG_BLIND'
+  | 'STRADDLE'
   | 'CALL'
   | 'BET'
   | 'RAISE'
@@ -212,6 +245,9 @@ export type TransactionType =
   | 'POT_WIN'
   | 'SIDE_POT_WIN'
   | 'BOUNTY_WIN'
+  | 'SEVEN_DEUCE_BOUNTY'
+  | 'EV_CASHOUT'
+  | 'TOP_UP'
   | 'REBUY'
   | 'UNCALLED_RETURN'
   | 'ELIMINATED';
@@ -268,6 +304,13 @@ export interface PlayerHudStats {
   bountiesWon: number;
 }
 
+export interface EvCashoutOffer {
+  amount: number;
+  equityPct: number;
+  potShare: number;
+  accepted: boolean;
+}
+
 export interface PlayerPublicState {
   id: string;
   name: string;
@@ -287,15 +330,19 @@ export interface PlayerPublicState {
   sittingOut: boolean;
   hasActed: boolean;
   needsDiscard: boolean;
+  needsDiscardCount: number;
   hudStats: PlayerHudStats;
   lastAction?: {
-    type: PlayerActionType | 'blind' | 'ante' | 'discard';
+    type: PlayerActionType | 'blind' | 'ante' | 'discard' | 'straddle' | 'cashout';
     amount?: number;
     timestamp: number;
   };
   holeCards: (Card | null)[]; // null for hidden cards of other players
   revealedHand?: EvaluatedHand;
   winEquityPct?: number; // Live TV-broadcast Monte Carlo win equity during all-in runouts
+  evCashoutOffer?: EvCashoutOffer;
+  evCashedOut?: boolean;
+  straddled?: boolean;
   timeBankSec: number; // Remaining pro Time Bank reserve (e.g. 30s -> 15s -> 0s)
   shownCards?: boolean; // Player voluntarily flashed hole cards after uncontested win
 }
@@ -375,6 +422,15 @@ export interface BountyEvent {
   tier: 'SILVER' | 'GOLD' | 'ROYAL';
 }
 
+export interface SevenDeuceEvent {
+  id: string;
+  winnerId: string;
+  winnerName: string;
+  totalBounty: number;
+  perPlayer: number;
+  handCards: Card[];
+}
+
 export interface TableState {
   roomId: string;
   settings: RoomSettings;
@@ -385,6 +441,13 @@ export interface TableState {
   effectiveBettingStructure: BettingStructure;
   isBombPotHand: boolean;
   isAllInRunout: boolean;
+  isPaused: boolean;
+  botDifficulty: BotDifficulty;
+  straddleEnabled: boolean;
+  straddleSeatIndex: number;
+  sevenDeuceBounty: boolean;
+  sevenDeuceEvent: SevenDeuceEvent | null;
+  evInsuranceEnabled: boolean;
   spinMultiplier: number;
   seats: (PlayerPublicState | null)[]; // Length 6
   communityCards: Card[];
@@ -421,6 +484,7 @@ export interface TableState {
   canStart: boolean;
   canRabbitHunt: boolean;
   canShowCards: boolean;
+  canTopUp: boolean;
 }
 
 export interface CreateRoomPayload {

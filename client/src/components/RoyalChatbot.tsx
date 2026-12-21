@@ -119,19 +119,19 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
       'In Crazy Pineapple (code PINE3C), every player is dealt 3 hole cards preflop. Right after the 3-card Flop lands, you click 1 of your 3 cards to discard face-down before Flop betting begins!',
   },
   {
-    keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '8'],
-    phrases: ['poker modes', 'all 8 modes', 'bomb pot', 'royal 20'],
+    keywords: ['bomb', 'royal', '20', 'all-in', 'aof', 'modes', 'variants', '10', 'courchevel', 'irish', 'spit'],
+    phrases: ['poker modes', 'all 10 modes', 'bomb pot', 'royal 20', 'courchevel', 'irish poker'],
     answer:
-      'APEX ROYALE features 8 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT — 4×BB ante straight to Flop), and Royal Flush 20 (ROYAL20 — pure 10–A deck). Swipe left/right on the 3D Arena carousel or use keys 1–8 to switch!',
+      'APEX ROYALE features 10 live multiplayer variants: Texas Hold’em (ROYALE), Omaha PLO (OMAHA4), Short Deck 6+ (DECK6P), Crazy Pineapple (PINE3C), Big O 5-Card (BIGO5C), All-In or Fold (AOFVIP), Bomb Pot Arena (BOMBPOT), Royal Flush 20 (ROYAL20), Courchevel 5-Card Spit-Flop (COURCH — 1st Flop card dealt face-up preflop!), and Irish Poker (IRISH4 — 4 cards preflop, discard 2 on the Flop!). Swipe left/right on the 3D Arena carousel to switch!',
     action: { label: 'Go to 3D Arena', targetTab: 'home' },
   },
   {
-    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video', 'plinko', 'roulette', '11'],
-    phrases: ['mini games', '11 games', '11 mini-games', 'arcade games', 'royal crash', 'cyber mines', 'cyber plinko', 'royal roulette'],
+    keywords: ['arcade', 'mini', 'minigame', 'games', 'crash', 'mines', 'war', 'blackjack', 'wheel', 'video', 'plinko', 'roulette', 'baccarat', 'keno', '13'],
+    phrases: ['mini games', '13 games', '13 mini-games', 'arcade games', 'baccarat', 'cyber keno', 'cyber plinko', 'royal roulette'],
     answer:
-      'The Poker Arcade features 11 instant-play games using your free rechargeable Arcade Bankroll: Video Poker 5-Draw, Cyber Blackjack 21, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, Royal Multiplier Wheel, Cyber Plinko, and Royal Roulette — all earning VIP XP!',
-    action: { label: 'Open 11-Game Arcade', targetTab: 'arcade' },
-    followUps: ['How do I reload Arcade chips?', 'How do Daily Streaks work?'],
+      'The Poker Arcade features 13 instant-play games using your free rechargeable Arcade Bankroll: Video Poker 5-Draw, Cyber Blackjack 21, Apex Baccarat (Punto Banco + Bead Plate), Cyber Keno 80, Cyber Plinko, Cyber Roulette, Royal Crash Rocket, Cyber Mines 5×5, Casino War, Three Card Poker, Hi-Lo Streak, All-In Hold’em Flip, and Royal Wheel — all earning VIP XP!',
+    action: { label: 'Open 13-Game Arcade', targetTab: 'arcade' },
+    followUps: ['How do I reload Arcade chips?', 'How does the Season Pass work?'],
   },
   {
     keywords: ['time', 'bank', 'timer', 'clock', 'extra', '15s', 'slow'],
@@ -171,7 +171,7 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     keywords: ['shortcut', 'shortcuts', 'hotkey', 'hotkeys', 'key', 'keyboard', 'swipe', 'touchpad'],
     phrases: ['keyboard shortcuts', 'touchpad swipe'],
     answer:
-      'Lobby: Swipe 2 fingers left/right on touchpad or use ←/→ or 1–8 to rotate modes · Ctrl+K opens Command Palette · ? or F1 opens the Help Guide. Live Table: F = Fold · C = Check/Call · R = Bet/Raise · A = All-In.',
+      'Lobby: Swipe 2 fingers left/right on touchpad or ←/→ to rotate 10 modes · Ctrl+K opens Command Palette · ? or F1 opens the Help Guide. Live Table: F = Fold · C = Check/Call · R = Bet/Raise · A = All-In · 1–4 = Bet Presets · T = +15s Time Bank · H = Quick Table Hop · Space = Deal Hand · Shift+? = Hotkey Legend.',
     action: { label: 'Open Full Help Guide', openHelp: true },
   },
   {
@@ -182,10 +182,17 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
     action: { label: 'Open Custom Mode Studio', targetTab: 'custom' },
   },
   {
+    keywords: ['straddle', '7-2', '72', 'cashout', 'insurance', 'pause', 'host', 'solver', 'pass', 'season', 'clock', 'vault', 'hop', 'topup', 'privacy'],
+    phrases: ['straddle', '7-2 bounty', 'ev cashout', 'ev insurance', 'host control', 'post-flop solver', 'season pass', 'hand vault', 'blind clock', 'table hop'],
+    answer:
+      'New APEX Pro Upgrades include: Live 2×BB UTG Straddle, 7-2 Bounty Side-Game (win with 7-2 to collect 2×BB from everyone!), All-In EV Cash-Out Insurance, Host Admin Control Center (Pause/Resume, Live Blinds, Bot AI Difficulty & Seat Kick), Quick Table Hop (H), Post-Flop GTO Board Solver in Academy, 20-Tier Season Battle Pass & MTT Blind Clock in Compete, and persistent Career Hand Vault!',
+    action: { label: 'Open Full Help Guide', openHelp: true },
+  },
+  {
     keywords: ['run', 'twice', 'rit', 'flash', 'bluff', 'show', 'icm', 'nash', 'push', 'fold', 'plinko', 'roulette', 'club', 'clubs', 'leak', 'analytics', 'brm', 'invite', 'link'],
     phrases: ['run it twice', 'show cards', 'flash bluff', 'icm calculator', 'push fold', 'cyber plinko', 'royal roulette', 'invite link', 'leak finder'],
     answer:
-      'APEX ROYALE includes: Host Run It Twice (RIT 2× dual-board All-In splits), Flash Cards on uncontested wins, 1-click ?join=CODE Invite Links, 11 Arcade Games (including Cyber Plinko & Royal Roulette), Academy Push/Fold Nash Chart + Exact ICM Calculator, Compete Clubs & Rivals Directory, and Career Pro Analytics & Leak Finder!',
+      'APEX ROYALE includes: Host Run It Twice (RIT 2× dual-board All-In splits), Flash Cards on uncontested wins, 1-click ?join=CODE Invite Links, 13 Arcade Games (including Baccarat, Keno 80, Plinko & Roulette), Academy Post-Flop Solver + Push/Fold Nash Chart + ICM Calculator, Compete Season Pass + MTT Blind Clock + Clubs, and Career Hand Vault & Leak Finder!',
     action: { label: 'Open Full Help Guide', openHelp: true },
   },
   {
@@ -213,9 +220,9 @@ const FAQ_KNOWLEDGE: FaqItem[] = [
 
 const QUICK_PROMPTS = [
   'How do Pot Odds work?',
-  'How to host with friends?',
-  'What are the 11 mini-games?',
-  'Explain Short Deck 6+',
+  'What are the 10 poker modes?',
+  'What are the 13 mini-games?',
+  'How do 7-2 Bounty & Straddle work?',
   'How do I learn poker math?',
   'How to customize UI & POV?',
 ];
@@ -234,8 +241,8 @@ function findBestAnswer(query: string): {
 
   if (/^(hi|hello|hey|yo|sup|hola)\b/.test(q)) {
     return {
-      text: 'Hey! I’m the APEX ROYALE AI Concierge. Ask me about any of the 8 poker modes, 11 Arcade mini-games, customization settings, or poker math like Pot Odds, EV, MDF & blockers!',
-      followUps: ['How do I learn poker math?', 'How to host with friends?', 'What are the 11 mini-games?'],
+      text: 'Hey! I’m the APEX ROYALE AI Concierge. Ask me about any of the 10 poker modes, 13 Arcade mini-games, 7-2 Bounty / Straddle / EV Cash-Out, Post-Flop Solver, or poker math like Pot Odds, EV & MDF!',
+      followUps: ['What are the 10 poker modes?', 'What are the 13 mini-games?', 'How do 7-2 Bounty & Straddle work?'],
     };
   }
 

@@ -8,25 +8,33 @@ import {
   Copy,
   Crown,
   Film,
+  Flame,
   HelpCircle,
+  Keyboard,
   Layers,
   Link2,
   LogOut,
   Maximize2,
   MessageSquare,
   Minimize2,
+  Pause,
   ReceiptText,
   Settings,
+  Shield,
+  Shuffle,
   Spade,
   Trophy,
   UserMinus,
   VolumeX,
+  Wifi,
 } from 'lucide-react';
 import {
   POKER_VARIANTS,
+  type BotDifficulty,
   type Card,
   type ChatMessage,
   type PlayerActionType,
+  type RoomSummary,
   type ShowdownWinner,
   type TableEmoteEvent,
   type TableState,
@@ -37,6 +45,11 @@ import { ActionBar } from './ActionBar';
 import { BankrollHUD } from './BankrollHUD';
 import { ChipStack } from './ChipStack';
 import { EmoteBar } from './EmoteBar';
+import {
+  HostControlModal,
+  HotkeyLegendModal,
+  QuickHopModal,
+} from './HostControlModal';
 import type { FeltTheme } from './LoungeExplorer';
 import { PlayerSeat } from './PlayerSeat';
 import { PlayingCard } from './PlayingCard';
@@ -48,11 +61,14 @@ import {
   WinCelebrationOverlay,
   type WinCelebrationEvent,
 } from './WinCelebrationOverlay';
+import { upsertVaultHand } from '../utils/handVault';
 import { soundEngine } from '../utils/soundEngine';
 import type { UserPreferences } from '../types/preferences';
 
 interface PokerTableViewProps {
   state: TableState;
+  rooms: RoomSummary[];
+  pingMs: number | null;
   chat: ChatMessage[];
   activeEmotes: Record<number, TableEmoteEvent>;
   activeThrowables: TableThrowableEvent[];
@@ -74,8 +90,20 @@ interface PokerTableViewProps {
   onResetTournament: () => void;
   onRabbitHunt: () => void;
   onRebuy: () => void;
+  onTopUp: () => void;
+  onClaimEvCashout: () => void;
   onUseTimeBank: () => void;
   onToggleRunItTwice: () => void;
+  onToggleStraddle: () => void;
+  onToggleSevenDeuce: () => void;
+  onToggleEvInsurance: () => void;
+  onTogglePause: () => void;
+  onUpdateBlinds: (sb: number, bb: number) => void;
+  onSetBotDifficulty: (difficulty: BotDifficulty) => void;
+  onKickSeat: (seatIndex: number) => void;
+  onTransferHost: (seatIndex: number) => void;
+  onHopRoom: (roomId: string) => void;
+  onArcadeDelta: (delta: number, label?: string) => void;
   onShowCards: () => void;
   onThrowItem: (targetSeatIndex: number, item: ThrowableKind) => void;
   onSendChat: (text: string, isEmote?: boolean) => void;
@@ -85,6 +113,8 @@ interface PokerTableViewProps {
 
 export const PokerTableView: React.FC<PokerTableViewProps> = ({
   state,
+  rooms,
+  pingMs,
   chat,
   activeEmotes,
   activeThrowables,
@@ -106,8 +136,20 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   onResetTournament,
   onRabbitHunt,
   onRebuy,
+  onTopUp,
+  onClaimEvCashout,
   onUseTimeBank,
   onToggleRunItTwice,
+  onToggleStraddle,
+  onToggleSevenDeuce,
+  onToggleEvInsurance,
+  onTogglePause,
+  onUpdateBlinds,
+  onSetBotDifficulty,
+  onKickSeat,
+  onTransferHost,
+  onHopRoom,
+  onArcadeDelta,
   onShowCards,
   onThrowItem,
   onSendChat,
@@ -120,11 +162,65 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [hopModalOpen, setHopModalOpen] = useState(false);
+  const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [handHistory, setHandHistory] = useState<HandReplayRecord[]>([]);
   const [celebration, setCelebration] = useState<WinCelebrationEvent | null>(null);
   const recordedReplayRef = useRef<string>('');
   const celebratedHandRef = useRef<string>('');
   const autoRebuyHandRef = useRef<number>(-1);
+
+  // Phase 12 QoL: Dynamic Browser Tab Title Turn Flash when it's Hero's turn
+  useEffect(() => {
+    const isHeroTurn =
+      state.yourSeatIndex >= 0 &&
+      state.activeSeatIndex === state.yourSeatIndex &&
+      state.phase !== 'WAITING' &&
+      state.phase !== 'SHOWDOWN' &&
+      !state.isPaused;
+    if (!isHeroTurn) {
+      document.title = `${state.settings.name} — APEX ROYALE`;
+      return;
+    }
+    let flip = true;
+    const hero = state.seats[state.yourSeatIndex];
+    const toCall = hero ? Math.max(0, state.currentBet - hero.currentBet) : 0;
+    const alertTitle = toCall > 0 ? `⚡ CALL $${toCall} — YOUR TURN!` : '⚡ YOUR TURN — APEX ROYALE';
+    document.title = alertTitle;
+    const t = window.setInterval(() => {
+      flip = !flip;
+      document.title = flip ? alertTitle : `APEX ROYALE · ${state.settings.name}`;
+    }, 1100);
+    return () => {
+      window.clearInterval(t);
+      document.title = 'APEX ROYALE — Live Multiplayer Poker';
+    };
+  }, [state.activeSeatIndex, state.yourSeatIndex, state.phase, state.isPaused, state.currentBet, state.seats, state.settings.name]);
+
+  // Phase 13 QoL: Live table shortcuts 'H' (Quick Table Hop) & 'Shift+?' (Hotkey Legend)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        soundEngine.play('click');
+        setHopModalOpen((v) => !v);
+      } else if (e.shiftKey && e.key === '?') {
+        e.preventDefault();
+        soundEngine.play('click');
+        setHotkeysOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Auto-Rebuy preference: automatically reloads stack on bust when enabled
   useEffect(() => {
@@ -164,6 +260,34 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
     };
 
     setHandHistory((prev) => [record, ...prev.filter((r) => r.id !== key)].slice(0, 15));
+
+    // Phase 9: Persist into cross-session Career Hand Vault
+    const heroWinAmt = state.yourPlayerId
+      ? state.winners
+          .filter((w) => w.playerId === state.yourPlayerId)
+          .reduce((sum, w) => sum + w.amountWon, 0)
+      : 0;
+    const heroContrib = hero?.totalContribution ?? 0;
+    upsertVaultHand({
+      id: key,
+      roomId: state.roomId,
+      roomName: state.settings.name,
+      handNumber: state.handNumber,
+      variant: state.settings.variant,
+      timestamp: Date.now(),
+      smallBlind: state.effectiveSmallBlind,
+      bigBlind: state.effectiveBigBlind,
+      communityCards: [...state.communityCards],
+      heroCards,
+      totalPot: Math.max(state.totalPot, potAwarded),
+      winners: [...state.winners],
+      heroWon: heroWinAmt > 0,
+      heroDelta: heroWinAmt - heroContrib,
+      transactions: handTx,
+      bookmarked: false,
+      tag: potAwarded >= state.effectiveBigBlind * 12 ? 'big_pot' : 'none',
+      note: '',
+    });
 
     // Trigger broadcast celebration FX when Hero wins a pot or hits a monster hand
     if (celebratedHandRef.current !== key && state.yourPlayerId) {
@@ -345,6 +469,30 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               </span>
               <span>·</span>
               <span className="font-mono">H#{state.handNumber}</span>
+              {pingMs !== null && (
+                <span
+                  title="Live WebSocket round-trip latency"
+                  className="hidden sm:inline-flex items-center gap-0.5 font-mono text-[9.5px] text-emerald-300/85"
+                >
+                  <Wifi size={9} />
+                  {pingMs}ms
+                </span>
+              )}
+              {state.isPaused && (
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-mono text-[9.5px] font-bold">
+                  PAUSED
+                </span>
+              )}
+              {state.straddleEnabled && (
+                <span className="hidden 2xl:inline-block ml-1 px-1.5 py-0.5 rounded bg-cyan-400/15 border border-cyan-400/45 text-cyan-200 font-mono text-[9px] font-bold">
+                  STRADDLE
+                </span>
+              )}
+              {state.sevenDeuceBounty && (
+                <span className="hidden 2xl:inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-200 font-mono text-[9px] font-bold">
+                  7-2
+                </span>
+              )}
               {state.spinMultiplier > 1 && (
                 <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-mono text-[9.5px] font-bold">
                   {state.spinMultiplier}×
@@ -369,7 +517,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               CODE
             </span>
             <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-cyan-300">
-              {state.roomId}
+              {prefs.streamPrivacyMode ? '••••••' : state.roomId}
             </span>
             {copied ? (
               <Check size={12} className="text-emerald-400" />
@@ -395,7 +543,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           {state.isHost && (
             <button
-              className={`!hidden xl:!inline-flex cyber-btn-ghost cyber-btn-xs ${
+              className={`!hidden 2xl:!inline-flex cyber-btn-ghost cyber-btn-xs ${
                 state.runItTwiceEnabled
                   ? 'border-amber-400/70 text-amber-200 bg-amber-400/15'
                   : ''
@@ -509,6 +657,34 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
 
           <div className="cyber-hud-shell">
             <div className="cyber-hud-inner flex items-center h-8 px-1 gap-0.5 bg-[#070c17]/95">
+              {state.isHost && (
+                <button
+                  className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
+                    state.isPaused || hostModalOpen
+                      ? 'bg-amber-400/25 text-amber-200'
+                      : 'text-amber-300 hover:bg-amber-400/15'
+                  }`}
+                  onClick={() => {
+                    soundEngine.play('click');
+                    setHostModalOpen(true);
+                  }}
+                  title="Host Admin Control Center (Pause, Blinds, Straddle, 7-2, Bot AI)"
+                >
+                  <Shield size={13} />
+                </button>
+              )}
+
+              <button
+                className="cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center text-cyan-300 hover:bg-cyan-400/15 cursor-pointer"
+                onClick={() => {
+                  soundEngine.play('click');
+                  setHopModalOpen(true);
+                }}
+                title="Quick Table Hop — jump to any of the 10 live salons (Hotkey: H)"
+              >
+                <Shuffle size={13} />
+              </button>
+
               <button
                 className={`cyber-hud-icon-btn w-7 h-7 rounded-md flex items-center justify-center cursor-pointer ${
                   rulesOpen
@@ -516,7 +692,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                     : 'text-amber-300 hover:bg-amber-400/15'
                 }`}
                 onClick={() => setRulesOpen((v) => !v)}
-                title={`${variantInfo.name} Rules, Help & FAQ Bot`}
+                title={`${variantInfo.name} Rules, Hotkeys, Help & FAQ Bot`}
               >
                 <HelpCircle size={13} />
               </button>
@@ -608,6 +784,17 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               <span>Ask FAQ Bot</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setRulesOpen(false);
+              setHotkeysOpen(true);
+            }}
+            className="py-1.5 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/12 text-slate-200 text-[10.5px] font-mono font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Keyboard size={12} className="text-cyan-300" />
+            <span>Keyboard Hotkeys (Shift+?)</span>
+          </button>
         </div>
       )}
 
@@ -775,6 +962,23 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                       </div>
                     )}
 
+                    {state.isPaused && (
+                      <div className="px-3.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/70 text-amber-100 font-mono text-[11px] font-black tracking-widest flex items-center gap-1.5 shadow-[0_0_24px_rgba(251,191,36,0.3)]">
+                        <Pause size={12} /> TABLE PAUSED BY HOST
+                      </div>
+                    )}
+
+                    {state.sevenDeuceEvent && (
+                      <div className="px-3 py-1 rounded-xl bg-rose-500/25 border border-rose-400/65 text-rose-100 font-mono text-[10.5px] font-bold flex items-center gap-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.75)]">
+                        <Flame size={12} className="text-rose-300 shrink-0" />
+                        <span>
+                          7-2 BOUNTY! {state.sevenDeuceEvent.winnerName} collected +$
+                          {state.sevenDeuceEvent.totalBounty.toLocaleString()} ($
+                          {state.sevenDeuceEvent.perPlayer.toLocaleString()}/player)!
+                        </span>
+                      </div>
+                    )}
+
                     {state.bountyEvent && (
                       <div className="mt-1 px-3 py-1 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 font-mono text-[11px] font-bold">
                         💎 {state.bountyEvent.tier} BOUNTY CHEST: {state.bountyEvent.winnerName} KO&apos;d{' '}
@@ -880,6 +1084,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
               state={state}
               feltTheme={prefs.feltTheme}
               onFeltThemeChange={onFeltThemeChange}
+              onArcadeDelta={onArcadeDelta}
             />
           </aside>
         )}
@@ -899,15 +1104,45 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
           customBetPresets={prefs.customBetPresets}
           confirmAllIn={prefs.confirmAllIn}
           showHandStrength={prefs.showHandStrength}
+          autoTopUp={prefs.autoTopUp}
+          turnSoundAlert={prefs.turnSoundAlert}
           onAction={onAction}
           onStartHand={onStartHand}
           onResetTournament={onResetTournament}
           onRabbitHunt={onRabbitHunt}
           onRebuy={onRebuy}
+          onTopUp={onTopUp}
+          onClaimEvCashout={onClaimEvCashout}
           onUseTimeBank={onUseTimeBank}
           onShowCards={onShowCards}
         />
       </footer>
+
+      {/* Host Control Center, Quick Table Hop & Hotkey Legend Modals */}
+      <HostControlModal
+        open={hostModalOpen}
+        state={state}
+        onClose={() => setHostModalOpen(false)}
+        onTogglePause={onTogglePause}
+        onToggleRunItTwice={onToggleRunItTwice}
+        onToggleStraddle={onToggleStraddle}
+        onToggleSevenDeuce={onToggleSevenDeuce}
+        onToggleEvInsurance={onToggleEvInsurance}
+        onUpdateBlinds={onUpdateBlinds}
+        onSetBotDifficulty={onSetBotDifficulty}
+        onKickSeat={onKickSeat}
+        onTransferHost={onTransferHost}
+      />
+
+      <QuickHopModal
+        open={hopModalOpen}
+        currentRoomId={state.roomId}
+        rooms={rooms}
+        onClose={() => setHopModalOpen(false)}
+        onHopRoom={onHopRoom}
+      />
+
+      <HotkeyLegendModal open={hotkeysOpen} onClose={() => setHotkeysOpen(false)} />
 
       {/* Slide-Over Ledger, Replay, Chat & Hand Log Drawer */}
       <TableDrawer

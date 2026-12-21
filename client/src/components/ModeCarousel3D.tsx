@@ -135,6 +135,37 @@ export const MODE_SHOWCASE_LIST: ModeVisualMeta[] = [
       { rank: 10, suit: 'spades', id: '10s' },
     ],
   },
+  {
+    variant: 'courchevel',
+    accentHex: '#a78bfa',
+    accentGlow: 'rgba(167, 139, 250, 0.30)',
+    badgeText: '5-CARD PLO · SPIT FLOP',
+    speed: 78,
+    action: 98,
+    skill: 94,
+    cards: [
+      { rank: 14, suit: 'hearts', id: 'Ah' },
+      { rank: 13, suit: 'hearts', id: 'Kh' },
+      { rank: 12, suit: 'diamonds', id: 'Qd' },
+      { rank: 11, suit: 'clubs', id: 'Jc' },
+      { rank: 10, suit: 'spades', id: '10s' },
+    ],
+  },
+  {
+    variant: 'irish_poker',
+    accentHex: '#10b981',
+    accentGlow: 'rgba(16, 185, 129, 0.30)',
+    badgeText: '4→2 CARDS · DOUBLE DISCARD',
+    speed: 82,
+    action: 92,
+    skill: 89,
+    cards: [
+      { rank: 14, suit: 'spades', id: 'As' },
+      { rank: 14, suit: 'clubs', id: 'Ac' },
+      { rank: 13, suit: 'hearts', id: 'Kh' },
+      { rank: 12, suit: 'hearts', id: 'Qh' },
+    ],
+  },
 ];
 
 interface ModeCarousel3DProps {
@@ -186,8 +217,8 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepBy(-1);
-      } else if (e.key >= '1' && e.key <= '8') {
-        const idx = Number(e.key) - 1;
+      } else if ((e.key >= '1' && e.key <= '9') || e.key === '0') {
+        const idx = e.key === '0' ? 9 : Number(e.key) - 1;
         if (MODE_SHOWCASE_LIST[idx] && idx !== activeIdx) {
           soundEngine.play('click');
           onSelectVariant(MODE_SHOWCASE_LIST[idx].variant);
@@ -476,7 +507,7 @@ export const ModeCarousel3D: React.FC<ModeCarousel3DProps> = ({
       <div className="flex items-center justify-center gap-3 flex-wrap">
         <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-slate-500">
           <Layers size={11} className="text-cyan-400/70" />
-          2-Finger Swipe · Drag · ← → · 1–8
+          2-Finger Swipe · Drag · ← → · 1–0
         </span>
 
         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/[0.08] backdrop-blur-xl">

@@ -3,9 +3,11 @@ import {
   POKER_VARIANTS,
   type ActionLogEntry,
   type BettingStructure,
+  type BotDifficulty,
   type BountyEvent,
   type Card,
   type DeckType,
+  type EvCashoutOffer,
   type EvaluatedHand,
   type GamePhase,
   type PlayerActionType,
@@ -14,6 +16,7 @@ import {
   type PlayerPublicState,
   type Pot,
   type RoomSettings,
+  type SevenDeuceEvent,
   type ShowdownWinner,
   type TableState,
   type TransactionRecord,
@@ -42,14 +45,18 @@ export interface InternalPlayer {
   sittingOut: boolean;
   hasActed: boolean;
   needsDiscard: boolean;
+  needsDiscardCount: number;
   hudStats: PlayerHudStats;
   lastAction?: {
-    type: PlayerActionType | 'blind' | 'ante' | 'discard';
+    type: PlayerActionType | 'blind' | 'ante' | 'discard' | 'straddle' | 'cashout';
     amount?: number;
     timestamp: number;
   };
   holeCards: Card[];
   revealedHand?: EvaluatedHand;
+  evCashoutOffer?: EvCashoutOffer;
+  evCashedOut: boolean;
+  straddled: boolean;
   timeBankSec: number;
   shownCards: boolean;
 }
@@ -87,6 +94,13 @@ export class PokerTable {
   public rabbitCards: Card[] = [];
   public isBombPotHand = false;
   public isAllInRunout = false;
+  public isPaused = false;
+  public botDifficulty: BotDifficulty = 'balanced';
+  public straddleEnabled = false;
+  public straddleSeatIndex = -1;
+  public sevenDeuceBounty = false;
+  public sevenDeuceEvent: SevenDeuceEvent | null = null;
+  public evInsuranceEnabled = true;
   public spinMultiplier = 1;
   public bountyEvent: BountyEvent | null = null;
   public champion: TableState['champion'] = null;
@@ -96,6 +110,8 @@ export class PokerTable {
   private deck: Card[] = [];
   private txSeq = 0;
   private runoutEquities = new Map<string, number>();
+  private pausedRemainingTurnMs: number | null = null;
+  private dealtInHandIds = new Set<string>();
   private vpipRecordedThisHand = new Set<string>();
   private pfrRecordedThisHand = new Set<string>();
   private callbacks: PokerTableCallbacks;
@@ -119,6 +135,9 @@ export class PokerTable {
     };
     this.callbacks = callbacks;
     this.manualTiming = options?.manualTiming ?? false;
+    this.straddleEnabled = Boolean(settings.customRules?.straddleEnabled);
+    this.sevenDeuceBounty = Boolean(settings.customRules?.sevenDeuceBounty);
+    this.evInsuranceEnabled = settings.customRules?.evInsuranceEnabled ?? true;
   }
 
   public destroy(): void {
@@ -219,6 +238,9 @@ export class PokerTable {
     turboBlindStepHands: number;
     rabbitHuntEnabled: boolean;
     spinMultiplierEnabled: boolean;
+    straddleEnabled: boolean;
+    sevenDeuceBounty: boolean;
+    evInsuranceEnabled: boolean;
   } {
     const v = POKER_VARIANTS[this.settings.variant] ?? POKER_VARIANTS.texas_holdem;
     const c = this.settings.customRules;
@@ -237,7 +259,17 @@ export class PokerTable {
         c?.turboBlindStepHands ?? (mode === 'turbo' ? 4 : 0),
       rabbitHuntEnabled: c?.rabbitHuntEnabled ?? true,
       spinMultiplierEnabled: c?.spinMultiplierEnabled ?? (mode === 'spin'),
+      straddleEnabled: this.straddleEnabled,
+      sevenDeuceBounty: this.sevenDeuceBounty,
+      evInsuranceEnabled: this.evInsuranceEnabled,
     };
+  }
+
+  private getDiscardTargetCount(): number {
+    const rules = this.getEffectiveRules();
+    if (this.settings.variant === 'irish_poker') return 2;
+    if (this.settings.variant === 'pineapple' || rules.holeCards === 3) return 1;
+    return 0;
   }
 
   public getEffectiveSmallBlind(): number {
@@ -319,6 +351,7 @@ export class PokerTable {
       sittingOut: false,
       hasActed: inActiveHand,
       needsDiscard: false,
+      needsDiscardCount: 0,
       hudStats: {
         handsPlayed: 0,
         vpipCount: 0,
@@ -328,6 +361,8 @@ export class PokerTable {
         bountiesWon: 0,
       },
       holeCards: [],
+      evCashedOut: false,
+      straddled: false,
       timeBankSec: 30,
       shownCards: false,
     };
@@ -511,8 +546,11 @@ export class PokerTable {
     this.secondBoardCards = [];
     this.rabbitCards = [];
     this.bountyEvent = null;
+    this.sevenDeuceEvent = null;
+    this.straddleSeatIndex = -1;
     this.isAllInRunout = false;
     this.runoutEquities.clear();
+    this.dealtInHandIds.clear();
     this.pots = [];
     this.winners = [];
     this.winningCardIds = [];
@@ -542,12 +580,17 @@ export class PokerTable {
       p.allIn = false;
       p.hasActed = !canPlay;
       p.needsDiscard = false;
+      p.needsDiscardCount = 0;
       p.lastAction = undefined;
       p.holeCards = [];
       p.revealedHand = undefined;
+      p.evCashoutOffer = undefined;
+      p.evCashedOut = false;
+      p.straddled = false;
       p.shownCards = false;
       if (canPlay) {
         p.hudStats.handsPlayed += 1;
+        this.dealtInHandIds.add(p.id);
       }
     }
 
@@ -610,7 +653,7 @@ export class PokerTable {
       );
       this.callbacks.onSoundEvent?.('deal');
 
-      if (rules.holeCards === 3) {
+      if (this.getDiscardTargetCount() > 0) {
         this.enterPineappleDiscardPhase();
         return { ok: true };
       }
@@ -694,9 +737,56 @@ export class PokerTable {
     this.currentBet = Math.max(sbPosted, bbPosted);
     this.minRaise = effBigBlind;
 
+    // Courchevel: reveal 1st Flop "Spit Card" face-up PREFLOP before preflop betting!
+    if (this.settings.variant === 'courchevel' && this.deck.length >= 2) {
+      this.deck.pop(); // burn
+      const spitCard = this.deck.pop()!;
+      this.communityCards.push(spitCard);
+      this.addLog(
+        `⚡ Courchevel Spit Card revealed preflop: ${spitCard.id}`,
+        'deal'
+      );
+    }
+
+    // Optional Live 2×BB UTG Straddle (with last preflop action)
+    let actionAnchorSeat = this.bigBlindSeatIndex;
+    if (this.straddleEnabled && eligibleSeats.length >= 3) {
+      const utgSeat = this.findNextSeatFrom(this.bigBlindSeatIndex, eligibleSeats);
+      const utgPlayer = this.seats[utgSeat];
+      const straddleAmt = effBigBlind * 2;
+      if (utgPlayer && !utgPlayer.eliminated && utgPlayer.chips > effBigBlind) {
+        const beforeStraddle = utgPlayer.chips;
+        const postedStraddle = this.postChips(utgPlayer, straddleAmt);
+        this.recomputePots();
+        utgPlayer.straddled = true;
+        utgPlayer.lastAction = {
+          type: 'straddle',
+          amount: postedStraddle,
+          timestamp: Date.now(),
+        };
+        this.straddleSeatIndex = utgSeat;
+        this.currentBet = Math.max(this.currentBet, postedStraddle);
+        this.minRaise = effBigBlind * 2;
+        actionAnchorSeat = utgSeat;
+        this.addLog(
+          `⚡ ${utgPlayer.name} posts LIVE UTG STRADDLE $${postedStraddle.toLocaleString()}!`,
+          'action'
+        );
+        this.recordTransaction({
+          player: utgPlayer,
+          type: 'STRADDLE',
+          delta: -postedStraddle,
+          balanceBefore: beforeStraddle,
+          balanceAfter: utgPlayer.chips,
+          note: utgPlayer.allIn ? 'UTG Live Straddle (All-In)' : 'UTG Live 2× Straddle',
+          street: 'PREFLOP',
+        });
+      }
+    }
+
     this.callbacks.onSoundEvent?.('deal');
 
-    const firstSeat = this.findNextActionableSeat(this.bigBlindSeatIndex);
+    const firstSeat = this.findNextActionableSeat(actionAnchorSeat);
     if (firstSeat === -1 || this.shouldRunOutBoard()) {
       this.activeSeatIndex = -1;
       this.turnDeadline = null;
@@ -727,9 +817,13 @@ export class PokerTable {
     }
 
     player.holeCards.splice(cardIdx, 1);
-    player.needsDiscard = false;
+    player.needsDiscardCount = Math.max(0, player.needsDiscardCount - 1);
+    player.needsDiscard = player.needsDiscardCount > 0;
     player.lastAction = { type: 'discard', timestamp: Date.now() };
-    this.addLog(`${player.name} discarded 1 card.`, 'action');
+    this.addLog(
+      `${player.name} discarded 1 card${player.needsDiscardCount > 0 ? ` (${player.needsDiscardCount} more to drop)` : ''}.`,
+      'action'
+    );
     this.callbacks.onSoundEvent?.('fold');
 
     this.checkDiscardPhaseComplete();
@@ -768,6 +862,9 @@ export class PokerTable {
     action: PlayerActionType,
     amount?: number
   ): { ok: boolean; error?: string } {
+    if (this.isPaused) {
+      return { ok: false, error: 'Table is paused by the Host.' };
+    }
     if (this.phase === 'WAITING' || this.phase === 'SHOWDOWN' || this.phase === 'DISCARD') {
       return { ok: false, error: 'Betting action is not allowed right now.' };
     }
@@ -1062,9 +1159,10 @@ export class PokerTable {
   }
 
   private advanceTurnOrStreet(): void {
-    const rules = this.getEffectiveRules();
     if (this.isBettingRoundComplete()) {
-      if (this.shouldRunOutBoard() && rules.holeCards !== 3) {
+      const needsPostFlopDiscard =
+        this.phase === 'PREFLOP' && this.getDiscardTargetCount() > 0;
+      if (this.shouldRunOutBoard() && !needsPostFlopDiscard) {
         this.activeSeatIndex = -1;
         this.turnDeadline = null;
         this.callbacks.onStateChange();
@@ -1089,14 +1187,20 @@ export class PokerTable {
     const pending = this.getContendingPlayers().filter((p) => p.holeCards.length > 2);
     if (pending.length === 0) return;
 
+    const dropCount = this.getDiscardTargetCount();
     for (const p of pending) {
-      p.needsDiscard = true;
+      p.needsDiscardCount = Math.max(1, p.holeCards.length - 2);
+      p.needsDiscard = p.needsDiscardCount > 0;
     }
     this.phase = 'DISCARD';
     this.activeSeatIndex = -1;
     this.clearTurnTimer();
 
-    this.addLog(`Crazy Pineapple: Each player must discard 1 hole card!`, 'system');
+    const modeName = this.settings.variant === 'irish_poker' ? 'Irish Poker' : 'Crazy Pineapple';
+    this.addLog(
+      `${modeName}: Each player must discard ${dropCount} hole ${dropCount > 1 ? 'cards' : 'card'}!`,
+      'system'
+    );
 
     if (!this.manualTiming) {
       const timeoutMs = this.settings.turnTimeoutSec * 1000;
@@ -1105,8 +1209,7 @@ export class PokerTable {
         this.discardTimer = null;
         if (this.phase !== 'DISCARD') return;
         for (const p of this.getContendingPlayers()) {
-          if (p.needsDiscard && p.holeCards.length > 2) {
-            // Auto-discard lowest rank card on timeout
+          while (p.needsDiscard && p.holeCards.length > 2) {
             const lowest = [...p.holeCards].sort((a, b) => a.rank - b.rank)[0];
             this.handleDiscard(p.id, lowest.id);
           }
@@ -1118,7 +1221,6 @@ export class PokerTable {
   }
 
   private advanceStreet(): void {
-    const rules = this.getEffectiveRules();
     for (const p of this.getSeatedPlayers()) {
       p.currentBet = 0;
       p.hasActed = p.folded || p.allIn || p.eliminated;
@@ -1132,12 +1234,16 @@ export class PokerTable {
     if (this.phase === 'PREFLOP') {
       this.phase = 'FLOP';
       this.deck.pop();
-      this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+      const cardsNeededForFlop = Math.max(0, 3 - this.communityCards.length);
+      for (let i = 0; i < cardsNeededForFlop; i++) {
+        const nextCard = this.deck.pop();
+        if (nextCard) this.communityCards.push(nextCard);
+      }
       this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
       this.callbacks.onSoundEvent?.('deal');
 
-      // Crazy Pineapple (3 hole cards) requires post-flop discard of 1 card before Flop betting
-      if (rules.holeCards === 3) {
+      // Crazy Pineapple (3→2) or Irish Poker (4→2) post-flop discard before Flop betting
+      if (this.getDiscardTargetCount() > 0) {
         this.enterPineappleDiscardPhase();
         return;
       }
@@ -1238,6 +1344,37 @@ export class PokerTable {
       const pct = Math.round(((wins.get(p.id) ?? 0) / trials) * 100);
       this.runoutEquities.set(p.id, pct);
     }
+
+    // Update All-In EV Insurance Cash-Out offers when pre-river and enabled
+    const mainPot = this.pots[0]?.amount ?? 0;
+    const minPotForInsurance = this.getEffectiveBigBlind() * 4;
+    for (const p of this.getSeatedPlayers()) {
+      if (
+        this.evInsuranceEnabled &&
+        this.communityCards.length < 5 &&
+        !p.folded &&
+        !p.eliminated &&
+        !p.evCashedOut &&
+        mainPot >= minPotForInsurance
+      ) {
+        const eq = this.runoutEquities.get(p.id) ?? 0;
+        const eligiblePot = this.pots
+          .filter((pot) => pot.eligiblePlayerIds.includes(p.id))
+          .reduce((sum, pot) => sum + pot.amount, 0);
+        if (eq >= 50 && eq < 100 && eligiblePot >= minPotForInsurance) {
+          p.evCashoutOffer = {
+            amount: Math.max(1, Math.floor(eligiblePot * (eq / 100) * 0.96)),
+            equityPct: eq,
+            potShare: eligiblePot,
+            accepted: false,
+          };
+        } else {
+          p.evCashoutOffer = undefined;
+        }
+      } else if (!p.evCashedOut) {
+        p.evCashoutOffer = undefined;
+      }
+    }
   }
 
   private runOutBoard(): void {
@@ -1248,7 +1385,15 @@ export class PokerTable {
     this.computeRunoutEquities();
     this.callbacks.onStateChange();
 
+    const getStepDelay = () => {
+      const humanHasOffer = this.getSeatedPlayers().some(
+        (p) => !p.isBot && p.evCashoutOffer && !p.evCashedOut
+      );
+      return humanHasOffer ? 2200 : RUNOUT_STEP_MS;
+    };
+
     const dealNext = () => {
+      if (this.isPaused) return;
       if (this.phase === 'RIVER') {
         if (ritPrefix && ritPrefix.length < 5) {
           const needed = 5 - ritPrefix.length;
@@ -1282,9 +1427,13 @@ export class PokerTable {
       if (this.phase === 'PREFLOP') {
         this.phase = 'FLOP';
         this.deck.pop();
-        this.communityCards.push(this.deck.pop()!, this.deck.pop()!, this.deck.pop()!);
+        const cardsNeededForFlop = Math.max(0, 3 - this.communityCards.length);
+        for (let i = 0; i < cardsNeededForFlop; i++) {
+          const nextCard = this.deck.pop();
+          if (nextCard) this.communityCards.push(nextCard);
+        }
         this.addLog(`Flop: ${this.communityCards.map((c) => c.id).join(' ')}`, 'deal');
-        if (this.getEffectiveRules().holeCards === 3) {
+        if (this.getDiscardTargetCount() > 0) {
           this.callbacks.onSoundEvent?.('deal');
           this.enterPineappleDiscardPhase();
           return;
@@ -1310,14 +1459,14 @@ export class PokerTable {
       if (this.manualTiming) {
         dealNext();
       } else {
-        this.runoutTimer = setTimeout(dealNext, RUNOUT_STEP_MS);
+        this.runoutTimer = setTimeout(dealNext, getStepDelay());
       }
     };
 
     if (this.manualTiming) {
       dealNext();
     } else {
-      this.runoutTimer = setTimeout(dealNext, RUNOUT_STEP_MS);
+      this.runoutTimer = setTimeout(dealNext, getStepDelay());
     }
   }
 
@@ -1576,13 +1725,14 @@ export class PokerTable {
         street: 'SHOWDOWN',
       });
       this.callbacks.onSoundEvent?.('win');
+      this.maybeAwardSevenDeuceBounty(winner);
     }
 
     this.processEliminations(winner);
     this.checkForChampion();
     this.callbacks.onStateChange();
 
-    if (!this.manualTiming && !this.champion) {
+    if (!this.manualTiming && !this.champion && !this.isPaused) {
       this.scheduleNextHand(SHOWDOWN_DELAY_MS - 1400);
     }
   }
@@ -1670,14 +1820,31 @@ export class PokerTable {
       for (const w of potWinners) {
         const award = share + (remainder > 0 ? 1 : 0);
         if (remainder > 0) remainder--;
-        const before = w.chips;
-        w.chips += award;
         const hand = evalMap.get(w.id);
         if (hand && (!boardIdx || boardIdx === 1)) {
           for (const c of hand.bestFive) {
             highlightCardSet.add(c.id);
           }
         }
+        // If player already locked EV Insurance Cash-Out during the runout, they keep their cash-out payout instead of double-collecting
+        if (w.evCashedOut) {
+          winnersList.push({
+            playerId: w.id,
+            seatIndex: w.seatIndex,
+            playerName: w.name,
+            amountWon: w.evCashoutOffer?.amount ?? 0,
+            hand,
+            potIndex: potIdx,
+            boardIndex: boardIdx,
+          });
+          this.addLog(
+            `🛡️ ${w.name} won board with ${hand?.description ?? 'best hand'} (already settled via EV Cash-Out).`,
+            'win'
+          );
+          continue;
+        }
+        const before = w.chips;
+        w.chips += award;
         winnersList.push({
           playerId: w.id,
           seatIndex: w.seatIndex,
@@ -1752,13 +1919,248 @@ export class PokerTable {
     this.callbacks.onSoundEvent?.('win');
 
     const mainWinner = winnersList[0] ? this.getPlayerById(winnersList[0].playerId) : null;
+    if (mainWinner) {
+      this.maybeAwardSevenDeuceBounty(mainWinner);
+    }
     this.processEliminations(mainWinner);
     this.checkForChampion();
     this.callbacks.onStateChange();
 
-    if (!this.manualTiming && !this.champion) {
+    if (!this.manualTiming && !this.champion && !this.isPaused) {
       this.scheduleNextHand(SHOWDOWN_DELAY_MS);
     }
+  }
+
+  private isSevenDeuceHand(cards: Card[]): boolean {
+    if (cards.length !== 2) return false;
+    const r0 = cards[0].rank;
+    const r1 = cards[1].rank;
+    return (r0 === 7 && r1 === 2) || (r0 === 2 && r1 === 7);
+  }
+
+  /**
+   * High-Stakes 7-2 Bounty Side-Game:
+   * If enabled and the pot winner holds 7-2 (even via uncontested bluff!),
+   * automatically reveals 7-2 and collects 2×BB from every other active player in the hand.
+   */
+  private maybeAwardSevenDeuceBounty(winner: InternalPlayer): void {
+    if (!this.sevenDeuceBounty || !this.isSevenDeuceHand(winner.holeCards)) return;
+
+    const bountyPerPlayer = this.getEffectiveBigBlind() * 2;
+    let totalCollected = 0;
+
+    for (const p of this.getSeatedPlayers()) {
+      if (p.id === winner.id || p.eliminated || !this.dealtInHandIds.has(p.id) || p.chips <= 0) {
+        continue;
+      }
+      const paid = Math.min(p.chips, bountyPerPlayer);
+      if (paid <= 0) continue;
+      const payerBefore = p.chips;
+      p.chips -= paid;
+      totalCollected += paid;
+      this.recordTransaction({
+        player: p,
+        type: 'SEVEN_DEUCE_BOUNTY',
+        delta: -paid,
+        balanceBefore: payerBefore,
+        balanceAfter: p.chips,
+        note: `Paid 7-2 Bounty to ${winner.name}`,
+        street: 'SHOWDOWN',
+      });
+    }
+
+    if (totalCollected > 0) {
+      winner.shownCards = true;
+      const winBefore = winner.chips;
+      winner.chips += totalCollected;
+      winner.hudStats.bountiesWon += totalCollected;
+      this.sevenDeuceEvent = {
+        id: crypto.randomUUID(),
+        winnerId: winner.id,
+        winnerName: winner.name,
+        totalBounty: totalCollected,
+        perPlayer: bountyPerPlayer,
+        handCards: [...winner.holeCards],
+      };
+      this.recordTransaction({
+        player: winner,
+        type: 'SEVEN_DEUCE_BOUNTY',
+        delta: totalCollected,
+        balanceBefore: winBefore,
+        balanceAfter: winner.chips,
+        note: `7-2 Game Bounty Collected ($${bountyPerPlayer.toLocaleString()}/player)`,
+        street: 'SHOWDOWN',
+      });
+      this.addLog(
+        `🔥 7-2 BOUNTY! ${winner.name} flashed ${winner.holeCards.map((c) => c.id).join(' ')} and collected $${totalCollected.toLocaleString()}!`,
+        'win'
+      );
+    }
+  }
+
+  /**
+   * Lock All-In EV Equity Cash-Out during an active pre-river All-In runout.
+   */
+  public claimEvCashout(playerId: string): { ok: boolean; amount?: number; error?: string } {
+    if (!this.isAllInRunout || !this.evInsuranceEnabled) {
+      return { ok: false, error: 'EV Cash-Out is only available during an eligible All-In runout.' };
+    }
+    const player = this.getPlayerById(playerId);
+    if (!player || !player.evCashoutOffer || player.evCashedOut) {
+      return { ok: false, error: 'No active EV Cash-Out offer available.' };
+    }
+    const amount = player.evCashoutOffer.amount;
+    const eq = player.evCashoutOffer.equityPct;
+    const before = player.chips;
+    player.chips += amount;
+    player.evCashedOut = true;
+    player.evCashoutOffer = { ...player.evCashoutOffer, accepted: true };
+    player.lastAction = { type: 'cashout', amount, timestamp: Date.now() };
+
+    this.recordTransaction({
+      player,
+      type: 'EV_CASHOUT',
+      delta: amount,
+      balanceBefore: before,
+      balanceAfter: player.chips,
+      note: `Locked All-In EV Cash-Out (${eq}% equity)`,
+      street: this.phase,
+    });
+    this.addLog(
+      `🛡️ ${player.name} locked All-In EV Cash-Out for $${amount.toLocaleString()} (${eq}% equity)!`,
+      'win'
+    );
+    this.callbacks.onSoundEvent?.('chip');
+    this.callbacks.onStateChange();
+    return { ok: true, amount };
+  }
+
+  /**
+   * QoL Top-Up: reloads a short-stacked seated player back to startingChips between hands.
+   */
+  public topUpPlayer(playerId: string): { ok: boolean; added?: number; error?: string } {
+    const player = this.getPlayerById(playerId);
+    if (!player) return { ok: false, error: 'Seat not found.' };
+    const inLivePot =
+      this.phase !== 'WAITING' &&
+      this.phase !== 'SHOWDOWN' &&
+      !player.folded &&
+      !player.eliminated;
+    if (inLivePot) {
+      return { ok: false, error: 'Top-up is available between hands or after folding.' };
+    }
+    const target = this.settings.startingChips;
+    if (player.chips >= target) {
+      return { ok: false, error: 'Stack is already at or above starting chips.' };
+    }
+    const before = player.chips;
+    const added = target - before;
+    player.chips = target;
+    player.eliminated = false;
+    player.eliminatedAtHand = undefined;
+    player.timeBankSec = 30;
+    this.recordTransaction({
+      player,
+      type: 'TOP_UP',
+      delta: added,
+      balanceBefore: before,
+      balanceAfter: player.chips,
+      note: `Auto / Instant Top-Up to $${target.toLocaleString()}`,
+      street: 'SYSTEM',
+    });
+    this.addLog(
+      `💎 ${player.name} topped up +$${added.toLocaleString()} (stack $${target.toLocaleString()}).`,
+      'system'
+    );
+    this.callbacks.onSoundEvent?.('chip');
+    this.callbacks.onStateChange();
+    return { ok: true, added };
+  }
+
+  public setStraddleEnabled(enabled: boolean): void {
+    this.straddleEnabled = enabled;
+    this.addLog(
+      `⚡ Live 2×BB UTG Straddle ${enabled ? 'ENABLED' : 'DISABLED'} (takes effect next hand).`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+  }
+
+  public setSevenDeuceBounty(enabled: boolean): void {
+    this.sevenDeuceBounty = enabled;
+    this.addLog(
+      `🔥 7-2 Bounty Side-Game ${enabled ? 'ENABLED (2×BB per opponent!)' : 'DISABLED'}.`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+  }
+
+  public setEvInsuranceEnabled(enabled: boolean): void {
+    this.evInsuranceEnabled = enabled;
+    this.addLog(
+      `🛡️ All-In EV Cash-Out Insurance ${enabled ? 'ENABLED' : 'DISABLED'}.`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+  }
+
+  public setBotDifficulty(level: BotDifficulty): void {
+    this.botDifficulty = level;
+    const label = level === 'rookie' ? 'Rookie' : level === 'shark' ? 'Apex GTO Shark' : 'Balanced TAG';
+    this.addLog(`🤖 Bot AI Difficulty set to ${label}.`, 'system');
+    this.callbacks.onStateChange();
+  }
+
+  public updateBlinds(smallBlind: number, bigBlind: number): { ok: boolean; error?: string } {
+    const sb = Math.max(5, Math.min(5000, Math.floor(smallBlind)));
+    const bb = Math.max(sb * 2, Math.min(10000, Math.floor(bigBlind)));
+    this.settings.smallBlind = sb;
+    this.settings.bigBlind = bb;
+    this.addLog(
+      `📈 Host updated table blinds to $${sb.toLocaleString()}/$${bb.toLocaleString()} (next hand).`,
+      'system'
+    );
+    this.callbacks.onStateChange();
+    return { ok: true };
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.isPaused === paused) return;
+    this.isPaused = paused;
+    if (paused) {
+      if (this.turnDeadline) {
+        this.pausedRemainingTurnMs = Math.max(3000, this.turnDeadline - Date.now());
+      } else {
+        this.pausedRemainingTurnMs = null;
+      }
+      this.clearAllTimers();
+      this.turnDeadline = null;
+      this.addLog('⏸️ Table PAUSED by Host.', 'system');
+      this.callbacks.onStateChange();
+      return;
+    }
+
+    this.addLog('▶️ Table RESUMED by Host.', 'system');
+    if (this.phase === 'SHOWDOWN' && !this.manualTiming && !this.champion) {
+      this.scheduleNextHand(1800);
+    } else if (this.isAllInRunout) {
+      this.runOutBoard();
+    } else if (this.activeSeatIndex >= 0 && !this.manualTiming) {
+      const seatIdx = this.activeSeatIndex;
+      const resumeMs = this.pausedRemainingTurnMs ?? this.settings.turnTimeoutSec * 1000;
+      this.pausedRemainingTurnMs = null;
+      this.turnDeadline = Date.now() + resumeMs;
+      this.turnTimer = setTimeout(() => {
+        if (this.activeSeatIndex !== seatIdx || this.isPaused) return;
+        const current = this.seats[seatIdx];
+        if (!current || current.folded || current.allIn || current.eliminated) return;
+        const toCall = Math.max(0, this.currentBet - current.currentBet);
+        this.handleAction(current.id, toCall === 0 ? 'check' : 'fold');
+      }, resumeMs);
+    } else if (this.phase === 'WAITING' && this.getEligibleForNextHand().length >= 2 && !this.manualTiming) {
+      this.scheduleNextHand(1500);
+    }
+    this.callbacks.onStateChange();
   }
 
   /**
@@ -1978,11 +2380,15 @@ export class PokerTable {
         sittingOut: p.sittingOut,
         hasActed: p.hasActed,
         needsDiscard: p.needsDiscard,
+        needsDiscardCount: p.needsDiscardCount,
         hudStats: p.hudStats,
         lastAction: p.lastAction,
         holeCards: revealCards ? p.holeCards : p.holeCards.map(() => null),
         revealedHand: revealCards ? p.revealedHand : undefined,
         winEquityPct: this.isAllInRunout ? this.runoutEquities.get(p.id) : undefined,
+        evCashoutOffer: isViewer ? p.evCashoutOffer : undefined,
+        evCashedOut: p.evCashedOut,
+        straddled: p.straddled,
         timeBankSec: p.timeBankSec,
         shownCards: p.shownCards,
       };
@@ -2020,6 +2426,13 @@ export class PokerTable {
       effectiveBettingStructure: rules.bettingStructure,
       isBombPotHand: this.isBombPotHand,
       isAllInRunout: this.isAllInRunout,
+      isPaused: this.isPaused,
+      botDifficulty: this.botDifficulty,
+      straddleEnabled: this.straddleEnabled,
+      straddleSeatIndex: this.straddleSeatIndex,
+      sevenDeuceBounty: this.sevenDeuceBounty,
+      sevenDeuceEvent: this.sevenDeuceEvent,
+      evInsuranceEnabled: this.evInsuranceEnabled,
       spinMultiplier: this.spinMultiplier,
       seats: publicSeats,
       communityCards: this.communityCards,
@@ -2063,6 +2476,12 @@ export class PokerTable {
           !viewer.shownCards &&
           viewer.holeCards.length >= 2 &&
           !isShowdownReveal
+      ),
+      canTopUp: Boolean(
+        viewer &&
+          !viewer.eliminated &&
+          viewer.chips < this.settings.startingChips &&
+          (this.phase === 'WAITING' || this.phase === 'SHOWDOWN' || viewer.folded)
       ),
     };
   }

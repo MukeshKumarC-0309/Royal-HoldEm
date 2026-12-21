@@ -5563,6 +5563,8 @@
 .variant-chip--allin_or_fold { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
 .variant-chip--bomb_pot { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.48); }
 .variant-chip--royal_holdem { background: rgba(34, 211, 238, 0.2); color: #a5f3fc; border: 1px solid rgba(34, 211, 238, 0.48); }
+.variant-chip--courchevel { background: rgba(167, 139, 250, 0.22); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.52); }
+.variant-chip--irish_poker { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.52); }
 
 .live-table-card__name {
   font-family: var(--font-display);
@@ -6887,6 +6889,24 @@
 
 .pref-high-contrast .cyber-nav-rail {
   border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+/* Colorblind Suit Contrast Boost & Straddle/EV Status Pills */
+.pref-colorblind-suits .playing-card__front {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 8px 20px rgba(0, 0, 0, 0.7) !important;
+}
+.pref-colorblind-suits .suit-svg {
+  filter: saturate(1.45) contrast(1.25);
+}
+.status-pill--straddle {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.92), rgba(6, 182, 212, 0.92));
+  border-color: rgba(103, 232, 249, 0.75);
+  color: #ecfeff;
+}
+.status-pill--cashout {
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.94), rgba(16, 185, 129, 0.94));
+  border-color: rgba(110, 231, 183, 0.8);
+  color: #ecfdf5;
 }
 
 /* Armed Double-Tap All-In Confirm Button */

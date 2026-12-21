@@ -120,13 +120,13 @@ export const SessionAnalyticsTab: React.FC<SessionAnalyticsTabProps> = ({ stats 
       {
         id: 'diversity',
         metric: 'Multi-Variant Mastery',
-        value: `${diversity} / 8 Modes`,
+        value: `${diversity} / 10 Modes`,
         grade: divGrade,
         diagnosis:
           diversity >= 4
             ? 'True mixed-game specialist across Hold’em, Omaha, Short Deck & specialty arenas!'
             : 'Try Short Deck 6+, Omaha PLO, and Bomb Pots to sharpen post-flop hand reading.',
-        fix: 'Use keys 1–8 or 2-finger swipe in the Arena to rotate into a fresh variant.',
+        fix: 'Use keys 1–0 or 2-finger swipe in the Arena to rotate into a fresh variant.',
       },
     ];
   }, [stats, winRate, showdownShare]);

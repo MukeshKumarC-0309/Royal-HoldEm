@@ -6,10 +6,12 @@ import {
   Camera,
   Check,
   Copy,
+  Download,
   Gamepad2,
   Palette,
   RotateCcw,
   Settings,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -537,6 +539,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onToggle={() => onChange({ autoRebuy: !prefs.autoRebuy })}
                   />
                   <ToggleRow
+                    title="Auto-Top-Up Stack (Under 60%)"
+                    desc="Automatically top your stack back up to starting chips between hands"
+                    checked={prefs.autoTopUp}
+                    onToggle={() => onChange({ autoTopUp: !prefs.autoTopUp })}
+                  />
+                  <ToggleRow
+                    title="Auto-Muck Losing Hands"
+                    desc="Keep unshown losing hands private at Showdown unless you click Flash Cards"
+                    checked={prefs.autoMuck}
+                    onToggle={() => onChange({ autoMuck: !prefs.autoMuck })}
+                  />
+                  <ToggleRow
+                    title="Final-5s Turn Countdown Ping"
+                    desc="Play a crisp audio pulse during the last 5 seconds of your live turn clock"
+                    checked={prefs.turnSoundAlert}
+                    onToggle={() => onChange({ turnSoundAlert: !prefs.turnSoundAlert })}
+                  />
+                  <ToggleRow
                     title="Zen Focus Mode (Mute Emote Popups)"
                     desc="Hide floating player emote bubbles during live hands"
                     checked={prefs.muteEmotes}
@@ -664,22 +684,94 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     checked={prefs.highContrast}
                     onToggle={() => onChange({ highContrast: !prefs.highContrast })}
                   />
+                  <ToggleRow
+                    title="Colorblind Suit Contrast Boost"
+                    desc="Boost suit saturation, crisp card outlines & high-distinction 4-color accents"
+                    checked={prefs.colorblindSuits}
+                    onToggle={() =>
+                      onChange({
+                        colorblindSuits: !prefs.colorblindSuits,
+                        fourColorDeck: !prefs.colorblindSuits ? true : prefs.fourColorDeck,
+                      })
+                    }
+                  />
+                  <ToggleRow
+                    title="Streamer / Privacy Mask Mode"
+                    desc="Hide room invite codes & Arcade bankroll balances when screen-sharing"
+                    checked={prefs.streamPrivacyMode}
+                    onToggle={() => onChange({ streamPrivacyMode: !prefs.streamPrivacyMode })}
+                  />
 
                   <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <div className="text-xs font-semibold text-white">Backup Settings &amp; Identity</div>
+                      <div className="text-xs font-semibold text-white">Full APEX Profile Backup</div>
                       <div className="text-[11px] text-slate-400">
-                        Copy your current profile and POV config as JSON
+                        Export or restore Preferences, Identity, Career XP, Season Pass &amp; Hand Vault
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyConfig}
-                      className="cyber-btn-ghost cyber-btn-xs"
-                    >
-                      {copiedJson ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                      <span>{copiedJson ? 'Copied JSON!' : 'Copy Config'}</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={handleCopyConfig}
+                        className="cyber-btn-ghost cyber-btn-xs"
+                      >
+                        {copiedJson ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                        <span>{copiedJson ? 'Copied!' : 'Copy'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dump: Record<string, string | null> = {};
+                          for (const key of [
+                            'royal_holdem_prefs_v1',
+                            'royal_holdem_profile_v1',
+                            'royal_holdem_career_v1',
+                            'apex_royale_season_pass_v1',
+                            'apex_royale_hand_vault_v1',
+                            'royal_club_player_notes_v1',
+                          ]) {
+                            dump[key] = localStorage.getItem(key);
+                          }
+                          const blob = new Blob([JSON.stringify(dump, null, 2)], {
+                            type: 'application/json',
+                          });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `apex-royale-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="cyber-btn-ghost cyber-btn-xs"
+                      >
+                        <Download size={12} className="text-cyan-300" />
+                        <span>Export .JSON</span>
+                      </button>
+                      <label className="cyber-btn-ghost cyber-btn-xs cursor-pointer">
+                        <Upload size={12} className="text-emerald-300" />
+                        <span>Import</span>
+                        <input
+                          type="file"
+                          accept="application/json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            file.text().then((raw) => {
+                              try {
+                                const parsed = JSON.parse(raw) as Record<string, string | null>;
+                                for (const [k, v] of Object.entries(parsed)) {
+                                  if (typeof v === 'string') localStorage.setItem(k, v);
+                                }
+                                window.location.reload();
+                              } catch {
+                                // ignore invalid JSON
+                              }
+                            });
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               )}

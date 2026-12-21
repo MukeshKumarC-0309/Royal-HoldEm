@@ -166,8 +166,9 @@ function scorePostflop(
 }
 
 /**
- * Crazy Pineapple AI: picks which of the 3 hole cards to discard after the Flop
- * so the remaining 2 hole cards form the strongest hand with the Flop.
+ * Crazy Pineapple (3→2) & Irish Poker (4→3→2) AI:
+ * Picks which hole card to discard after the Flop so the remaining cards
+ * maximize hand strength with the Flop.
  */
 export function chooseBotDiscardCard(holeCards: Card[], communityCards: Card[]): string {
   if (holeCards.length <= 2) return holeCards[0]?.id ?? '';
@@ -177,11 +178,32 @@ export function chooseBotDiscardCard(holeCards: Card[], communityCards: Card[]):
 
   for (let dropIdx = 0; dropIdx < holeCards.length; dropIdx++) {
     const remaining = holeCards.filter((_, idx) => idx !== dropIdx);
-    const evaluated = evaluateHandForVariant(remaining, communityCards, 'pineapple');
-    if (evaluated) {
-      if (!bestRemainingScore || compareScores(evaluated.score, bestRemainingScore) > 0) {
-        bestRemainingScore = evaluated.score;
+    // If 3 cards remain (Irish Poker first discard), evaluate best 2-card subset
+    if (remaining.length > 2) {
+      let bestPairForSubset: number[] | null = null;
+      for (let i = 0; i < remaining.length - 1; i++) {
+        for (let j = i + 1; j < remaining.length; j++) {
+          const eval2 = evaluateHandForVariant(
+            [remaining[i], remaining[j]],
+            communityCards,
+            'irish_poker'
+          );
+          if (eval2 && (!bestPairForSubset || compareScores(eval2.score, bestPairForSubset) > 0)) {
+            bestPairForSubset = eval2.score;
+          }
+        }
+      }
+      if (bestPairForSubset && (!bestRemainingScore || compareScores(bestPairForSubset, bestRemainingScore) > 0)) {
+        bestRemainingScore = bestPairForSubset;
         bestDiscardId = holeCards[dropIdx].id;
+      }
+    } else {
+      const evaluated = evaluateHandForVariant(remaining, communityCards, 'pineapple');
+      if (evaluated) {
+        if (!bestRemainingScore || compareScores(evaluated.score, bestRemainingScore) > 0) {
+          bestRemainingScore = evaluated.score;
+          bestDiscardId = holeCards[dropIdx].id;
+        }
       }
     }
   }
@@ -212,12 +234,18 @@ export function decideBotAction(
 
   const canRaise = maxTotalBet > table.currentBet && bot.chips > toCall;
 
+  const difficulty = table.botDifficulty ?? 'balanced';
+  const noiseAmp = difficulty === 'rookie' ? 0.28 : difficulty === 'shark' ? 0.08 : 0.18;
+  const bluffRate = difficulty === 'rookie' ? 0.08 : difficulty === 'shark' ? 0.22 : 0.14;
+  const raiseRate = difficulty === 'rookie' ? 0.35 : difficulty === 'shark' ? 0.78 : 0.62;
+  const callBias = difficulty === 'rookie' ? 0.88 : difficulty === 'shark' ? 1.18 : 1.12;
+
   const strength =
-    table.communityCards.length === 0
+    table.communityCards.length < 3
       ? scorePreflop(bot.holeCards, variant ?? POKER_VARIANTS.texas_holdem.id)
       : scorePostflop(bot.holeCards, table.communityCards, table);
 
-  const noise = (Math.random() - 0.5) * 0.18;
+  const noise = (Math.random() - 0.5) * noiseAmp;
   const effectiveStrength = Math.max(0, Math.min(1, strength + noise));
 
   // Push-or-Fold mode: bots only shove All-In, Call All-In, or Fold
@@ -247,18 +275,18 @@ export function decideBotAction(
   const potOdds = toCall > 0 ? toCall / (totalPot + toCall) : 0;
 
   if (toCall === 0) {
-    if (canRaise && effectiveStrength > 0.64) {
+    if (canRaise && effectiveStrength > (difficulty === 'shark' ? 0.60 : 0.64)) {
       return makeBetOrRaise(
         table.currentBet + totalPot * (0.45 + Math.random() * 0.4)
       );
     }
-    if (canRaise && Math.random() < 0.14) {
+    if (canRaise && Math.random() < bluffRate) {
       return makeBetOrRaise(table.currentBet + totalPot * 0.5);
     }
     return { action: 'check' };
   }
 
-  if (canRaise && effectiveStrength > 0.78 && Math.random() < 0.62) {
+  if (canRaise && effectiveStrength > (difficulty === 'shark' ? 0.74 : 0.78) && Math.random() < raiseRate) {
     return makeBetOrRaise(
       table.currentBet + totalPot * (0.55 + Math.random() * 0.35)
     );
@@ -268,7 +296,7 @@ export function decideBotAction(
     return isPotLimit ? makeBetOrRaise(maxTotalBet) : { action: 'all-in' };
   }
 
-  const callThreshold = Math.max(0.26, potOdds * 1.12);
+  const callThreshold = Math.max(difficulty === 'rookie' ? 0.20 : 0.26, potOdds * callBias);
   if (effectiveStrength >= callThreshold || toCall <= bigBlind * 0.5) {
     return { action: 'call' };
   }
