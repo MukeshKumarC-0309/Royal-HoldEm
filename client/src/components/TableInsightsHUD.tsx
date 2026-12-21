@@ -113,7 +113,9 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
     ? (hero.chips / state.totalPot).toFixed(1)
     : '—';
   const shortPhase =
-    state.phase === 'PREFLOP'
+    state.phase === 'WAITING'
+      ? 'WAIT'
+      : state.phase === 'PREFLOP'
       ? 'PRE'
       : state.phase === 'SHOWDOWN'
       ? 'SHOW'
@@ -341,20 +343,20 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between gap-2">
-              <span className="font-mono text-[9.5px] font-bold tracking-wider text-slate-400 shrink-0">
-                SPR / STREET
+            <div className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between gap-1.5">
+              <span className="font-mono text-[9px] font-bold tracking-wider text-slate-400 shrink-0">
+                SPR · ST
               </span>
-              <span className="font-mono text-[11px] font-bold text-cyan-300 text-right truncate">
+              <span className="font-mono text-[10.5px] font-bold text-cyan-300 text-right whitespace-nowrap">
                 {spr === '∞' ? '∞' : `${spr}×`} · {shortPhase}
               </span>
             </div>
           )}
 
           {liveEquity?.outsLabel && (
-            <div className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/35 flex items-center gap-1.5 text-[10.5px] font-semibold text-indigo-200">
-              <Sparkles size={12} className="text-indigo-300 shrink-0" />
-              <span className="truncate">{liveEquity.outsLabel}</span>
+            <div className="px-2 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/35 flex items-start gap-1.5 text-[10px] font-semibold text-indigo-200 leading-snug">
+              <Sparkles size={11} className="text-indigo-300 shrink-0 mt-0.5" />
+              <span>{liveEquity.outsLabel}</span>
             </div>
           )}
 
@@ -380,8 +382,8 @@ export const TableInsightsHUD: React.FC<TableInsightsHUDProps> = ({
                 <span className="truncate">
                   {biggestPotWon >= 1_000_000
                     ? `$${(biggestPotWon / 1_000_000).toFixed(1)}M`
-                    : biggestPotWon >= 100_000
-                    ? `$${Math.round(biggestPotWon / 1_000)}K`
+                    : biggestPotWon >= 10_000
+                    ? `$${(biggestPotWon / 1_000).toFixed(1)}k`
                     : `$${biggestPotWon.toLocaleString()}`}
                 </span>
               </div>

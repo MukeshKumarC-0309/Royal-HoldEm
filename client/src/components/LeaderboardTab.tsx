@@ -51,7 +51,7 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
               </span>
               {claimableCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-400/20 border border-emerald-400/45 text-emerald-300">
-                  {claimableCount} REWARD READY
+                  {claimableCount} {claimableCount === 1 ? 'REWARD' : 'REWARDS'} READY
                 </span>
               )}
             </div>
@@ -239,12 +239,16 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
                     <div className="text-[11px] text-slate-400">{row.rankTitle}</div>
                   </div>
 
-                  <div className="hidden sm:block text-right px-3">
+                  <div className="hidden sm:block text-right px-2 w-24 shrink-0">
                     <div className="font-mono text-[9.5px] text-slate-500 uppercase">
                       Best Pot
                     </div>
-                    <div className="font-mono text-xs font-bold text-slate-200">
-                      ${row.biggestPot.toLocaleString()}
+                    <div className="font-mono text-xs font-bold text-slate-200 tabular-nums">
+                      {row.biggestPot >= 1_000_000
+                        ? `$${(row.biggestPot / 1_000_000).toFixed(1)}M`
+                        : row.biggestPot >= 100_000
+                        ? `$${Math.round(row.biggestPot / 1_000)}K`
+                        : `$${row.biggestPot.toLocaleString()}`}
                     </div>
                   </div>
 

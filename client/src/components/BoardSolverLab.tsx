@@ -326,7 +326,7 @@ export const BoardSolverLab: React.FC = () => {
                     setSelectedTextureId(tex.id);
                     setBoard(tex.cards);
                   }}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-mono transition cursor-pointer ${
+                  className={`px-2 py-1 rounded-xl border text-[11px] font-mono whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-amber-400/20 border-amber-400 text-amber-200 font-bold'
                       : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25'

@@ -428,8 +428,14 @@ export const UltimateHoldemGame: React.FC<EliteGameProps> = ({
 
       {/* Authentic Blind & Trips Paytable */}
       <SpotlightBentoCard className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-3">
-        <div className="text-xs font-mono uppercase tracking-widest text-amber-300 font-bold">
-          Blind &amp; Trips Paytables
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono uppercase tracking-widest text-amber-300 font-bold">
+            Blind &amp; Trips Paytables
+          </span>
+          <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wider">
+            <span className="text-cyan-300 w-14 text-right">Blind</span>
+            <span className="text-amber-300 w-12 text-right">Trips</span>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5 font-mono text-xs">
           {[
@@ -443,12 +449,12 @@ export const UltimateHoldemGame: React.FC<EliteGameProps> = ({
           ].map((row) => (
             <div
               key={row.name}
-              className="px-3 py-1.5 rounded-lg bg-black/45 border border-white/10 flex items-center justify-between"
+              className="px-3 py-1.5 rounded-lg bg-black/45 border border-white/10 flex items-center justify-between gap-2"
             >
               <span className="text-slate-200">{row.name}</span>
-              <div className="flex items-center gap-3">
-                <span className="text-cyan-300">{row.blind}</span>
-                <span className="text-amber-300 font-bold">{row.trips}</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-cyan-300 w-14 text-right">{row.blind}</span>
+                <span className="text-amber-300 font-bold w-12 text-right">{row.trips}</span>
               </div>
             </div>
           ))}

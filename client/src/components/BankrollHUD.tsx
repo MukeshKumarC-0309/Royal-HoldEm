@@ -200,12 +200,18 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                     </span>
                     <CyberAvatar avatar={p.avatar} size="xs" />
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-semibold text-white truncate">
-                        {p.name}
-                        {isYou ? ' (You)' : ''}
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-[10.5px] font-semibold text-white truncate">
+                          {p.name}
+                        </span>
+                        {isYou && (
+                          <span className="px-1 rounded bg-cyan-400/20 text-cyan-200 font-mono text-[8px] font-black shrink-0">
+                            YOU
+                          </span>
+                        )}
                       </div>
                       <div
-                        className={`font-mono text-[9.5px] ${
+                        className={`font-mono text-[9px] truncate ${
                           p.eliminated
                             ? 'text-rose-400'
                             : p.unlimitedBankroll
@@ -220,14 +226,18 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                         {p.eliminated
                           ? 'ELIMINATED'
                           : p.unlimitedBankroll
-                          ? '∞ Founder Vault'
+                          ? '∞ Vault'
                           : net === 0
                           ? 'Even'
-                          : `${net > 0 ? '+' : '-'}$${Math.abs(net).toLocaleString()}`}
+                          : `${net > 0 ? '+' : '-'}${
+                              Math.abs(net) >= 100_000
+                                ? `$${Math.round(Math.abs(net) / 1000)}K`
+                                : `$${Math.abs(net).toLocaleString()}`
+                            }`}
                       </div>
                     </div>
                     <span
-                      className={`font-mono text-xs font-bold ${
+                      className={`font-mono text-[11px] font-bold shrink-0 ${
                         p.unlimitedBankroll
                           ? 'text-amber-300'
                           : p.chips === 0
@@ -235,7 +245,11 @@ export const BankrollHUD: React.FC<BankrollHUDProps> = ({ state }) => {
                           : 'text-cyan-200'
                       }`}
                     >
-                      {p.unlimitedBankroll ? '∞' : `$${p.chips.toLocaleString()}`}
+                      {p.unlimitedBankroll
+                        ? '∞'
+                        : p.chips >= 100_000
+                        ? `$${Math.round(p.chips / 1000)}K`
+                        : `$${p.chips.toLocaleString()}`}
                     </span>
                   </div>
                 );

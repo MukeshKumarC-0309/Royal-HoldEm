@@ -198,13 +198,13 @@ export const VaultArmoryShop: React.FC<VaultArmoryShopProps> = ({
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">{item.category}</span>
                 </div>
-                <div className="text-sm font-bold text-white flex items-center gap-1.5">
+                <div className="text-sm font-bold text-white flex items-start gap-1.5 leading-snug">
                   {item.rarity === 'MYTHIC' ? (
-                    <Crown size={13} className="text-amber-300 shrink-0" />
+                    <Crown size={13} className="text-amber-300 shrink-0 mt-0.5" />
                   ) : (
-                    <Star size={13} className="text-cyan-300 shrink-0" />
+                    <Star size={13} className="text-cyan-300 shrink-0 mt-0.5" />
                   )}
-                  <span className="truncate">{item.name}</span>
+                  <span>{item.name}</span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-relaxed">{item.desc}</p>
               </div>

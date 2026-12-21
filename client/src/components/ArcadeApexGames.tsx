@@ -88,7 +88,7 @@ export const CyberPlinkoGame: React.FC<ApexGameProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-300">
-            Arcade #10 · 8-Row Quantum Pyramid
+            8-Row Quantum Physics Pyramid
           </span>
           <h3 className="text-xl font-bold text-white mt-0.5 flex items-center gap-2">
             <Triangle size={18} className="text-cyan-300" />

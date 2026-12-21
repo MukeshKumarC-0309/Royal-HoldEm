@@ -1038,7 +1038,7 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                   {recentFeed.map((entry) => (
                     <div
                       key={entry.id}
-                      className="text-[9.5px] font-mono text-slate-300/90 truncate leading-snug"
+                      className="text-[9.5px] font-mono text-slate-300/90 leading-snug line-clamp-2 break-words"
                     >
                       {entry.text}
                     </div>
@@ -1292,9 +1292,11 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                     </div>
 
                     {/* Double Board / Run It 2x / 3x Additional Boards */}
-                    {(state.secondBoardCards.length > 0 || state.thirdBoardCards.length > 0) && (
+                    {(state.isDoubleBoard ||
+                      state.secondBoardCards.length > 0 ||
+                      state.thirdBoardCards.length > 0) && (
                       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                        {state.secondBoardCards.length > 0 && (
+                        {state.secondBoardCards.length > 0 ? (
                           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-950/80 border border-amber-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
                             <span className="font-mono text-[9px] font-black tracking-widest text-amber-300 uppercase">
                               {state.isDoubleBoard ? 'BOARD 2' : 'RUN 2'}
@@ -1305,7 +1307,21 @@ export const PokerTableView: React.FC<PokerTableViewProps> = ({
                               ))}
                             </div>
                           </div>
-                        )}
+                        ) : state.isDoubleBoard ? (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-950/45 border border-dashed border-amber-400/35">
+                            <span className="font-mono text-[9px] font-black tracking-widest text-amber-300/80 uppercase">
+                              BOARD 2
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {[0, 1, 2, 3, 4].map((slot) => (
+                                <div
+                                  key={`b2-ph-${slot}`}
+                                  className="w-[42px] h-[58px] rounded-md border border-dashed border-amber-300/20 bg-black/20"
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
                         {state.thirdBoardCards.length > 0 && (
                           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-fuchsia-950/80 border border-fuchsia-400/55 shadow-[0_8px_24px_rgba(0,0,0,0.7)]">
                             <span className="font-mono text-[9px] font-black tracking-widest text-fuchsia-300 uppercase">

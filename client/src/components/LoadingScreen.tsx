@@ -110,7 +110,7 @@ function makeChipTarget(id: number, side: 'left' | 'right'): FloatingChipTarget 
     id,
     side,
     xPct: side === 'left' ? 5 + ((id * 7) % 13) : 82 + ((id * 7) % 13),
-    yPct: 16 + ((id * 19) % 58),
+    yPct: 16 + ((id * 17) % 38),
     value: isGold ? 500 : 100,
     label: isGold ? '$500' : '$100',
   };
@@ -701,7 +701,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           onClick={(e) => handlePopChip(chip, e)}
           title="Pop Holo-Chip for +Score & +8% Load Turbo Boost!"
           style={{ left: `${chip.xPct}%`, top: `${chip.yPct}%` }}
-          className={`hidden md:flex absolute z-20 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 border-dashed items-center justify-center font-mono text-[10px] font-black cursor-pointer backdrop-blur-md transition-shadow ${
+          className={`hidden md:flex absolute z-30 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 border-dashed items-center justify-center font-mono text-[10px] font-black cursor-pointer backdrop-blur-md transition-shadow ${
             chip.value === 500
               ? 'bg-amber-500/25 border-amber-300 text-amber-100 shadow-[0_0_24px_rgba(251,191,36,0.55)]'
               : 'bg-cyan-500/20 border-cyan-300 text-cyan-100 shadow-[0_0_22px_rgba(34,211,238,0.45)]'

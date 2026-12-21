@@ -90,9 +90,9 @@ export const TournamentDirectorClock: React.FC = () => {
   }, [players, totalPool]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-stretch">
       {/* Live Director Wall Clock */}
-      <div className="p-6 rounded-2xl bg-gradient-to-b from-[#081020]/95 to-[#050812]/95 border border-cyan-400/35 shadow-[0_20px_55px_rgba(0,0,0,0.7)] flex flex-col items-center gap-5 text-center">
+      <div className="h-full p-6 rounded-2xl bg-gradient-to-b from-[#081020]/95 to-[#050812]/95 border border-cyan-400/35 shadow-[0_20px_55px_rgba(0,0,0,0.7)] flex flex-col items-center justify-between gap-5 text-center">
         <div className="w-full flex items-center justify-between">
           <span className="text-[10.5px] font-mono uppercase tracking-[0.2em] text-cyan-300 font-bold flex items-center gap-1.5">
             <Clock size={13} /> APEX MTT Director Wall Clock

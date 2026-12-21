@@ -120,7 +120,7 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
   };
 
   const mottoEmote: EmoteOption[] = signatureMotto?.trim()
-    ? [{ emoji: 'crown', label: signatureMotto.trim().slice(0, 26) }]
+    ? [{ emoji: 'crown', label: signatureMotto.trim().slice(0, 42) }]
     : [];
   const allEmotes = [...mottoEmote, ...savedEmotes, ...DEFAULT_EMOTES];
 
@@ -141,7 +141,7 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className={`${
               docked ? 'absolute bottom-[calc(100%+10px)] right-0' : ''
-            } w-72 rounded-2xl p-3.5 bg-[#0b0f18]/96 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] flex flex-col gap-3`}
+            } w-80 rounded-2xl p-3.5 bg-[#0b0f18]/96 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] flex flex-col gap-3`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold tracking-[0.18em] text-cyan-300 uppercase">
@@ -213,19 +213,24 @@ export const EmoteBar: React.FC<EmoteBarProps> = ({
             )}
 
             <div className="grid grid-cols-2 gap-1.5">
-              {allEmotes.map((em, idx) => (
-                <button
-                  key={`${em.emoji}-${em.label}-${idx}`}
-                  type="button"
-                  onClick={() => fireEmote(em.emoji, em.label)}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.07] hover:border-cyan-400/40 text-left transition"
-                >
-                  <EmoteGlyph code={em.emoji} size={15} />
-                  <span className="text-[11.5px] font-medium text-slate-200 truncate">
-                    {em.label}
-                  </span>
-                </button>
-              ))}
+              {allEmotes.map((em, idx) => {
+                const isWide = (idx === 0 && mottoEmote.length > 0) || em.label.length > 16;
+                return (
+                  <button
+                    key={`${em.emoji}-${em.label}-${idx}`}
+                    type="button"
+                    onClick={() => fireEmote(em.emoji, em.label)}
+                    className={`${
+                      isWide ? 'col-span-2 bg-amber-400/[0.08] border-amber-400/25' : 'bg-white/[0.04] border-white/[0.07]'
+                    } flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/[0.1] border hover:border-cyan-400/40 text-left transition cursor-pointer`}
+                  >
+                    <EmoteGlyph code={em.emoji} size={15} />
+                    <span className="text-[11px] font-medium text-slate-200 leading-snug">
+                      {em.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </motion.div>
         )}

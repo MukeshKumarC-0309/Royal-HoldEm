@@ -273,11 +273,11 @@ export const HandVaultTab: React.FC = () => {
 
               {/* Cards Showcase */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-black/45 border border-white/10">
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
                     Hero Hole Cards
                   </span>
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
                     {active.heroCards.length > 0 ? (
                       active.heroCards.map((c) => <PlayingCard key={c.id} card={c} size="sm" />)
                     ) : (
@@ -285,11 +285,11 @@ export const HandVaultTab: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
                     Final Community Board
                   </span>
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
                     {active.communityCards.length > 0 ? (
                       active.communityCards.map((c) => (
                         <PlayingCard key={c.id} card={c} size="xs" />

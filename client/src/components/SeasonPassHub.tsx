@@ -177,7 +177,12 @@ export const SeasonPassHub: React.FC<SeasonPassHubProps> = ({
           <div className="w-64 sm:w-80 h-2 rounded-full bg-white/10 overflow-hidden mt-1">
             <div
               className="h-full bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-400 rounded-full transition-all duration-500"
-              style={{ width: `${progressToNext}%` }}
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.max(4, Math.round(((currentTier - 1 + progressToNext / 100) / 20) * 100))
+                )}%`,
+              }}
             />
           </div>
         </div>

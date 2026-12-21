@@ -257,7 +257,7 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                 soundEngine.play('click');
                 setVariantFilter(opt.id);
               }}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                 active
                   ? 'bg-cyan-400/20 border-cyan-400 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.18)]'
                   : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
@@ -289,7 +289,7 @@ export const LiveTablesTab: React.FC<LiveTablesTabProps> = ({
                     </span>
                     {room.gameMode && room.gameMode !== 'standard' && (
                       <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-amber-200 font-mono text-[9.5px] font-bold uppercase">
-                        {room.gameMode}
+                        {room.gameMode.replace(/_/g, ' ')}
                       </span>
                     )}
                   </div>

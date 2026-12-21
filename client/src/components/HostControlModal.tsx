@@ -123,7 +123,7 @@ export const HostControlModal: React.FC<HostControlModalProps> = ({
                     onClose();
                     onOpenDealMaker();
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   title="Negotiate an ICM or Chip-Chop Deal"
                 >
                   <Handshake size={13} />

@@ -940,7 +940,7 @@
     0 0 32px rgba(242, 208, 121, 0.6);
 }
 
-.is-folded .player-pod {
+.is-folded:not(.is-hud-open) .player-pod {
   opacity: 0.58;
   filter: grayscale(0.45);
 }
@@ -1028,7 +1028,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #f7f2e8;
-  max-width: 100px;
+  max-width: 124px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7346,13 +7346,13 @@
   animation: allInRailPulse 1.5s ease-in-out infinite;
 }
 
-/* Relocate Dealer Station (Chip Tray + Card Shoe + Burn Pile) to Clean Upper-Left Felt Pocket
-   with zero collision against Seat 2 (Top-Left) or Seat 3 (Top-Center)! */
+/* Relocate Dealer Station (Chip Tray + Card Shoe + Burn Pile) to Clean Upper-Left Felt Bay
+   with generous clearance from Seat 2, Seat 3, AND Double-Board Street Timeline! */
 .dealer-station {
   position: absolute !important;
-  top: 14px !important;
-  left: 33% !important;
-  transform: translateX(-50%) scale(0.72) !important;
+  top: 16px !important;
+  left: 25.5% !important;
+  transform: translateX(-50%) scale(0.68) !important;
   z-index: 8;
 }
 
@@ -7453,13 +7453,29 @@
 .seat-slot--5 { left: 88.5% !important; top: 77% !important; }
 
 .seat-anchor.is-hud-open {
-  z-index: 85 !important;
+  z-index: 95 !important;
 }
 
-/* Precision Inward Felt Bet-Chip & Dealer Puck Zones (Always Inside the Gold Betting Line!) */
+.seat-anchor.is-hud-open .player-pod {
+  opacity: 1 !important;
+  filter: none !important;
+  z-index: 95 !important;
+}
+
+/* Move Showdown Made-Hand Tag cleanly below the seat pod so hole cards are 100% unobstructed */
+.showdown-hand-tag {
+  top: auto !important;
+  bottom: -27px !important;
+  right: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 18;
+}
+
+/* Precision Inward Felt Bet-Chip & Dealer Puck Zones (Always Inside Felt & Clear of 5-Card Hands!) */
 .seat-felt-zone--slot-0 {
-  bottom: 78px !important;
-  left: calc(50% + 132px) !important;
+  bottom: 66px !important;
+  left: calc(50% + 162px) !important;
   transform: translateX(-50%);
 }
 .seat-felt-zone--slot-1 {

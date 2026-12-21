@@ -358,29 +358,20 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         onClick={() => setHudOpen((v) => !v)}
         title="Click to inspect live Player Card, Smart HUD & Scout Notes"
       >
-        {!isHero && scoutTag !== 'none' && (
-          <span
-            title={`Tagged: ${OPPONENT_TAG_META[scoutTag].label}`}
-            className="absolute -top-2 left-1 z-20 px-1.5 py-0.5 rounded font-mono text-[8px] font-black uppercase tracking-wider border shadow"
-            style={{
-              backgroundColor: OPPONENT_TAG_META[scoutTag].bg,
-              borderColor: OPPONENT_TAG_META[scoutTag].color,
-              color: '#fff',
-            }}
-          >
-            {OPPONENT_TAG_META[scoutTag].label}
-          </span>
-        )}
         {hudOpen && hud && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`absolute z-[80] w-60 p-3 rounded-xl bg-[#050812]/97 border border-cyan-400/55 shadow-[0_20px_48px_rgba(0,0,0,0.95)] backdrop-blur-xl flex flex-col gap-2 text-left ${
-              visualSlot === 2 || visualSlot === 3 || visualSlot === 4
-                ? 'top-[calc(100%+10px)] left-1/2 -translate-x-1/2'
-                : visualSlot === 1
-                ? 'bottom-[calc(100%+10px)] left-0'
+            className={`absolute z-[95] w-60 p-3 rounded-xl bg-[#070b15] border border-cyan-400/65 shadow-[0_24px_56px_rgba(0,0,0,0.98),0_0_0_1px_rgba(34,211,238,0.18)] flex flex-col gap-2 text-left ${
+              visualSlot === 1
+                ? 'left-[calc(100%+10px)] bottom-0'
+                : visualSlot === 2
+                ? 'left-[calc(100%+10px)] top-0'
+                : visualSlot === 4
+                ? 'right-[calc(100%+10px)] top-0'
                 : visualSlot === 5
-                ? 'bottom-[calc(100%+10px)] right-0'
+                ? 'right-[calc(100%+10px)] bottom-0'
+                : visualSlot === 3
+                ? 'top-[calc(100%+10px)] left-1/2 -translate-x-1/2'
                 : 'bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2'
             }`}
           >
@@ -606,10 +597,40 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
             )}
             {isTableHost && <span className="host-tag">HOST</span>}
             {isHero && <span className="you-tag">YOU</span>}
+          </div>
+          {player.profile?.title && !player.eliminated && (
+            <div
+              className="text-[9px] font-mono uppercase tracking-wider truncate leading-tight opacity-90"
+              style={{ color: bannerSpec?.accentText ?? '#94a3b8' }}
+            >
+              {player.profile.title}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <div
+              className={`player-stack !mt-0 ${player.chips === 0 ? 'is-zero' : ''} ${
+                isUnlimited ? '!text-amber-300 tracking-wider drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]' : ''
+              }`}
+            >
+              {stackLabel}
+            </div>
+            {!isHero && scoutTag !== 'none' && !player.eliminated && (
+              <span
+                title={`Tagged: ${OPPONENT_TAG_META[scoutTag].label}`}
+                className="px-1 rounded font-mono text-[7.5px] font-black uppercase tracking-wider border shrink-0 leading-[14px]"
+                style={{
+                  backgroundColor: OPPONENT_TAG_META[scoutTag].bg,
+                  borderColor: OPPONENT_TAG_META[scoutTag].color,
+                  color: '#fff',
+                }}
+              >
+                {OPPONENT_TAG_META[scoutTag].label}
+              </span>
+            )}
             {isHotStreak && (
               <span
                 title={`On Fire — ${player.winStreak} consecutive hands won!`}
-                className="px-1 rounded text-[9px] font-mono font-black bg-orange-500/25 text-orange-200 border border-orange-400/60 shrink-0"
+                className="px-1 rounded text-[8.5px] font-mono font-black bg-orange-500/25 text-orange-200 border border-orange-400/60 shrink-0 leading-[14px]"
               >
                 🔥{player.winStreak}×
               </span>
@@ -621,7 +642,7 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                     ? 'Squid Holder — win a pot to become Safe!'
                     : 'Safe from Squid Penalty this round!'
                 }
-                className={`px-1 rounded text-[9px] font-mono font-bold shrink-0 ${
+                className={`px-1 rounded text-[8.5px] font-mono font-bold shrink-0 leading-[14px] ${
                   player.hasSquid
                     ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50'
                     : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
@@ -630,21 +651,6 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
                 {player.hasSquid ? '🦑' : '🛡️'}
               </span>
             )}
-          </div>
-          {player.profile?.title && !player.eliminated && (
-            <div
-              className="text-[9px] font-mono uppercase tracking-wider truncate leading-tight opacity-90"
-              style={{ color: bannerSpec?.accentText ?? '#94a3b8' }}
-            >
-              {player.profile.title}
-            </div>
-          )}
-          <div
-            className={`player-stack ${player.chips === 0 ? 'is-zero' : ''} ${
-              isUnlimited ? '!text-amber-300 tracking-wider drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]' : ''
-            }`}
-          >
-            {stackLabel}
           </div>
         </div>
 

@@ -217,11 +217,11 @@ export const SessionAnalyticsTab: React.FC<SessionAnalyticsTabProps> = ({ stats 
 
       {/* Bottom 2-Column: Variant Breakdown + Bankroll Risk-of-Ruin Lab */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-5">
-        {/* 8-Variant Telemetry Matrix */}
+        {/* 12-Variant Telemetry Matrix */}
         <section className="p-5 rounded-2xl bg-[#070b15]/92 border border-white/10 flex flex-col gap-3.5">
           <div className="flex items-center gap-2">
             <BarChart3 size={16} className="text-emerald-300" />
-            <h3 className="text-base font-bold text-white">8-Variant Performance Matrix</h3>
+            <h3 className="text-base font-bold text-white">12-Variant Performance Matrix</h3>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {variantRows.map((v) => (
