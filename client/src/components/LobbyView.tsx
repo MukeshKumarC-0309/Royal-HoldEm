@@ -13,6 +13,7 @@ import {
   Cpu,
   Crown,
   Dices,
+  ExternalLink,
   Flame,
   GraduationCap,
   HelpCircle,
@@ -136,6 +137,7 @@ interface LobbyViewProps {
   onClearInitialJoinCode?: () => void;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   onJoinRoom: (roomId: string, playerName: string, avatar: string) => void;
+  onLaunchBlackjack?: (popout?: boolean) => void;
 }
 
 const VARIANT_ORDER: PokerVariant[] = [
@@ -242,6 +244,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onClearInitialJoinCode,
   onCreateRoom,
   onJoinRoom,
+  onLaunchBlackjack,
 }) => {
   const [activeNav, setActiveNav] = useState<HomeNavTab>('home');
   const [academyView, setAcademyView] = useState<'teacher' | 'solver' | 'coach' | 'equity' | 'blitz' | 'pro_tools' | 'tools'>('teacher');
@@ -933,6 +936,32 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     </button>
                   </MagneticButton>
 
+                  {onLaunchBlackjack && (
+                    <div className="inline-flex items-center rounded-xl overflow-hidden border border-amber-300/65 bg-gradient-to-r from-emerald-500/20 via-amber-400/18 to-cyan-400/20 shadow-[0_0_24px_rgba(251,191,36,0.25)] hover:shadow-[0_0_32px_rgba(251,191,36,0.45)] transition">
+                      <button
+                        type="button"
+                        onClick={() => onLaunchBlackjack(false)}
+                        className="h-[42px] px-3.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-amber-100 hover:bg-amber-400/15 cursor-pointer transition"
+                        title="Enter standalone APEX // BLACKJACK 21 Suite via Hyper-Portal"
+                      >
+                        <Crown size={14} className="text-amber-300" />
+                        <span>Blackjack 21</span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-400/25 border border-emerald-300/50 font-mono text-[9px] text-emerald-200">
+                          300+
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onLaunchBlackjack(true)}
+                        className="h-[42px] px-2.5 border-l border-amber-300/35 text-amber-200 hover:bg-amber-400/20 cursor-pointer transition flex items-center justify-center"
+                        title="Pop out APEX // BLACKJACK 21 into a separate synced browser window"
+                        aria-label="Open Blackjack 21 in separate window"
+                      >
+                        <ExternalLink size={13} />
+                      </button>
+                    </div>
+                  )}
+
                   <form
                     onSubmit={handleJoinSubmit}
                     className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.045] border border-white/[0.11] backdrop-blur-2xl"
@@ -1001,7 +1030,27 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             </main>
 
             {/* Bottom Interactive Spotlight Bento Dock */}
-            <footer className="w-[min(1280px,96vw)] mx-auto pb-3 pt-1 grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+            <footer className="w-[min(1280px,96vw)] mx-auto pb-3 pt-1 grid grid-cols-2 lg:grid-cols-5 gap-2.5 shrink-0">
+              {onLaunchBlackjack && (
+                <SpotlightBentoCard
+                  onClick={() => onLaunchBlackjack(false)}
+                  className="cyber-dock-card cursor-pointer !border-amber-300/50 bg-gradient-to-br from-emerald-500/14 via-amber-400/10 to-cyan-500/12"
+                >
+                  <div className="flex items-center gap-3 p-3 text-left">
+                    <div className="w-10 h-10 rounded-lg bg-amber-400/15 border border-amber-300/50 flex items-center justify-center shrink-0">
+                      <Crown size={17} className="text-amber-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-amber-200 truncate">
+                        Blackjack 21 Portal
+                      </div>
+                      <div className="text-[11px] text-emerald-200/85 truncate mt-0.5">
+                        14 Variants · 12 Side Bets · 300+
+                      </div>
+                    </div>
+                  </div>
+                </SpotlightBentoCard>
+              )}
               {[
                 {
                   id: 'tables' as const,

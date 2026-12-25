@@ -433,6 +433,145 @@ class CasinoSoundEngine {
       osc.stop(t + 0.3);
     });
   }
+
+  public playPortalWarp(direction: 'enter' | 'exit' = 'enter'): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    try {
+      // 1. Sub-bass dimensional whoosh sweep
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sawtooth';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 6;
+      if (direction === 'enter') {
+        sub.frequency.setValueAtTime(52, now);
+        sub.frequency.exponentialRampToValueAtTime(165, now + 0.62);
+        sub.frequency.exponentialRampToValueAtTime(38, now + 1.05);
+        lp.frequency.setValueAtTime(180, now);
+        lp.frequency.exponentialRampToValueAtTime(2400, now + 0.6);
+        lp.frequency.exponentialRampToValueAtTime(220, now + 1.1);
+      } else {
+        sub.frequency.setValueAtTime(140, now);
+        sub.frequency.exponentialRampToValueAtTime(48, now + 0.85);
+        lp.frequency.setValueAtTime(1800, now);
+        lp.frequency.exponentialRampToValueAtTime(180, now + 0.9);
+      }
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.exponentialRampToValueAtTime(0.16, now + 0.35);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      sub.connect(lp).connect(subGain).connect(dest);
+      sub.start(now);
+      sub.stop(now + 1.18);
+
+      // 2. High-velocity crystalline card-riffle laser arpeggio
+      const chord =
+        direction === 'enter'
+          ? [329.63, 440, 554.37, 659.25, 880, 1108.73, 1318.51]
+          : [1318.51, 987.77, 783.99, 659.25, 440, 329.63];
+      chord.forEach((freq, i) => {
+        const t = now + 0.12 + i * 0.068;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.02, t + 0.3);
+        g.gain.setValueAtTime(0.068, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.38);
+        osc.connect(g).connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      });
+
+      // 3. Vault lock-in impact chime at peak
+      const impactTime = now + 0.62;
+      const boom = ctx.createOscillator();
+      const boomGain = ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(145, impactTime);
+      boom.frequency.exponentialRampToValueAtTime(34, impactTime + 0.42);
+      boomGain.gain.setValueAtTime(0.24, impactTime);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, impactTime + 0.45);
+      boom.connect(boomGain).connect(dest);
+      boom.start(impactTime);
+      boom.stop(impactTime + 0.48);
+    } catch {
+      // ignore audio context errors
+    }
+  }
+
+  public playBlackjackFanfare(): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    try {
+      notes.forEach((freq, i) => {
+        const t = now + i * 0.06;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.11, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.48);
+        osc.connect(g).connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.5);
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  public playDealerPeek(): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
+      osc.connect(g).connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } catch {
+      // ignore
+    }
+  }
+
+  public playZapShock(): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dest = this.outputNode ?? ctx.destination;
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1180, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.22);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g).connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export const soundEngine = new CasinoSoundEngine();

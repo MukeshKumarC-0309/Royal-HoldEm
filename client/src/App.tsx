@@ -11,6 +11,16 @@ import type {
   TableThrowableEvent,
   ThrowableKind,
 } from '@shared/types';
+import { BlackjackPortalTransition } from './blackjack/BlackjackPortalTransition';
+import { BlackjackSuiteView } from './blackjack/BlackjackSuiteView';
+import { loadBlackjackQoL } from './blackjack/catalog';
+import type { PortalTransitionStyle } from './blackjack/types';
+import {
+  createWindowSyncBridge,
+  isStandaloneBlackjackUrl,
+  openBlackjackPopoutWindow,
+  updateSuiteUrl,
+} from './blackjack/windowSync';
 import { EasterEggOverlay, type CoinFlipEvent, type EggBannerEvent } from './components/EasterEggOverlay';
 import { FounderVaultModal } from './components/FounderVaultModal';
 import { HelpGuideModal, type GuideTargetTab } from './components/HelpGuideModal';
@@ -52,7 +62,21 @@ import {
 import { soundEngine, type SoundKind } from './utils/soundEngine';
 
 export const App: React.FC = () => {
-  const [bootLoading, setBootLoading] = useState(true);
+  const [activeSuite, setActiveSuite] = useState<'holdem' | 'blackjack'>(() =>
+    isStandaloneBlackjackUrl() ? 'blackjack' : 'holdem'
+  );
+  const [bootLoading, setBootLoading] = useState<boolean>(() => !isStandaloneBlackjackUrl());
+  const [portalState, setPortalState] = useState<{
+    active: boolean;
+    direction: 'enter' | 'exit';
+    style: PortalTransitionStyle;
+    mode: 'switch' | 'preview';
+  }>(() => ({
+    active: isStandaloneBlackjackUrl(),
+    direction: 'enter',
+    style: loadBlackjackQoL().portalTransition,
+    mode: 'preview',
+  }));
   const [connected, setConnected] = useState(socket.connected);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [tableState, setTableState] = useState<TableState | null>(null);
@@ -1043,6 +1067,87 @@ export const App: React.FC = () => {
     ? { ...careerStats, arcadeBankroll: FOUNDER_UNLIMITED_DISPLAY_BANKROLL }
     : careerStats;
 
+  // Cross-window bankroll synchronization for popped-out Blackjack 21 windows
+  const windowSyncRef = useRef<ReturnType<typeof createWindowSyncBridge> | null>(null);
+  useEffect(() => {
+    if (activeSuite === 'blackjack') {
+      updateSuiteUrl('blackjack');
+    }
+  }, [activeSuite]);
+
+  useEffect(() => {
+    const bridge = createWindowSyncBridge((msg) => {
+      if (msg.type === 'BANKROLL_DELTA') {
+        setCareerStats((prev) => {
+          const next: CareerStats = {
+            ...prev,
+            bonusXp: prev.bonusXp + Math.max(0, msg.xpGain),
+            arcadeBankroll: Math.max(0, (prev.arcadeBankroll ?? 10000) + msg.delta),
+          };
+          saveCareerStats(next);
+          return next;
+        });
+      }
+    });
+    windowSyncRef.current = bridge;
+    return () => bridge.close();
+  }, []);
+
+  const handleBlackjackBankrollDelta = useCallback(
+    (delta: number, xpGain: number) => {
+      handleArcadeDelta(delta, xpGain);
+      windowSyncRef.current?.broadcast({ type: 'BANKROLL_DELTA', delta, xpGain });
+    },
+    [handleArcadeDelta]
+  );
+
+  const handleEnterBlackjack = useCallback(
+    (popout = false) => {
+      if (popout) {
+        const win = openBlackjackPopoutWindow(isFounderUnlimited);
+        if (win) {
+          soundEngine.playPortalWarp('enter');
+          showToast('Launched APEX // BLACKJACK 21 in synced secondary window ↗');
+        } else {
+          showToast('Popup blocked — launching Blackjack 21 portal in this window!');
+          const savedStyle = loadBlackjackQoL().portalTransition;
+          soundEngine.playPortalWarp('enter');
+          setPortalState({ active: true, direction: 'enter', style: savedStyle, mode: 'switch' });
+        }
+        return;
+      }
+      const savedStyle = loadBlackjackQoL().portalTransition;
+      soundEngine.playPortalWarp('enter');
+      setPortalState({ active: true, direction: 'enter', style: savedStyle, mode: 'switch' });
+    },
+    [isFounderUnlimited, showToast]
+  );
+
+  const handleReturnFromBlackjack = useCallback((style: PortalTransitionStyle) => {
+    soundEngine.playPortalWarp('exit');
+    setPortalState({ active: true, direction: 'exit', style, mode: 'switch' });
+  }, []);
+
+  const handlePreviewPortal = useCallback((style: PortalTransitionStyle) => {
+    soundEngine.playPortalWarp('enter');
+    setPortalState({ active: true, direction: 'enter', style, mode: 'preview' });
+  }, []);
+
+  const handlePortalMidpointSwap = useCallback(() => {
+    setPortalState((cur) => {
+      if (cur.mode === 'switch') {
+        const target = cur.direction === 'enter' ? 'blackjack' : 'holdem';
+        setActiveSuite(target);
+        updateSuiteUrl(target);
+      }
+      return cur;
+    });
+  }, []);
+
+  const handlePortalComplete = useCallback(() => {
+    setPortalState((cur) => ({ ...cur, active: false }));
+  }, []);
+
   return (
     <div
       style={{ perspective: '1800px' }}
@@ -1054,7 +1159,21 @@ export const App: React.FC = () => {
         prefs.colorblindSuits ? 'pref-colorblind-suits' : ''
       }`}
     >
-      {/* Multi-Engine Screen Transition between Arena Lobby and Live Poker Table */}
+      {/* Dedicated Secondary Suite: APEX // BLACKJACK 21 vs APEX ROYALE Hold'em */}
+      {activeSuite === 'blackjack' ? (
+        <BlackjackSuiteView
+          bankroll={effectiveCareerStats.arcadeBankroll ?? 10000}
+          isFounderUnlimited={isFounderUnlimited}
+          playerName={playerProfile.name || 'High Roller'}
+          prefs={prefs}
+          onBankrollDelta={handleBlackjackBankrollDelta}
+          onTopUpBankroll={handleArcadeTopUp}
+          onToggleMute={handleToggleMute}
+          onReturnToHoldem={handleReturnFromBlackjack}
+          onPreviewPortal={handlePreviewPortal}
+          onNotify={showToast}
+        />
+      ) : (
       <AnimatePresence mode="wait">
         {tableState ? (
           <motion.div
@@ -1175,10 +1294,22 @@ export const App: React.FC = () => {
               onClearInitialJoinCode={() => setInviteJoinCode(null)}
               onCreateRoom={handleCreateRoom}
               onJoinRoom={handleJoinRoom}
+              onLaunchBlackjack={handleEnterBlackjack}
             />
           </motion.div>
         )}
       </AnimatePresence>
+      )}
+
+      {/* COOL AF Multi-Engine Dimensional Portal Transition Overlay */}
+      <BlackjackPortalTransition
+        active={portalState.active}
+        direction={portalState.direction}
+        style={portalState.style}
+        reducedMotion={prefs.reducedMotion || loadBlackjackQoL().reducedMotionPortal}
+        onMidpointSwap={handlePortalMidpointSwap}
+        onComplete={handlePortalComplete}
+      />
 
       <SettingsModal
         open={settingsOpen}
@@ -1225,8 +1356,8 @@ export const App: React.FC = () => {
       />
 
       <RoyalChatbot
-        inLiveTable={Boolean(tableState)}
-        showFloatingFab={!tableState && lobbyActiveTab === 'home'}
+        inLiveTable={Boolean(tableState) || activeSuite === 'blackjack'}
+        showFloatingFab={!tableState && activeSuite === 'holdem' && lobbyActiveTab === 'home'}
         externalOpen={botOpen}
         onExternalClose={() => setBotOpen(false)}
         onNavigateTab={(tab) => {
